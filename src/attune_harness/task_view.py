@@ -588,7 +588,8 @@ def render_saved_tasks(entries, format):
             view = entry["view"]
             key = "task-" + hashlib.sha256(view["task_id"].encode()).hexdigest()[:24]
             brief, _, _ = _briefing(view)
-            index.append(f'- [{_literal(brief["title"])}](#{key})')
+            label = f'{brief["title"]} — {view["status"]} · {view["task_id"]}'
+            index.append(f'- [{_literal(label)}](#{key})')
             tasks.extend([f'<a id="{key}"></a>', '[← Saved tasks](#saved-tasks)',
                           render(view, "markdown"), '[← Saved tasks](#saved-tasks)'])
         return "\n".join(index) + "\n\n" + "\n\n".join(tasks) + "\n"

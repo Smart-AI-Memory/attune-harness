@@ -533,6 +533,20 @@ def test_saved_tasks_navigation_is_bound_to_explicit_identities_and_read_only(wo
     assert files_under(work[0].parent) == before
 
 
+def test_markdown_index_distinguishes_tasks_with_the_same_goal(work):
+    work[2]["intent"]["goal"] = "Review another task"
+    contracts.make(work)
+    other = second_task(work)
+    entries = task_view.inspect_saved_tasks(work[2]["directory"], [other])
+    text = task_view.render_saved_tasks(entries, "markdown")
+    links = [line for line in text.splitlines() if line.startswith("- [Review another task")]
+    assert len(links) == 2
+    for link, entry in zip(links, entries):
+        label = link.split("](#", 1)[0].replace("\\-", "-")
+        assert entry["view"]["task_id"] in label
+        assert entry["view"]["status"] in label
+
+
 def test_saved_tasks_refuses_duplicate_paths_and_marks_copied_owner_unavailable(work):
     import shutil
     contracts.make(work)
