@@ -65,6 +65,62 @@ in one atomic file replacement under a bounded writer lock. An `uncertain` outco
 means the replacement may have committed: inspect the record or retry the same
 request, rather than inventing a new request ID.
 
+## Follow a saved task through revision and withdrawal
+
+Use a fresh store in `config.json` as described above. Save the following
+three files beside it. This example uses global scope throughout.
+
+`save.json`
+
+```json
+{
+  "request_id": "csv-save", "kind": "task", "scope": {"kind": "global"},
+  "title": "Review filtered CSV", "content": "Check the public export",
+  "source": {"author": "Fixture", "reference": "CSV example"},
+  "next_action": "Inspect exported rows"
+}
+```
+
+`revise.json`
+
+```json
+{
+  "request_id": "csv-revise", "scope": {"kind": "global"},
+  "expected_revision": 1, "changes": {"next_action": "Check public column names"}
+}
+```
+
+`forget.json`
+
+```json
+{"request_id": "csv-forget", "scope": {"kind": "global"}, "expected_revision": 2}
+```
+
+Put `{"kind": "global"}` in `scope.json`. Save the task and copy `record.id`
+from the response. Substitute that ID for `RECORD_ID` in the remaining commands.
+
+```sh
+attune-harness memory --config config.json saved save --request save.json
+attune-harness memory --config config.json saved revise RECORD_ID --request revise.json
+attune-harness memory --config config.json saved save --request save.json
+attune-harness memory --config config.json saved show RECORD_ID --scope scope.json
+```
+
+The repeated save returns the original receipt. Its `record.revision` is 1
+and its next action is “Inspect exported rows.” The **`show`** response reads
+the current record. Its `revision` is 2 and its next action is “Check public
+column names.”
+
+```sh
+attune-harness memory --config config.json saved forget RECORD_ID --request forget.json
+attune-harness memory --config config.json saved show RECORD_ID --scope scope.json
+attune-harness memory --config config.json saved show RECORD_ID --scope scope.json --history
+```
+
+After withdrawal, ordinary lookup exits 2 with `not_found`. Run the final
+command to read revision 3, its `withdrawn` status and the history of the
+save, revision and withdrawal.
+
 ## Stop mid-task and resume an opportunity review
 
 A saved task may carry an optional `opportunity_review` checkpoint. Session
