@@ -56,6 +56,10 @@ because they require different MCP SDK versions.
 To use pipx or a virtual environment, follow the
 [1.8.1 installation steps](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/installation.md#install-181-with-pipx-or-a-virtual-environment).
 
+### Develop from a source checkout
+
+Use the CPython 3.12 patch in `.python-version`. From the repository root, run `uv venv --seed` to create a development environment and `uv run --no-sync python --version` to check the interpreter. Use a separate environment for the native plan adapter, which requires its original macOS arm64 CPython 3.12.2 runtime and pinned dependencies.
+
 ### Check a local result
 
 Check the installed version and run the local demonstration:
