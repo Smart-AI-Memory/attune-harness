@@ -278,20 +278,21 @@ def test_ordered_dependencies_require_xml_even_without_signal(work):
 
 
 @pytest.mark.parametrize(
-    "tasks",
+    ("tasks", "diagnostic"),
     [
-        [task("cli", ["missing"])],
-        [task("cli", ["cli"])],
-        [task("a", ["b"]), task("b", ["a"])],
-        [task("a"), task("a")],
-        [{**task("a"), "outputs": ["outside.py"]}],
-        [{**task("a"), "checks": []}],
+        ([task("cli", ["missing"])], "Task 'cli' dependency 'missing' must name an earlier task"),
+        ([task("cli", ["cli"])], "Task 'cli' dependency 'cli' must name an earlier task"),
+        ([task("a", ["b"]), task("b", ["a"])], "Task 'a' dependency 'b' must name an earlier task"),
+        ([task("a"), task("a")], "Duplicate task ID 'a'"),
+        ([{**task("a"), "outputs": ["outside.py"]}], "Task 'a' output 'outside.py' is outside the intent scope"),
+        ([{**task("a"), "checks": []}], "Task 'a' needs at least one check"),
     ],
 )
-def test_invalid_task_graph_or_scope_never_creates_record(work, tasks):
+def test_invalid_task_graph_or_scope_never_creates_record(work, tasks, diagnostic):
     work[2]["tasks"] = tasks
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as caught:
         make(work)
+    assert str(caught.value) == diagnostic
     assert not work[2]["directory"].exists()
 
 
