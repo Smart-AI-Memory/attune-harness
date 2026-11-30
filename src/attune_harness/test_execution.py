@@ -98,10 +98,14 @@ def observe(path: Path, request: dict, copied: Path) -> dict | None:
         or value["cwd"] != str(copied)
         or value["manifest"] != digest(request["snapshot"])
         or value["operation"] != request["task_id"] + ":pytest:1"
-        or Path(value["interpreter"]).absolute()
-        != Path(request["runner"]["interpreter"])
     ):
         raise ValueError("Foreign pytest evidence")
+    if Path(value["interpreter"]).absolute() != Path(request["runner"]["interpreter"]):
+        raise ValueError(
+            "The pytest worker reported a different interpreter path. "
+            "Check the selected environment and create a new preview with "
+            "--interpreter set to its absolute Python path without '..'."
+        )
     if (
         type(value["exit_code"]) is not int
         or not isinstance(value["collected"], list)
