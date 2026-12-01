@@ -433,6 +433,19 @@ def test_other_profile_renders_its_envelope_and_corrupt_record_fails_visibly(wor
     assert error["status"] == "failed" and error["error"]["detail"]
 
 
+def test_collection_refusal_distinguishes_saved_assessment_from_missing_record(work, capsys):
+    directory = work[2]["directory"]
+    task_contract.create_task(work[0], work[1], goal="Assess this", directory=directory)
+    missing = directory.parent / "missing task"
+    for primary, extra, expected in ((directory, missing, "Omit every --include-task"),
+                                     (missing, directory, str(missing))):
+        assert main(["status", str(primary), "--include-task", str(extra), "--format", "markdown"]) == 2
+        error = json.loads(capsys.readouterr().out)
+        assert error["error"]["type"] == "ValueError"
+        assert expected in error["next_action"]
+    assert not missing.exists()
+
+
 def assert_fixed_reply_assets(page, rendered):
     """Only the exact bundled script is executable, never any task-supplied text."""
     import base64
