@@ -128,7 +128,11 @@ def read_bytes(path, maximum=MAX_FILE):
     try:
         before = os.fstat(fd)
         if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1 or before.st_size > maximum:
-            raise ValueError("Collection requires a bounded regular file with one link")
+            raise ValueError(
+                "Collection requires a bounded regular file with one link "
+                f"(mode={stat.filemode(before.st_mode)}, links={before.st_nlink}, "
+                f"bytes={before.st_size}, limit={maximum})"
+            )
         chunks = []
         size = 0
         while size <= maximum:
