@@ -411,6 +411,12 @@ def present_test_task(task: dict) -> dict:
             validate_artifacts(Path(task["record_path"]).parent, evidence_result)
             artifacts_valid = True
         check_test_fresh(task)
+        if task["status"] == "paused" and completed_event and artifacts_valid:
+            current = {
+                **copy.deepcopy(evidence_result),
+                "outcome": "paused",
+                "detail": "The pytest operation result and its output are saved.",
+            }
     except (OSError, ValueError) as exc:
         current = {
             "outcome": "blocked",
@@ -444,6 +450,9 @@ def present_test_task(task: dict) -> dict:
             "execution; do not retry automatically."
         ),
     }.get(current["outcome"])
+
+    if current["outcome"] == "paused" and completed_event and artifacts_valid:
+        next_action = "Run attune-harness resume TASK_DIR to finalize the saved result without repeating the test."
 
     def listed(paths):
         value = ", ".join(paths[:5])
