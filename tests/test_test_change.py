@@ -145,6 +145,20 @@ def test_collection_only_is_not_passed_execution(project, tmp_path):
     assert result["execution"]["result"]["pytest"]["calls"] == 0
 
 
+@pytest.mark.parametrize(
+    ("targets", "selected"),
+    [
+        (None, ["test_root.py", "tests/test_logic.py"]),
+        (["test_root.py"], ["test_root.py"]),
+        (["tests"], ["tests/test_logic.py"]),
+    ],
+)
+def test_repository_root_discovery(project, tmp_path, targets, selected):
+    put(project, "test_root.py", "def test_root(): assert True")
+    _, preview = create(project, tmp_path, test_root=".", tests=targets)
+    assert preview["request"]["selection"]["selected"] == selected
+
+
 def test_empty_selection_cannot_discover_unrelated_tests(project, tmp_path):
     (project / "tests/test_logic.py").unlink()
     put(
