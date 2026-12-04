@@ -24,8 +24,10 @@ questions. If you help during a first-use trial, record where you intervened.
    project in a fresh supported host and retrieve it again. Record the source
    cited and what the host received automatically. Repeat after withdrawing
    the record. Record manual retrieval and automatic startup as separate
-   observations. The evaluator also tries an explicitly selected, unreachable
-   Redis service and checks which backend handled the request.
+   observations. The evaluator places a distinct fact in a second, unauthorized
+   project and checks that neither startup nor prompted recall returns it.
+   Also try an explicitly selected, unreachable Redis service and record which
+   backend handled the request.
 2. **Find evidence offline.** Start with no provider key, with external
    networking disabled, and with the base wheel installed. Give a participant
    access to the supplied Markdown corpus through an accepted retrieval task.
