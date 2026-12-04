@@ -282,3 +282,44 @@ def test_wrong_result_shape_is_failed_receipt(mcp_case,monkeypatch):
     with pytest.raises(jsonschema.ValidationError):
         scope.invoke('harness.evidence.search',{'query':'quartz policy','k':3})
     assert read_record(mcp_case[2])['events'][0]['state']=='failed'
+
+
+def test_local_coding_task_over_stdio_without_provider(tmp_path):
+    pytest.importorskip('mcp')
+    from mcp import ClientSession
+    from mcp.client.stdio import StdioServerParameters, stdio_client
+    from attune_harness.retrieval_task import task_template
+
+    corpus = tmp_path / 'corpus'
+    corpus.mkdir()
+    (corpus / 'policy.md').write_text('# Quartz storage policy\nKeep the original receipt.')
+    request = tmp_path / 'task.json'
+    task = task_template(None, None, 'Find the policy', max_calls=2, corpus=corpus)
+    task['accepted'] = True
+    request.write_text(json.dumps(task))
+    directory = tmp_path / 'session'
+    source = str(Path(module.__file__).resolve().parents[1])
+    boot = f'import sys; sys.path.insert(0, {source!r}); from attune_harness.cli import main; sys.exit(main())'
+    params = StdioServerParameters(command=sys.executable, args=[
+        '-I', '-c', boot, 'mcp-serve', '--request', str(request),
+        '--participant', 'coding-agent', '--session-dir', str(directory)])
+
+    async def journey():
+        async with stdio_client(params) as (read, write):
+            async with ClientSession(read, write, read_timeout_seconds=5) as client:
+                await client.initialize()
+                tool, = (await client.list_tools()).tools
+                assert tool.name == 'harness.retrieve' and tool.annotations.read_only_hint
+                assert tool.annotations.open_world_hint is False
+                invalid = await client.call_tool(tool.name, {'query': 'quartz', 'k': 1, 'corpus': str(tmp_path)})
+                assert invalid.is_error
+                answer = await client.call_tool(tool.name, {'query': 'quartz storage', 'k': 1})
+                assert answer.structured_content['sources'][0]['path'] == 'policy.md'
+                miss = await client.call_tool(tool.name, {'query': 'zzxxxxx', 'k': 1})
+                assert miss.structured_content['status'] == 'no_results'
+                exhausted = await client.call_tool(tool.name, {'query': 'quartz', 'k': 1})
+                assert exhausted.is_error and 'budget exhausted' in exhausted.content[0].text
+
+    asyncio.run(journey())
+    events = read_record(directory)['events']
+    assert len(events) == 2 and all(event['effect_class'] == 'read_only' for event in events)

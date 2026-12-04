@@ -225,7 +225,8 @@ def _require_volume_root(api, handle):
 class ReadRoot:
     """One admitted root and its retained ancestor bindings. Use open_read_root."""
 
-    def __init__(self, api, stack, path):
+    def __init__(self, api, stack, path, *, entry_limit=None):
+        self._entry_limit = entry_limit
         self._api, self._closed, self._path = api, False, path
         self._lock = RLock()
         self._bindings = []
@@ -271,11 +272,13 @@ class ReadRoot:
             raise ValueError('Source metadata changed while observing it')
         return _State(entry, size, _times(after))
 
-    def _listing(self, parent):
+    def _listing(self, parent, *, remaining=None):
         before = self._stat(parent)
         if before.entry['kind'] != 'directory':
             raise ValueError('Source parent is not a directory')
-        names = tuple(self._api.iter_names(parent))
+        limit = self._entry_limit if remaining is None else remaining
+        options = {} if limit is None else {'max_entries': limit}
+        names = tuple(self._api.iter_names(parent, **options))
         if self._stat(parent) != before:
             raise ValueError('Source directory changed while enumerating it')
         # Native validates all leaves and casefold collisions before returning.
@@ -457,8 +460,17 @@ class ReadRoot:
         with self._lock, _final_reads(), ExitStack() as handles:
             self._check_root()
             directories, bindings, selected, absent = {}, [], {}, set()
+            remaining = self._entry_limit
+
+            def inventory(parent):
+                nonlocal remaining
+                listing = self._listing(parent, remaining=remaining)
+                if remaining is not None:
+                    remaining -= len(listing[1])
+                return (parent, *listing)
+
             if requests or required_directories or optional_names or select is not None:
-                directories[''] = (self._root, *self._listing(self._root))
+                directories[''] = inventory(self._root)
 
             def admit(prefix, name, *, directory):
                 parent, state, _, members = directories[prefix]
@@ -471,7 +483,7 @@ class ReadRoot:
                 path = prefix + ('/' if prefix else '') + part
                 if path not in directories:
                     child, before = admit(prefix, part, directory=True)
-                    directories[path] = (child, *self._listing(child))
+                    directories[path] = inventory(child)
                     if self._stat(child, before.entry['parent_identity']) != before:
                         raise ValueError('Source directory changed during batch admission')
                 return path
@@ -822,7 +834,7 @@ class ReadRoot:
 
 
 @contextmanager
-def open_read_root(supplied_root):
+def open_read_root(supplied_root, *, entry_limit=None):
     """Admit a supplied absolute drive path without resolving any component away.
 
     Fixed local NTFS is the only admitted filesystem. Unsupported platforms and
@@ -834,7 +846,7 @@ def open_read_root(supplied_root):
     path = validate_root_path(supplied_root)
     with ExitStack() as handles:
         with _final_reads():
-            root = ReadRoot(Native(), handles, path)
+            root = ReadRoot(Native(), handles, path, entry_limit=entry_limit)
         try:
             yield root
         finally:

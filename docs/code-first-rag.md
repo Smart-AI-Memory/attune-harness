@@ -1,7 +1,52 @@
-# Attune RAG anchored in repository code
+# Retrieve local documentation or repository code
 
-Harness provides a repository-first entry point to its Voyage implementation. A separately maintained document collection is not required. Index the
-application being built; index Harness/Attune sources when asking about them.
+Use the base Harness installation to search local Markdown. The optional Voyage
+integration indexes repository code and requires separate provider authorization.
+
+## Search local Markdown with a coding assistant
+
+Use the base Harness installation to search Markdown in a directory. The
+keyword retriever runs locally and needs no service, credentials or persistent
+index. To search without creating a task, run:
+
+```sh
+attune-harness retrieve "retention policy" --corpus /absolute/path/to/docs --k 3
+```
+
+To give a coding assistant a bounded search tool, prepare its request:
+
+```sh
+attune-harness retrieval-task --corpus /absolute/path/to/docs \
+  --objective "Find the retention policy" --participant coding-agent --max-calls 2 > task.json
+```
+
+Review the objective, corpus path, participant and call limit. To approve that
+request, change only `accepted` to `true`. The request identifies the selected
+Markdown by a snapshot digest. A corpus change requires a newly prepared and
+accepted request.
+
+```sh
+attune-harness retrieve "retention policy" --request task.json \
+  --participant coding-agent --session-dir /absolute/path/to/new-session --k 3
+```
+
+Each standalone `retrieve` command starts a session and writes its receipt.
+Choose a new, unused `--session-dir` path for each query. A match returns
+the source path, excerpt and content hash with exit code 0. A query with
+no matches returns `no_results`, an empty source list and exit code 1.
+
+To ask multiple questions in one session, configure an MCP client with
+this stdio server command:
+
+```sh
+attune-harness mcp-serve --request task.json --participant coding-agent \
+  --session-dir /absolute/path/to/another-new-session
+```
+
+The server exposes the read-only `harness.retrieve` tool. Its calls share the
+session's `--max-calls` budget.
+
+To index source code with the optional Voyage integration, follow the steps below.
 
 ## Select code, tests and configuration
 

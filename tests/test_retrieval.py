@@ -135,3 +135,51 @@ def test_cli_retrieval_and_no_results(corpus,tmp_path,capsys):
     assert result['status']=='retrieved'
     assert main(['retrieve','zyxw9876','--corpus',str(corpus)])==1
     assert json.loads(capsys.readouterr().out)['status']=='no_results'
+
+
+def test_local_coding_task_acceptance_receipts_and_frozen_scope(corpus, tmp_path, capsys):
+    from attune_harness.review_store import read_record
+
+    request = tmp_path / 'request.json'
+    session = tmp_path / 'cli-session'
+    args = ['retrieve', 'quartz retention', '--request', str(request), '--session-dir', str(session)]
+    assert main(['retrieval-task', '--corpus', str(corpus), '--objective', 'Find the policy',
+                 '--participant', 'coding-agent', '--max-calls', '1']) == 0
+    task = json.loads(capsys.readouterr().out)
+    assert task['accepted'] is False and task['local_corpus']['root'] == str(corpus.resolve())
+    request.write_text(json.dumps(task))
+    assert main(args) == 2
+    assert 'explicitly accepted' in capsys.readouterr().out
+
+    task['accepted'] = True
+    request.write_text(json.dumps(task))
+    assert main([*args, '--allow-provider']) == 2
+    assert 'does not accept --allow-provider' in capsys.readouterr().out
+    assert main([*args, '--participant', 'stranger']) == 2
+    assert 'accepted registry' in capsys.readouterr().out
+    assert main(args) == 0
+    hit = json.loads(capsys.readouterr().out)
+    assert hit['retriever'] == 'KeywordRetriever' and hit['sources'][0]['path'] == 'quartz-retention.md'
+    saved = read_record(session)
+    assert saved['max_calls'] == 1 and saved['events'][0]['effect_class'] == 'read_only'
+    assert saved['events'][0]['result'] == hit
+    (corpus / 'added.md').write_text('# New policy')
+    assert main(['retrieve', 'quartz', '--request', str(request), '--session-dir', str(tmp_path / 'next')]) == 2
+    assert 'Accepted corpus changed' in capsys.readouterr().out
+
+
+def test_local_coding_task_rejects_mixed_source_and_noncanonical_root(corpus, tmp_path):
+    from attune_harness.retrieval_task import prepare_task, task_template
+
+    with pytest.raises(ValueError, match='cannot select a Voyage'):
+        task_template(None, 'generation', 'Find the policy', corpus=corpus)
+    task = task_template(None, None, 'Find the policy', corpus=corpus)
+    task['accepted'] = True
+    request = tmp_path / 'request.json'
+    request.write_text(json.dumps({**task, 'retrieval': {}}))
+    with pytest.raises(ValueError, match='Expected fields'):
+        prepare_task(request)
+    task['local_corpus']['root'] = '.'
+    request.write_text(json.dumps(task))
+    with pytest.raises(ValueError, match='canonical absolute'):
+        prepare_task(request)
