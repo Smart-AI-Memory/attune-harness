@@ -90,3 +90,17 @@ def test_changed_assertion_unexecuted_run_and_tampered_artifact_refused(project,
     with pytest.raises(ValueError, match="artifact changed"):
         improvement.update(tmp_path / "cycle", key, candidate=candidate)
     assert improvement.inspect(tmp_path / "cycle")["checkpoint_digest"] == key
+
+
+def test_call_exception_is_measured_and_setup_failure_is_refused(project, tmp_path):
+    put(project, TEST, "from demo.logic import answer\ndef test_answer():\n"
+                       "    if answer() != 42:\n        raise ValueError('unexpected value')\n")
+    baseline = capture(project, tmp_path / "call-error", 4)
+    opened = improvement.propose(tmp_path / "cycle", baseline, [SOURCE], "Handle the wrong value")
+    assert opened["baseline"]["failed"] == 1
+    put(project, TEST, "import pytest\nfrom demo.logic import answer\n"
+                       "@pytest.fixture\ndef required():\n    raise ValueError('setup failed')\n"
+                       "def test_answer(required):\n    assert answer() == 42\n")
+    setup = capture(project, tmp_path / "setup-error", 4)
+    with pytest.raises(ValueError, match="call phase"):
+        improvement.propose(tmp_path / "unmeasured", setup, [SOURCE], "Investigate the result")

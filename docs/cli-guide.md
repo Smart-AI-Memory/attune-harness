@@ -1226,8 +1226,8 @@ the visible reference; the full saved goal and definitions remain available
 without JavaScript. Snapshot inspection time and caller-report time are separate.
 ## Review a measured improvement
 
-Use `attune-harness improve` when a captured pytest run exposes a failing
-assertion and you want to evaluate one proposed change. You choose the test,
+Use `attune-harness improve` when a captured pytest run reports a failing
+test and you want to evaluate one proposed change. You choose the test,
 the implementation files and the proposal. Harness reads the stored pytest
 observations, compares the runs, and asks you to decide what to do with the
 result. A decision records your judgment. Applying a patch or publishing a
@@ -1235,10 +1235,11 @@ release uses its own workflow.
 
 1. Use `attune-harness test` to capture and execute the baseline. Keep the
    completed task directory outside the project. The captured-test intake
-   requires a working-tree change within the selected scope. Choose a check that calls the
-   Python module under change and fails an assertion. For example, a check of a
-   calculation might expect `42` and observe `4`. A skipped check, an
-   interrupted run or a collection error cannot establish this baseline.
+   requires a working-tree change within the selected scope. Choose a check
+   that calls the Python module under change. Both assertion failures and
+   exceptions raised during the test call count as failed checks. For example,
+   a calculation might return `4` when the test expects `42`. Setup failures,
+   skipped checks, interrupted runs and collection errors cannot establish a baseline.
 2. Record the proposed correction. Each `--change` names one changed Python
    implementation file relative to the project. For example, run:
 

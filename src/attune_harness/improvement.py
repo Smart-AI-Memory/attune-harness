@@ -41,7 +41,7 @@ def _measurement(directory, change):
             or worker["calls"] != len(worker["collected"]) or worker["calls"] != worker["passed"] + worker["failed"]
             or worker["exit_code"] != int(expected == "failed")
             or result["process"]["returncode"] != worker["exit_code"]):
-        raise ValueError("Use a complete pass or assertion failure with every selected test executed")
+        raise ValueError("Use a completed pytest run in which every selected test reached its call phase")
     files = snapshot["files"]
     test_root = PurePosixPath(selection["test_root"])
     origins = set(worker["module_origins"].values())
@@ -92,7 +92,7 @@ def propose(directory, baseline, change, proposal, previous=None):
     changes = sorted(change)
     evidence = _measurement(baseline, changes)
     if evidence["observed"] != "failed":
-        raise ValueError("The baseline must have an observed assertion failure")
+        raise ValueError("The baseline must include a failed pytest call")
     directory = safe_storage(directory)
     if directory.is_relative_to(Path(evidence["project"])) or directory.is_relative_to(Path(evidence["directory"])):
         raise ValueError("Use a fresh cycle directory outside the project and its captured run")
