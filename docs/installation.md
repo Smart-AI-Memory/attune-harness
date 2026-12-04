@@ -1,14 +1,14 @@
 # Install Harness and get started
 
-Updated on November 16, 2026.
+Updated on December 4, 2026.
 
-[Harness 1.8.1 is published on PyPI](https://pypi.org/project/attune-harness/1.8.1/)
-and requires Python 3.12 or later. The
-[release record](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.1)
-identifies its published artifacts and checks. Earlier instructions remain in the
-[1.8.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.8.0/docs/installation.md).
+Harness 1.9.0 requires Python 3.12 or later. Use the pinned install commands
+when [PyPI lists 1.9.0](https://pypi.org/project/attune-harness/1.9.0/). The
+[release record](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.9.0)
+will identify its published artifacts and checks. For the preceding release, see the
+[1.8.1 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/installation.md).
 
-Follow the [README quickstart](../README.md#install-181) to install with uv and
+Follow the [README quickstart](../README.md#install-190) to install with uv and
 check a local result. If you already use Harness,
 [keep a rollback path](#upgrade-and-keep-a-rollback-path).
 
@@ -20,14 +20,15 @@ original artifact identities and limits.
 
 <a id="install-with-pipx-or-a-virtual-environment"></a>
 <a id="install-180-with-pipx-or-a-virtual-environment"></a>
+<a id="install-181-with-pipx-or-a-virtual-environment"></a>
 
-## Install 1.8.1 with pipx or a virtual environment
+## Install 1.9.0 with pipx or a virtual environment
 
 Install an isolated CLI with
 [pipx](https://pipx.pypa.io/latest/reference/cli.html):
 
 ```sh
-pipx install --python python3.12 'attune-harness==1.8.1'
+pipx install --python python3.12 'attune-harness==1.9.0'
 attune-harness
 ```
 
@@ -36,18 +37,17 @@ On Windows, use the full path to your Python 3.12 executable for `--python`.
 To install in a new, dedicated virtual environment on macOS or Linux, run:
 
 ```sh
-python3.12 -m venv .venv-harness-181
-.venv-harness-181/bin/python -m pip install 'attune-harness==1.8.1'
-.venv-harness-181/bin/python -m attune_harness
+python3.12 -m venv .venv-harness-190
+.venv-harness-190/bin/python -m pip install 'attune-harness==1.9.0'
+.venv-harness-190/bin/python -m attune_harness
 ```
 
 On Windows, select x64 CPython 3.12 and create the environment with
-`py -V:3.12-64 -m venv .venv-harness-181`. Use
-`.venv-harness-181\Scripts\python.exe` for the two module commands.
+`py -V:3.12-64 -m venv .venv-harness-190`. Use
+`.venv-harness-190\Scripts\python.exe` for the two module commands.
 Check that the selected interpreter reports `win-amd64`; an ARM64 device can
-run x64 Python under emulation. Native ARM64 Python still needs separately
-built dependencies for the pinned base package. See the
-[native ARM64 installation results](windows-arm64-validation-1.8.1.md).
+run x64 Python under emulation. The earlier native ARM64 run used separately
+built dependencies. See the [1.8.1 native ARM64 installation results](windows-arm64-validation-1.8.1.md).
 The demonstration prints a JSON receipt with `"status": "verified"`. For
 platform requirements, see the [Windows capability table](supported-journeys.md#windows-capabilities-and-reliability).
 
@@ -158,10 +158,10 @@ Check a new version in a separate environment before replacing a working setup.
 
 | You need | Install |
 | --- | --- |
-| Forms, verification, local retrieval and the task workflows | `uv tool install --python 3.12 'attune-harness==1.8.1'` |
-| Redis memory access, with a separately configured reachable Redis service | `uv tool install --python 3.12 'attune-harness[redis]==1.8.1'` |
-| Voyage retrieval, with a Voyage API key and separate paid-call authority | `uv tool install --python 3.12 'attune-harness[voyage]==1.8.1'` |
-| Both Redis and Voyage | `uv tool install --python 3.12 'attune-harness[all]==1.8.1'` |
+| Forms, verification, local retrieval and the task workflows | `uv tool install --python 3.12 'attune-harness==1.9.0'` |
+| Redis memory access, with a separately configured reachable Redis service | `uv tool install --python 3.12 'attune-harness[redis]==1.9.0'` |
+| Voyage retrieval, with a Voyage API key and separate paid-call authority | `uv tool install --python 3.12 'attune-harness[voyage]==1.9.0'` |
+| Both Redis and Voyage | `uv tool install --python 3.12 'attune-harness[all]==1.9.0'` |
 
 Selecting another profile changes that tool's environment; it does not start a
 Redis service, configure credentials or authorize model calls. `all` excludes
@@ -203,10 +203,10 @@ the form; saved work is stored in its task directory, not in the launcher URL.
 ## Verify your installation
 
 Compare the selected version and interpreter with the checks above and the
-[1.8.1 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.1).
-The [readiness record](release-readiness-1.8.1.md) preserves the earlier candidate
-checks; the [ARM64 validation summary](windows-arm64-validation-1.8.1.md) records
-the later native experiment. A verified arithmetic result does not qualify every
+[1.9.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.9.0).
+The [readiness record](release-readiness-1.9.0.md) identifies the checks for this version. The
+[1.8.1 ARM64 validation summary](windows-arm64-validation-1.8.1.md) records
+the earlier native experiment. A verified arithmetic result does not qualify every
 workflow or platform.
 The [1.8.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.0)
 retains that version's distribution hashes and checks. Earlier observations remain in the
@@ -218,22 +218,22 @@ retains that version's distribution hashes and checks. Earlier observations rema
 ## Upgrade and keep a rollback path
 
 Inspect the current runtime and retain its environment before switching your
-host integration. Check 1.8.1 in a separate environment with the commands
+host integration. Check 1.9.0 in a separate environment with the commands
 below. Use an unused path. For a historical walkthrough, keep the runtime it
 names, including the [1.7.0 setup](#install-the-170-runtime).
 
 ```sh
-python3.12 -m venv .venv-harness-181
-.venv-harness-181/bin/python -m pip install 'attune-harness==1.8.1'
-.venv-harness-181/bin/python -c "from importlib.metadata import version; print(version('attune-harness'))"
-.venv-harness-181/bin/python -m attune_harness
+python3.12 -m venv .venv-harness-190
+.venv-harness-190/bin/python -m pip install 'attune-harness==1.9.0'
+.venv-harness-190/bin/python -c "from importlib.metadata import version; print(version('attune-harness'))"
+.venv-harness-190/bin/python -m attune_harness
 ```
 
-On Windows, select x64 Python with `py -V:3.12-64 -m venv .venv-harness-181` and
-`.venv-harness-181\Scripts\python.exe` for each Python command. Expect version
-`1.8.1` and a JSON receipt with a verified arithmetic result. Check the workflow
+On Windows, select x64 Python with `py -V:3.12-64 -m venv .venv-harness-190` and
+`.venv-harness-190\Scripts\python.exe` for each Python command. Expect version
+`1.9.0` and a JSON receipt with a verified arithmetic result. Check the workflow
 you need before switching a working installation. A pinned `uv tool upgrade`
-respects its existing version pin; select 1.8.1 explicitly
+respects its existing version pin; select 1.9.0 explicitly
 when updating the managed tool.
 
 Keep the old runtime and its original participant registry for rollback.
@@ -252,10 +252,27 @@ To reproduce a preparation result, follow the
 with the exact rehearsal wheel and interpreter named in the observation.
 Use the published wheel for a new installation.
 
+## Check the 1.9.0 candidate
+
+Use the wheel and SHA-256 receipt from the same release build. The build-only
+rehearsal provides the `distributions` and `release-evidence` artifacts.
+Compare the wheel's SHA-256 with that receipt. In a new Python
+3.12 virtual environment, install that local wheel and run the offline example:
+
+```sh
+python -m pip install ./attune_harness-1.9.0-py3-none-any.whl
+python -c "from importlib.metadata import version; print(version('attune-harness'))"
+python -m attune_harness
+```
+
+Expect `1.9.0` and a JSON result with status `verified`. The package check
+exercises the offline arithmetic example. Use the [readiness record](release-readiness-1.9.0.md)
+for the scope of Windows and memory testing.
+
 ## Check the 1.8.1 candidate
 
 This historical procedure reproduces release preparation. For a new installation,
-use the [published package](#install-181-with-pipx-or-a-virtual-environment).
+follow the [current installation guide](#install-with-pipx-or-a-virtual-environment).
 To reproduce a candidate result, use the exact wheel identified in the
 [1.8.1 readiness record](release-readiness-1.8.1.md). Match its SHA-256 to that
 record before installing.
@@ -314,4 +331,4 @@ platform with the result. See the [1.8.0 readiness record](release-readiness-1.8
 for the remaining qualification and publication steps.
 
 For a new installation, follow
-[Install 1.8.1 with pipx or a virtual environment](#install-181-with-pipx-or-a-virtual-environment).
+[Install Harness with pipx or a virtual environment](#install-with-pipx-or-a-virtual-environment).
