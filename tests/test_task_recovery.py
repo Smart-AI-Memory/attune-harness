@@ -118,7 +118,7 @@ def test_stale_copied_busy_or_changed_inputs_cannot_resume(case):
         with pytest.raises(PersistenceError,match='busy'):execute_task(case[2])
     with pytest.raises(ValueError,match='Executed'):revise_task(case[2],checkpoint=p['checkpoint_digest'])
     (case[0].parent/'project/reference.md').write_text('changed')
-    with pytest.raises(ValueError,match='Stale'):execute_task(case[2])
+    with pytest.raises(ValueError,match='restore the accepted sources before resuming, or create a new review'):execute_task(case[2])
 
 
 def test_primary_status_resume_and_legacy_status(case,capsys):
