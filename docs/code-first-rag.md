@@ -30,15 +30,21 @@ attune-harness retrieve "retention policy" --request task.json \
   --participant coding-agent --session-dir /absolute/path/to/new-session --k 3
 ```
 
-For an MCP client, configure this stdio server command:
+Each standalone `retrieve` command starts a session and writes its receipt.
+Choose a new, unused `--session-dir` path for each query. A match returns
+the source path, excerpt and content hash with exit code 0. A query with
+no matches returns `no_results`, an empty source list and exit code 1.
+
+To ask multiple questions in one session, configure an MCP client with
+this stdio server command:
 
 ```sh
 attune-harness mcp-serve --request task.json --participant coding-agent \
   --session-dir /absolute/path/to/another-new-session
 ```
 
-The server exposes the read-only `harness.retrieve` tool. Each session has its own call limit. A matched source includes its path,
-excerpt and content hash. An unmatched query returns `no_results`.
+The server exposes the read-only `harness.retrieve` tool. Its calls share the
+session's `--max-calls` budget.
 
 To index source code with the optional Voyage integration, follow the steps below.
 
