@@ -1179,3 +1179,61 @@ HTML and Markdown use Context, Goal, Desired end state, Current focus, Current
 position and Next action. HTML help buttons expose the same definitions used in
 the visible reference; the full saved goal and definitions remain available
 without JavaScript. Snapshot inspection time and caller-report time are separate.
+## Review a measured improvement
+
+Use `attune-harness improve` when a captured pytest run exposes a failing
+assertion and you want to evaluate one proposed change. You choose the test,
+the implementation files and the proposal. Harness reads the stored pytest
+observations, compares the runs, and asks you to decide what to do with the
+result. A decision records your judgment. Applying a patch or publishing a
+release uses its own workflow.
+
+1. Use `attune-harness test` to capture and execute the baseline. Keep the
+   completed task directory outside the project. The captured-test intake
+   requires a working-tree change within the selected scope. Choose a check that calls the
+   Python module under change and fails an assertion. For example, a check of a
+   calculation might expect `42` and observe `4`. A skipped check, an
+   interrupted run or a collection error cannot establish this baseline.
+2. Record the proposed correction. Each `--change` names one changed Python
+   implementation file relative to the project. For example, run:
+
+   ```sh
+   attune-harness improve propose --cycle /work/review-1 \
+     --baseline /work/baseline-task --change src/demo/logic.py \
+     --proposal "Return the complete calculated value"
+   ```
+
+3. Prepare the candidate in the same project and use `attune-harness test`
+   again with a new task directory. Use the same interpreter, pytest settings,
+   tests and other captured inputs. Keep both task directories. Assess the
+   result with the checkpoint printed by **propose**:
+
+   ```sh
+   attune-harness improve assess --cycle /work/review-1 \
+     --candidate /work/candidate-task --checkpoint PROPOSAL_CHECKPOINT
+   ```
+
+   Inspect the original and candidate failure counts and the selected test
+   files. For the example above, one failing check followed by one passing
+   check yields `fewer_failed_checks: 1` and
+   `all_protected_checks_passed: true`. The cycle waits for your decision.
+4. Record `accept`, `revise` or `reject` with a reason and the checkpoint
+   printed by **assess**:
+
+   ```sh
+   attune-harness improve decide --cycle /work/review-1 \
+     --checkpoint ASSESSMENT_CHECKPOINT --outcome accept \
+     --reason "The original calculation check now passes"
+   ```
+
+   Acceptance requires every protected check to pass on the candidate.
+   You can revise or reject a proposal before assessing a candidate. Use
+   `attune-harness improve show --cycle /work/review-1` to reopen the retained
+   record. To evaluate another proposal, use a fresh cycle directory and pass
+   `--previous /work/review-1` to **propose**.
+
+The measurement covers the selected pytest checks in the captured project.
+Keep the same local dependency environment for both runs. The retained file
+hashes identify bytes, and the CLI records the decision supplied by its caller.
+Independent review of the test design, reviewer identity, untracked external
+services and behavior outside those checks requires separate evidence.

@@ -790,6 +790,188 @@
     "--revision"
    ]
   },
+  "improve": {
+   "arguments": [],
+   "one_of": [],
+   "options": [],
+   "positionals": [],
+   "required_options": [],
+   "subcommands": {
+    "assess": {
+     "arguments": [
+      {
+       "choices": null,
+       "default": null,
+       "name": "candidate",
+       "option_strings": [
+        "--candidate"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "checkpoint",
+       "option_strings": [
+        "--checkpoint"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "cycle",
+       "option_strings": [
+        "--cycle"
+       ]
+      }
+     ],
+     "one_of": [],
+     "options": [
+      "--candidate",
+      "--checkpoint",
+      "--cycle"
+     ],
+     "positionals": [],
+     "required_options": [
+      "--candidate",
+      "--checkpoint",
+      "--cycle"
+     ]
+    },
+    "decide": {
+     "arguments": [
+      {
+       "choices": null,
+       "default": null,
+       "name": "checkpoint",
+       "option_strings": [
+        "--checkpoint"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "cycle",
+       "option_strings": [
+        "--cycle"
+       ]
+      },
+      {
+       "choices": [
+        "accept",
+        "revise",
+        "reject"
+       ],
+       "default": null,
+       "name": "outcome",
+       "option_strings": [
+        "--outcome"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "reason",
+       "option_strings": [
+        "--reason"
+       ]
+      }
+     ],
+     "one_of": [],
+     "options": [
+      "--checkpoint",
+      "--cycle",
+      "--outcome",
+      "--reason"
+     ],
+     "positionals": [],
+     "required_options": [
+      "--checkpoint",
+      "--cycle",
+      "--outcome",
+      "--reason"
+     ]
+    },
+    "propose": {
+     "arguments": [
+      {
+       "choices": null,
+       "default": null,
+       "name": "baseline",
+       "option_strings": [
+        "--baseline"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "change",
+       "option_strings": [
+        "--change"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "cycle",
+       "option_strings": [
+        "--cycle"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "previous",
+       "option_strings": [
+        "--previous"
+       ]
+      },
+      {
+       "choices": null,
+       "default": null,
+       "name": "proposal",
+       "option_strings": [
+        "--proposal"
+       ]
+      }
+     ],
+     "one_of": [],
+     "options": [
+      "--baseline",
+      "--change",
+      "--cycle",
+      "--previous",
+      "--proposal"
+     ],
+     "positionals": [],
+     "required_options": [
+      "--baseline",
+      "--change",
+      "--cycle",
+      "--proposal"
+     ]
+    },
+    "show": {
+     "arguments": [
+      {
+       "choices": null,
+       "default": null,
+       "name": "cycle",
+       "option_strings": [
+        "--cycle"
+       ]
+      }
+     ],
+     "one_of": [],
+     "options": [
+      "--cycle"
+     ],
+     "positionals": [],
+     "required_options": [
+      "--cycle"
+     ]
+    }
+   }
+  },
   "index": {
    "arguments": [],
    "one_of": [],

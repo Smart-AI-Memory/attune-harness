@@ -26,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_work(sub)
     from .test_cli import add_command as add_test
     add_test(sub)
+    from .improvement_cli import add_command as add_improvement
+    add_improvement(sub)
     from .extension_cli import add_commands as add_extensions
     add_extensions(sub)
     from .voyage_cli import add_commands as add_voyage
@@ -119,6 +121,9 @@ def dispatch(args, parser) -> int:
     if args.command == 'test':
         from .test_cli import execute as execute_test
         return execute_test(args)
+    if args.command == 'improve':
+        from .improvement_cli import execute as execute_improvement
+        return execute_improvement(args)
     if args.command == 'fix':
         from .task_cli import validate_fix, execute_intake
         validate_fix(args, parser)

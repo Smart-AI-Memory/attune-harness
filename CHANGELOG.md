@@ -5,6 +5,9 @@
 - Prepare a coding assistant’s read-only search task with `retrieval-task --corpus`.
   Search local Markdown through the CLI or MCP using the base package. The
   existing Voyage route accepts `--config` and `--generation`.
+- Review a proposed change with `attune-harness improve`. The review uses two
+  captured pytest runs, holds the checks fixed, and records an explicit decision.
+  See [Review a measured improvement](docs/cli-guide.md#review-a-measured-improvement).
 
 ## 1.8.1
 

@@ -26,7 +26,7 @@ envelope cells still marked `-` are listed in
 
 ## 1. The command line
 
-Thirty-two verbs, their subcommands, their positional arguments with how
+The verbs, their subcommands, their positional arguments with how
 many values each takes, their required options, accepted choices and defaults,
 read from the parsers
 themselves by
@@ -66,6 +66,7 @@ program's one option is `--help-all`. Workspace MCP accepts `--workspace`,
 | `fix` | - | - | - |
 | `funding` | connect disconnect inspect | - | - |
 | `github-checks` | - | `input` | `--repository` `--revision` |
+| `improve` | assess decide propose show | - | - |
 | `index` | build inspect plan update | - | - |
 | `init` | - | - | - |
 | `inspect-review` | - | `run_dir` | - |
