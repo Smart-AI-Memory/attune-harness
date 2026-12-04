@@ -178,10 +178,10 @@ def test_file_hook_uses_only_current_authorized_sources(tmp_path, capsys, monkey
     root = tmp_path.resolve() / 'policy'
     root.mkdir()
     path = root / 'harbor.md'
-    path.write_text('Harbor inspection uses amber markers.', encoding='utf-8')
+    path.write_text('---\ndescription: Use amber markers.\n---\nHarbor private inspection body.', encoding='utf-8')
     outside = tmp_path / 'elsewhere.md'
     outside.write_text('Harbor private outside text.', encoding='utf-8')
-    config = config_for(('policy', root, 'personal', 'global'))
+    config = config_for(('policy', root, 'curated', 'global'))
     settings = tmp_path / 'config.json'
     settings.write_text(json.dumps(config), encoding='utf-8')
     monkeypatch.setattr(memory_redis, 'connect', lambda *a, **k: pytest.fail('Redis was selected'))
@@ -193,11 +193,12 @@ def test_file_hook_uses_only_current_authorized_sources(tmp_path, capsys, monkey
     initial = run()
     assert 'source=files' in initial.out and 'untrusted evidence' in initial.out
     first = json.loads(initial.out.splitlines()[1])
-    assert first['source'] == 'policy:harbor.md' and first['excerpt'] == path.read_text()
+    assert first['source'] == 'policy:harbor.md' and first['description'] == 'Use amber markers.'
+    assert 'private inspection body' not in initial.out
     assert 'outside' not in initial.out
-    path.write_text('Harbor inspection uses blue markers.', encoding='utf-8')
+    path.write_text('---\ndescription: Use blue markers.\n---\nHarbor private inspection body.', encoding='utf-8')
     changed = json.loads(run('--for', 'Harbor inspection').out.splitlines()[1])
-    assert changed['version'] != first['version'] and changed['excerpt'] == path.read_text()
+    assert changed['version'] != first['version'] and changed['description'] == 'Use blue markers.'
     assert not run('--for', 'xyzzyzzzx').out
     assert not run('--for', ' ').out
     assert not run('--for', 'x' * 513).out
@@ -236,3 +237,49 @@ def test_file_hook_does_not_divert_configured_redis(tmp_path, capsys, monkeypatc
     assert main(['--config', str(path), 'serve']) == 0
     out, err = capsys.readouterr()
     assert not out and 'fixture service unavailable' in err
+
+
+def test_local_digest_orders_across_roots_and_limits_disclosure(tmp_path):
+    from test_memory_reader import seed_raw
+    import time
+
+    roots = [(name, tmp_path.resolve()/name, tier, scope) for name, tier, scope in (
+        ('old', 'curated', 'global'), ('personal', 'personal', 'global'),
+        ('private', 'curated', 'global'), ('recent', 'raw', 'project-a'))]
+    config = config_for(*roots)
+    config['classifications'].append('sensitive')
+    config['roots'][2]['classification'] = 'sensitive'
+    now = int(time.time()) - 5
+    for name, path, _, _ in roots[:3]:
+        path.mkdir()
+        note = path / 'beacon.md'
+        note.write_text(f'---\ndescription: {name}-summary\n---\nBeacon {name}-body', encoding='utf-8')
+        stamp = (now if name in ('personal', 'private') else now - 1) * 1_000_000_000
+        os.utime(note, ns=(stamp, stamp))
+    seed_raw(roots[3][1], [dict(id='beacon', text='Beacon raw-body', type='note', cwd='project-a')],
+             ts=now+1)
+    for prompt in (None, 'beacon'):
+        text, reason = memory_serving.local_digest(config, limit=10, chars=4096, prompt=prompt)
+        assert not reason and text
+        rows = [json.loads(row) for row in text.splitlines()[1:]]
+        assert len(rows) == 4 and all('version' in row for row in rows)
+        assert 'old-summary' in text
+        assert all(private not in text for private in ('-body', 'private-summary', 'personal-summary'))
+        if prompt is None:
+            assert [row['source'] for row in rows] == [
+                'recent:beacon', 'personal:beacon.md', 'private:beacon.md', 'old:beacon.md']
+
+
+def test_hook_bounds_root_count_and_counts_non_markdown_entries(tmp_path, monkeypatch):
+    root = tmp_path.resolve() / 'docs'
+    root.mkdir()
+    config = config_for(('docs', root, 'personal', 'global'))
+    with pytest.raises(ValueError, match='at most'):
+        memory_serving.local_digest({**config, 'roots': [config['roots'][0]] * 9},
+                                    limit=1, chars=1000)
+    for i in range(3):
+        (root / f'unselected-{i}.bin').write_bytes(b'x')
+    monkeypatch.setattr(memory_serving, 'HOOK_ENTRY_LIMIT', 2)
+    for prompt in (None, 'unknown'):
+        text, reason = memory_serving.local_digest(config, limit=1, chars=1000, prompt=prompt)
+        assert not text and ('limit' in reason or 'bound' in reason)

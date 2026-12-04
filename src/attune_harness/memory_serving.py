@@ -14,15 +14,19 @@ from .memory_redis import LIMIT_MAX, SERVE_LINE_CHARS, MemoryRedisUnavailable
 from .review_contract import parse_json
 
 
+HOOK_ROOT_LIMIT = 8
+HOOK_ENTRY_LIMIT = 4096
+
+
 class FileVerdicts:
     """One bounded sidecar snapshot per authorized root, local to a serve call."""
 
-    def __init__(self, config):
+    def __init__(self, config, *, entry_limit=None):
         self.reader = None
         self.logs = {}
         self.bytes_read = 0
         if isinstance(config, dict) and config.get('roots'):
-            self.reader = NativeReader(roots_config(config))
+            self.reader = NativeReader(roots_config(config), entry_limit=entry_limit)
 
     def permits(self, item, bare):
         if self.reader is None or not isinstance(item.get('path'), str):
@@ -129,7 +133,9 @@ def local_digest(config, *, limit, chars, prompt=None):
     if prompt is not None and (not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 512):
         return None, 'Use a nonempty prompt of at most 512 characters'
 
-    verdicts = FileVerdicts(config)
+    if not isinstance(config['roots'], list) or len(config['roots']) > HOOK_ROOT_LIMIT:
+        raise ValueError(f'Configure at most {HOOK_ROOT_LIMIT} local memory roots for serving')
+    verdicts = FileVerdicts(config, entry_limit=HOOK_ENTRY_LIMIT)
     reader = verdicts.reader
     packet = reader.startup(k=LIMIT_MAX) if prompt is None else reader.query(prompt, k=LIMIT_MAX)
     if packet['problems']:
@@ -148,12 +154,15 @@ def local_digest(config, *, limit, chars, prompt=None):
         tier = 'raw' if root['tier'] == 'raw' else 'curated'
         if scan_instructions(current['text'], tier=tier):
             continue
-        text = current['text'] if tier == 'raw' else curated_fields(current['text'])[1]
-        excerpt = ' '.join(text.split())[:SERVE_LINE_CHARS]
-        if not excerpt:
-            continue
-        row = json.dumps({'source': current['id'], 'version': current['version'],
-                          'scope': current['scope'], 'excerpt': excerpt}, ensure_ascii=True)
+        # The hook is a different disclosure surface from an explicitly resolved
+        # source. Only curated, non-sensitive *declared descriptions* may appear.
+        fields = {'source': current['id'], 'version': current['version'],
+                  'tier': root['tier'], 'scope': current['scope']}
+        if root['tier'] == 'curated' and current['classification'] != 'sensitive':
+            description = curated_fields(current['text'])[0].get('description', '')
+            if description:
+                fields['description'] = ' '.join(description.split())[:SERVE_LINE_CHARS]
+        row = json.dumps(fields, ensure_ascii=True)
         if used + 1 + len(row) > chars:
             continue
         lines.append(row)

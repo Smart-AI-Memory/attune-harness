@@ -970,10 +970,18 @@ memory configuration for one local directory can contain:
 Run `attune-harness memory --config memory.json serve` to print a local
 startup digest. Use `serve --for "inspection policy"` to search the same
 roots for the current task. The local digest reads explicitly configured
-roots in order. Within a document root, startup selects recently modified
-Markdown files first. Prompt searches use local keyword matching. Each
-excerpt includes its source ID, version and scope. Use `--limit` and
-`--chars` to bound the output. The banner treats memory as untrusted evidence.
+roots. Startup orders candidates across roots by source modification time
+or raw record timestamp, newest first, with source IDs breaking ties.
+Prompt searches use local keyword matching and retain configured root order.
+The hook checks up to 100 candidates and emits source ID, version, tier and
+scope. Only non-sensitive curated Markdown may contribute its declared
+frontmatter `description`. Personal, raw and sensitive records supply
+pointers only. To inspect a body, use explicit `recall` and `resolve`.
+
+The hook accepts up to eight configured roots and bounds each document
+namespace to 4,096 entries. The reader's source and snapshot size limits
+also apply. Use `--limit` and `--chars` to bound the output. The banner
+treats memory as untrusted evidence.
 
 The command rereads sources on each invocation. Unavailable sources, empty
 matches and refusals leave stdout empty and explain why on stderr. Files
