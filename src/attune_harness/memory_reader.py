@@ -374,6 +374,15 @@ class NativeReader:
     def query(self, query, *, k=10):
         if not isinstance(query, str) or type(k) is not int or not 1 <= k <= 100:
             raise ValueError("Invalid memory query or result bound")
+        return self._collect(query, k)
+
+    def startup(self, *, k=10):
+        """Select current records without treating the absence of a prompt as a keyword query."""
+        if type(k) is not int or not 1 <= k <= 100:
+            raise ValueError("Invalid startup result bound")
+        return self._collect(None, k)
+
+    def _collect(self, query, k):
         items, problems = [], []
         for declared in self.config["roots"]:
             root = self._root(declared["id"])  # re-checks the binding on every root, as the adapter does
@@ -381,7 +390,7 @@ class NativeReader:
                 if not _windows() and not Path(root["path"]).is_dir():
                     raise FileNotFoundError("Explicit memory root is unavailable")
                 if root["tier"] == "raw":
-                    found = self._raw_items(root, query)
+                    found = self._raw_items(root, query or "")
                 else:
                     if not _windows() and any(p.is_symlink() for p in Path(root["path"]).rglob("*")):
                         raise ValueError("Document corpus contains symlinks")
@@ -554,6 +563,12 @@ def _rank_raw(content, query, *, limit):
 
 def _rank_documents(snapshot, query, k):
     """PersonalMemory.query's selection over the snapshot: attune-rag's keyword retriever, twice k, de-duplicated."""
+    if query is None:
+        # This is the private, source-checked snapshot on either platform.
+        # Read source mtimes preserved by the snapshotter, with stable tie-breaking.
+        paths = sorted(snapshot.rglob("*.md"),
+                       key=lambda path: (-path.stat().st_mtime_ns, path.relative_to(snapshot).as_posix()))
+        return [{"path": path.relative_to(snapshot).as_posix()} for path in paths[:k]]
     if not query.strip():
         raise ValueError("query must be a non-empty string")
     retrieval = require_feature("attune-rag", "attune_rag.retrieval", RAG_VERSION, "rag")

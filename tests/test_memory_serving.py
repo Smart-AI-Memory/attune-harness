@@ -172,3 +172,67 @@ def test_prompt_operators_are_escaped_and_metadata_is_one_line():
     text, reason = render(fake)
     assert reason is None and 'stamp FORGED' in text and '\x1b' not in text
     assert len(text.splitlines()) == 4
+
+
+def test_file_hook_uses_only_current_authorized_sources(tmp_path, capsys, monkeypatch):
+    root = tmp_path.resolve() / 'policy'
+    root.mkdir()
+    path = root / 'harbor.md'
+    path.write_text('Harbor inspection uses amber markers.', encoding='utf-8')
+    outside = tmp_path / 'elsewhere.md'
+    outside.write_text('Harbor private outside text.', encoding='utf-8')
+    config = config_for(('policy', root, 'personal', 'global'))
+    settings = tmp_path / 'config.json'
+    settings.write_text(json.dumps(config), encoding='utf-8')
+    monkeypatch.setattr(memory_redis, 'connect', lambda *a, **k: pytest.fail('Redis was selected'))
+
+    def run(*args):
+        assert main(['--config', str(settings), 'serve', *args]) == 0
+        return capsys.readouterr()
+
+    initial = run()
+    assert 'source=files' in initial.out and 'untrusted evidence' in initial.out
+    first = json.loads(initial.out.splitlines()[1])
+    assert first['source'] == 'policy:harbor.md' and first['excerpt'] == path.read_text()
+    assert 'outside' not in initial.out
+    path.write_text('Harbor inspection uses blue markers.', encoding='utf-8')
+    changed = json.loads(run('--for', 'Harbor inspection').out.splitlines()[1])
+    assert changed['version'] != first['version'] and changed['excerpt'] == path.read_text()
+    assert not run('--for', 'xyzzyzzzx').out
+    assert not run('--for', ' ').out
+    assert not run('--for', 'x' * 513).out
+    assert not run('--chars', '40').out
+    assert not run('--limit', '0').out
+
+    log = root / '.verdicts.jsonl'
+    log.write_text(json.dumps({'stem': 'harbor', 'verdict': 'wrong', 'at': 'today',
+                               'who': 'synthetic', 'digest': 'fixture'}) + '\n', encoding='utf-8')
+    assert not run().out and not run('--for', 'Harbor').out
+    log.write_text('malformed log', encoding='utf-8')
+    assert not run().out
+    log.unlink()
+    path.write_text('---\nowner: stranger\n---\nHarbor outside scope.', encoding='utf-8')
+    assert not run().out
+    path.unlink()
+    assert not run().out
+    if os.name == 'posix':
+        path.symlink_to(outside)
+        assert not run().out
+
+
+def test_file_hook_does_not_divert_configured_redis(tmp_path, capsys, monkeypatch):
+    root = tmp_path.resolve() / 'policy'
+    root.mkdir()
+    (root / 'harbor.md').write_text('Harbor local source.', encoding='utf-8')
+    config = config_for(('policy', root, 'personal', 'global'))
+    config['redis'] = SETTINGS
+    path = tmp_path / 'config.json'
+    path.write_text(json.dumps(config), encoding='utf-8')
+
+    def unavailable(*args, **kwargs):
+        raise memory_redis.MemoryRedisUnavailable('fixture service unavailable')
+
+    monkeypatch.setattr(memory_redis, 'connect', unavailable)
+    assert main(['--config', str(path), 'serve']) == 0
+    out, err = capsys.readouterr()
+    assert not out and 'fixture service unavailable' in err

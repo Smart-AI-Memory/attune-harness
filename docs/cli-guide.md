@@ -947,6 +947,44 @@ contract is validated, so one file serves every memory verb. These implementatio
 do not require attune-ai. Redis-selected operations still require their configured
 service and state.
 
+### Serve local memory to a session
+
+Configure the file roots that the receiving agent may read. For example, a
+memory configuration for one local directory can contain:
+
+```json
+{
+  "schema_version": 1,
+  "actor": "developer",
+  "owners": ["developer"],
+  "scopes": ["project"],
+  "classifications": ["internal"],
+  "profiles": ["local"],
+  "roots": [{
+    "id": "notes", "tier": "personal", "path": "/absolute/path/to/notes",
+    "scope": "project", "owner": "developer", "classification": "internal"
+  }]
+}
+```
+
+Run `attune-harness memory --config memory.json serve` to print a local
+startup digest. Use `serve --for "inspection policy"` to search the same
+roots for the current task. The local digest reads explicitly configured
+roots in order. Within a document root, startup selects recently modified
+Markdown files first. Prompt searches use local keyword matching. Each
+excerpt includes its source ID, version and scope. Use `--limit` and
+`--chars` to bound the output. The banner treats memory as untrusted evidence.
+
+The command rereads sources on each invocation. Unavailable sources, empty
+matches and refusals leave stdout empty and explain why on stderr. Files
+with a wrong verdict and text flagged by the instruction scanner are omitted.
+Run it from a host hook to deliver its stdout to a new session. Installing
+Harness alone does not configure host hooks.
+
+A configuration with a `redis` section continues using its selected Redis
+service and reports an unavailable service directly. See the operation-specific
+requirements below.
+
 ### Redis requirements
 
 The `redis` extra installs the pinned Python client, not a Redis service or a
@@ -954,7 +992,7 @@ hydrated corpus. Choose the requirements for the operation you use:
 
 | Operation | Required service and state | What Redis provides |
 | --- | --- | --- |
-| `memory redis`, `memory serve` | Compatible Redis with Search and Functions, plus an existing hydrated index and function library | Read-only keyword recall, related records and bounded digest text |
+| `memory redis`, Redis-configured `memory serve` | Compatible Redis with Search and Functions, plus an existing hydrated index and function library | Read-only keyword recall, related records and bounded digest text |
 | Redis-backed `memory scratch` | Reachable Redis with key/value, TTL and transaction operations; explicit namespace | Shared working state; no Search or hydration required |
 | Optional `memory saved` Redis mirror | Reachable Redis for writes/removals; separate `saved.redis` configuration | Rebuildable copy; file records and file-based search remain authoritative |
 
@@ -974,7 +1012,7 @@ the `text` body of a file, lesson or rule pointer is never served. An id is a
 curated node's bare id or a family-qualified pointer id such as
 `file:<corpus>:<stem>`, and every id `search` returns resolves through `node`.
 
-**`serve`** is the same digest as plain text for a session-start hook:
+**Redis-configured `serve`** formats the Redis digest for a session-start hook.
 `memory serve [--for PROMPT] [--limit N] [--chars N]` prints one header line with the count,
 the hydration stamp and the host, one line per curated node (`- id [type]
 name: description`, control characters dropped, cut at 240 characters), and
@@ -1000,10 +1038,9 @@ for the selected platform. Redis-only configurations serve eligible curated
 nodes without granting file-pointer access. Lesson and rule pointers
 keep their existing semantics. Pointer `text` bodies are never displayed.
 
-Once the command line has parsed, it never fails: with no digest, because the
-config has no `redis` section, the extra is not installed, the server cannot
-be reached or is not hydrated, the digest is empty, or the config file cannot
-be read, it prints nothing on stdout, one line `[attune-harness memory]
+After parsing the command line, an unavailable digest, a missing source
+configuration or an unreadable config file produces empty stdout, one line
+`[attune-harness memory]
 skipped: <reason>` on stderr, and still exits 0; a stream that is closed,
 gone, or cannot encode a character never produces a traceback. Only a
 malformed command line (`--limit abc`, no `--config`) exits 2 with the usage
