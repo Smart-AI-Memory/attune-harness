@@ -55,7 +55,7 @@ def execute(args):
             if args.view in ('tasks','progress'):
                 if args.task or args.test_run: raise ValueError('This view does not take --task or --test-run')
                 if args.view=='tasks': print(present.present_tasks(tasks,state))
-                else: print(present.format_progress_bar(len(state.completed) if state else 0,len(tasks)))
+                else: print(present.format_progress_bar(present.task_statuses(tasks, state).count("done"),len(tasks)))
             else:
                 if not args.task: raise ValueError('--task is required for task/result')
                 matches = [t for t in tasks if t.task_id == args.task]
