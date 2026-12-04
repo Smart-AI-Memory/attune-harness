@@ -2575,6 +2575,14 @@
     {
      "choices": null,
      "default": null,
+     "name": "corpus",
+     "option_strings": [
+      "--corpus"
+     ]
+    },
+    {
+     "choices": null,
+     "default": null,
      "name": "generation",
      "option_strings": [
       "--generation"
@@ -2605,9 +2613,15 @@
      ]
     }
    ],
-   "one_of": [],
+   "one_of": [
+    [
+     "--config",
+     "--corpus"
+    ]
+   ],
    "options": [
     "--config",
+    "--corpus",
     "--generation",
     "--max-calls",
     "--objective",
@@ -2615,8 +2629,6 @@
    ],
    "positionals": [],
    "required_options": [
-    "--config",
-    "--generation",
     "--objective"
    ]
   },

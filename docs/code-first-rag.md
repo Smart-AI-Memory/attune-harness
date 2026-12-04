@@ -1,7 +1,46 @@
-# Attune RAG anchored in repository code
+# Retrieve local documentation or repository code
 
-Harness provides a repository-first entry point to its Voyage implementation. A separately maintained document collection is not required. Index the
-application being built; index Harness/Attune sources when asking about them.
+Use the base Harness installation to search local Markdown. The optional Voyage
+integration indexes repository code and requires separate provider authorization.
+
+## Search local Markdown with a coding assistant
+
+Use the base Harness installation to search Markdown in a directory. The
+keyword retriever runs locally and needs no service, credentials or persistent
+index. To search without creating a task, run:
+
+```sh
+attune-harness retrieve "retention policy" --corpus /absolute/path/to/docs --k 3
+```
+
+To give a coding assistant a bounded search tool, prepare its request:
+
+```sh
+attune-harness retrieval-task --corpus /absolute/path/to/docs \
+  --objective "Find the retention policy" --participant coding-agent --max-calls 2 > task.json
+```
+
+Review the objective, corpus path, participant and call limit. To approve that
+request, change only `accepted` to `true`. The request identifies the selected
+Markdown by a snapshot digest. A corpus change requires a newly prepared and
+accepted request.
+
+```sh
+attune-harness retrieve "retention policy" --request task.json \
+  --participant coding-agent --session-dir /absolute/path/to/new-session --k 3
+```
+
+For an MCP client, configure this stdio server command:
+
+```sh
+attune-harness mcp-serve --request task.json --participant coding-agent \
+  --session-dir /absolute/path/to/another-new-session
+```
+
+The server exposes the read-only `harness.retrieve` tool. Each session has its own call limit. A matched source includes its path,
+excerpt and content hash. An unmatched query returns `no_results`.
+
+To index source code with the optional Voyage integration, follow the steps below.
 
 ## Select code, tests and configuration
 

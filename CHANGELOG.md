@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Prepare a coding assistant’s read-only search task with `retrieval-task --corpus`.
+  Search local Markdown through the CLI or MCP using the base package. The
+  existing Voyage route accepts `--config` and `--generation`.
+
 ## 1.8.1
 
 Requires Python 3.12 or later. See the [release notes](docs/release-notes-1.8.1.md)

@@ -78,7 +78,7 @@ program's one option is `--help-all`. Workspace MCP accepts `--workspace`,
 | `repair-economics` | - | `input` | - |
 | `resume` | - | `task_dir` | - |
 | `resume-review` | - | `run_dir` | `--checkpoint` `--config` `--request` |
-| `retrieval-task` | - | - | `--config` `--generation` `--objective` |
+| `retrieval-task` | - | - | `--objective` one of `--config`, `--corpus` |
 | `retrieve` | - | `query` | one of `--corpus`, `--request` |
 | `review` | - | `[request]` | - |
 | `review-form` | - | - | - |
@@ -92,6 +92,9 @@ program's one option is `--help-all`. Workspace MCP accepts `--workspace`,
 | `triage-check` | - | `input` | - |
 | `verify` | - | `document` | `--context` |
 <!-- /surface-rows -->
+
+For `retrieval-task`, select a local Markdown directory with `--corpus`, or a
+Voyage index with both `--config` and `--generation`.
 
 `plan`, `build`, `review`, `fix`, `test` and `resume` accept an optional
 `--format json|markdown`, default `json` (first-run journey T5). Markdown

@@ -59,7 +59,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument('document', type=Path)
     verify.add_argument('--context', type=Path, required=True, help='Trusted attune-verify context manifest')
     verify.add_argument('--output', type=Path, help='Save a JSON report in an existing directory')
-    retrieve = sub.add_parser('retrieve', help='Retrieve keyword evidence or an explicitly accepted Voyage coding task')
+    retrieve = sub.add_parser('retrieve', help='Retrieve local Markdown evidence or query an accepted retrieval task')
     retrieve.add_argument('query')
     retrieval_input = retrieve.add_mutually_exclusive_group(required=True)
     retrieval_input.add_argument('--corpus', type=Path)
@@ -221,7 +221,7 @@ def dispatch(args, parser) -> int:
         else:
             if args.request:
                 if args.session_dir is None:
-                    raise ValueError('Coding retrieval requires --session-dir for durable provider receipts')
+                    raise ValueError('Coding retrieval requires --session-dir for durable call receipts')
                 from .mcp_server import RetrievalSession
                 scope = RetrievalSession(args.request, None, args.participant, args.session_dir,
                                          allow_provider=args.allow_provider)
