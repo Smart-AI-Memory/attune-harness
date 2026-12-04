@@ -1,0 +1,61 @@
+# Review Harness 2.0
+
+Use this brief to review the proposed 2.0 experience. Design review can start
+now. Record an installed-product verdict after the release coordinator supplies
+a candidate commit, wheel, SHA-256, installation instructions and a synthetic
+project. Each result belongs to that exact build and host.
+
+## Review assignments
+
+| Reviewer | What to do | What to return |
+| --- | --- | --- |
+| Independent engineer | Examine the default backend selection, retrieval permissions, evidence binding and decision history. Try to falsify one claim in each area. | A reproducer or source reference for each finding, its impact and the candidate commit. |
+| First-time user | Install in a clean environment and work through the three tasks below using the public instructions. | The first point where help was needed, what you expected, what happened and whether you could recover unaided. |
+| Windows tester | Repeat the installed tasks on a physical Windows machine, including reopening the project under a path with spaces and Unicode. | Windows build, architecture, Python and shell versions, wheel hash, commands and observed outcomes. |
+
+The evaluator prepares the fixtures and keeps the expected answers. Give the
+reviewer only the public instructions, the assigned synthetic project and the
+questions. If you help during a first-use trial, record where you intervened.
+
+## Three tasks for the candidate
+
+1. **Use memory without running a service.** Select the supplied local memory
+   roots. Retrieve an authorized project fact, correct it, then reopen the
+   project in a fresh supported host and retrieve it again. Record the source
+   cited and what the host received automatically. Repeat after withdrawing
+   the record. Record manual retrieval and automatic startup as separate
+   observations. The evaluator also tries an explicitly selected, unreachable
+   Redis service and checks which backend handled the request.
+2. **Find evidence offline.** Start with no provider key, with external
+   networking disabled, and with the base wheel installed. Give a participant
+   access to the supplied Markdown corpus through an accepted retrieval task.
+   Ask one question that has a source and one that has none. Inspect the
+   returned path and content hash. Change the accepted source, then try the
+   original request again. Record how Harness handles it and whether any
+   provider call occurred. Record optional Voyage behavior as a separate
+   observation if that path is included in the review.
+3. **Complete an improvement cycle.** Record one reproducible failure and
+   the check that will decide success. Test a proposed change using the same
+   check, inspect the two results, then record an accept, revise or reject
+   decision. Reopen the cycle and locate the evidence that informed that
+   decision. In a second cycle, use the retained check to catch a regression.
+   The evaluator also supplies a changed check and a candidate that still
+   fails. Observe the decision offered, what becomes durable and whether any
+   project change took effect without approval.
+
+## Record the result
+
+For each task, record the host, version, configuration, exact inputs, expected
+outcome, observed outcome and evidence location. Mark it passed, failed,
+blocked or untested. Distinguish a CLI process from an actual fresh assistant
+session. State which network and provider controls were exercised. Preserve a
+failed first run alongside any successful retry.
+
+Recommend holding the candidate if it exposes an out-of-scope or withdrawn
+memory, silently switches away from an explicitly selected backend, calls a
+paid provider during the offline journey, presents a changed check as a
+comparable pass, or applies a proposed change without the user's decision.
+Report a usability block even when the underlying command passes.
+
+For the established fresh-session method, see the
+[independent recall protocol](parallel-validation-plan.md#s3h7-prove-fresh-session-recall-without-inherited-answers).
