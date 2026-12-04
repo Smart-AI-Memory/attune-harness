@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Serve local memory from authorized file roots by default when Redis is
+  unconfigured. Startup and prompted recall return eligible source references.
+  A configuration that selects Redis continues to use that service.
 - Prepare a coding assistant’s read-only search task with `retrieval-task --corpus`.
   Search local Markdown through the CLI or MCP using the base package. The
   existing Voyage route accepts `--config` and `--generation`.
