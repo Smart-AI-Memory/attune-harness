@@ -143,7 +143,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: ${{ matrix.python }}
+          # The Linux 3.12 lane reads the exact patch from .python-version.
+          python-version: ${{ (runner.os != 'Linux' || matrix.python != '3.12') && matrix.python || '' }}
       - name: Create isolated Windows Python environment
         if: runner.os == 'Windows'
         shell: pwsh
@@ -204,7 +205,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: ${{ matrix.python }}
+          # The Linux 3.12 lane reads the exact patch from .python-version.
+          python-version: ${{ (runner.os != 'Linux' || matrix.python != '3.12') && matrix.python || '' }}
       - name: Create isolated Windows Python environment
         if: runner.os == 'Windows'
         shell: pwsh
