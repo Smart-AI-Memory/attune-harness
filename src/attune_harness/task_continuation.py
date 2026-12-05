@@ -10,6 +10,10 @@ from .review_contract import bounded_text, fields, parse_json, versioned
 MAX_NOTE_BYTES = 32 * 1024
 
 
+class ContinuationInputError(ValueError):
+    """A refusal while loading the explicitly supplied continuation file."""
+
+
 def _list(value, name, limit):
     if not isinstance(value, list) or len(value) > limit:
         raise ValueError(f"{name} must be a list of at most {limit} items")
@@ -18,7 +22,13 @@ def _list(value, name, limit):
 
 def read_continuation(path, record):
     """Associate the declared revision with validated history, not with trust."""
-    path = Path(path)
+    try:
+        return _read_continuation(Path(path), record)
+    except (ValueError, OSError, RecursionError) as exc:
+        raise ContinuationInputError(str(exc)) from exc
+
+
+def _read_continuation(path, record):
     raw = read_text(path, MAX_NOTE_BYTES)
     note = parse_json(raw, MAX_NOTE_BYTES)
     fields(note, ("schema_version", "task_id", "revision", "recorded_at", "source",
