@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import time
 
+from .task_continuation import ContinuationInputError
 from .review_contract import parse_json
 from .command_environment import annotate, notice_texts, selected_configurations
 from .task_contract import (accept_task, answer_names, check_fresh, create_task,
@@ -286,6 +287,12 @@ def execute_control(args):
             from .test_change import exit_code
             return exit_code(result)
         return 0 if result['status'] == 'completed' else (1 if result['status'] in ('paused','cancelled') else 2)
+    except ContinuationInputError as exc:
+        cause = exc.__cause__
+        print(json.dumps({'status': 'failed', 'error': {'type': type(cause).__name__, 'detail': str(exc)},
+                          'next_action': f'Check the continuation note {args.continuation} against the error detail, '
+                                         'or omit --continuation to inspect the saved task alone.'}))
+        return 2
     except Exception as exc:
         from .recovery import UnresolvedOperation
         print(json.dumps({'status':'unresolved' if isinstance(exc,UnresolvedOperation) else 'failed',
