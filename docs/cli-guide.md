@@ -822,6 +822,12 @@ pytest evidence. `test`/`resume` return 0 for passed tests, 1 for a preview, fai
 or no executed tests, and 2 for interrupted/blocked execution. `status` returns 0
 when inspection succeeds; read its displayed outcome for the test result.
 
+A passing assertion can still leave the task `blocked` if its fixture fails
+during teardown. For a blocked run, open `stdout.txt` in the saved task
+directory. The pytest traceback identifies the failing phase and source line.
+In `pytest.json`, `calls` counts test bodies that ran, and `setup_errors`
+counts errors in both setup and teardown.
+
 This profile supports local Git working-tree changes, regular files and
 default pytest Python file discovery on POSIX and Windows. Custom file patterns
 and collectors, committed revision ranges, Git metadata and ignored inputs are
