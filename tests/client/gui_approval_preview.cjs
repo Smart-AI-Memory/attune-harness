@@ -4,7 +4,7 @@ const {setup,flush}=require('./gui_intake_summary.cjs');
 const owner='## Retained decision\nActions: approve_task\n```json\n{"__elicitation_response__":true,"action":"approve_task"}\n```';
 const intent={goal:' \tAccurate <script> text stays literal\nKeep My Capitalization\u00a0',acceptance:['Every control works','Claims have receipts'],scope:['source.py'],constraints:['Keep saved work'],context:['Use evidence'],
  questions:[{question:'Who uses this?',answer:'CLI users',material:true},{question:'Anything else?',answer:null,material:false}]};
-const summary={intent,choices:[{question:'Which format?',selected:'jsonl',options:[{id:'jsonl',proposal:'JSON lines',rationale:'Streams results',counter_case:'Different shape'}]}],
+const summary={intent,assignments:[{role:'worker',participant:'local'},{role:'reviewer',participant:'critic'}],choices:[{question:'Which format?',selected:'jsonl',options:[{id:'jsonl',proposal:'JSON lines',rationale:'Streams results',counter_case:'Different shape'}]}],
  authoring:{tier:'bounded'},effects:{writes:[{path:'source.py',action:'modify'}],checks:[{control:{id:'unit-tests'}}]},blocking_reasons:[]};
 const shown={task:'A',checkpoint:'exact-cp',decision:'one-use',summary,display:{kind:'spec',title:'Owner gate',markdown:owner,
  actions:[{id:'approve_task',label:'Accept',consequence:'Record intent'},{id:'redo_task',label:'Reconsider',consequence:'Keep draft'}]}};
@@ -26,6 +26,7 @@ const outside=(panel,details)=>panel.children.filter(c=>c!==details).map(c=>c.te
  assert.equal(details.querySelector('.owner-record').textContent,owner,'full owner record remains unchanged');
  assert.equal(details.querySelectorAll('pre')[1].textContent,JSON.stringify(summary.effects,null,2));
  const visible=outside(h.panel,details);
+ assert.match(visible,/worker: local/);assert.match(visible,/reviewer: critic/);
  for(const technical of ['__elicitation_response__','approve_task','Authoring format:','Bound to checkpoint','unit-tests','"writes"'])assert(!visible.includes(technical),technical+' leaked outside disclosure');
  assert(details.textContent.includes('Authoring format: bounded'));assert(details.textContent.includes('Bound to checkpoint exact-cp'));
  assert(h.panel.children.indexOf(details)>h.panel.children.indexOf(answers));

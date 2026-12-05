@@ -169,10 +169,12 @@ class Decisions:
         if bridge is not None:
             display["actions"] = [a for a in display["actions"] if a["id"] in GUI_ACTIONS]
         request = record["request"]
+        assignments = [{"role": item["role"], "participant": item["participant"]}
+                       for item in request["assignments"]]
         return annotate({"task": task, "checkpoint": checkpoint, "decision": identity, "display": display,
                 "summary": {"intent": request["intent"], "choices": request["choices"],
                             "authoring": request["authoring"], "effects": request.get("effects"),
-                            "blocking_reasons": blocking_reasons}}, selected_configurations(record))
+                            "assignments": assignments, "blocking_reasons": blocking_reasons}}, selected_configurations(record))
 
     def submit(self, task, checkpoint, decision, response):
         record = self._record(task)
