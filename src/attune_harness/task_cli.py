@@ -235,12 +235,18 @@ def execute_control(args):
                 raise ValueError('--continuation applies to feature-work-v1 snapshots only')
             readable = feature
         if readable:
-            from .task_view import inspect, render, inspect_saved_tasks, render_saved_tasks
-            if included:
-                print(render_saved_tasks(inspect_saved_tasks(
-                    args.task_dir, included, continuation=continuation), args.format))
-            else:
-                print(render(inspect(args.task_dir, continuation=continuation), args.format))
+            from .task_view import SnapshotSizeError, inspect, render, inspect_saved_tasks, render_saved_tasks
+            try:
+                if included:
+                    print(render_saved_tasks(inspect_saved_tasks(
+                        args.task_dir, included, continuation=continuation), args.format))
+                else:
+                    print(render(inspect(args.task_dir, continuation=continuation), args.format))
+            except SnapshotSizeError as exc:
+                print(json.dumps({'status': 'failed', 'error': {'type': 'ValueError', 'detail': str(exc)},
+                                  'next_action': 'Inspect the primary task directory with --format json alone. '
+                                                 'Omit --include-task and --continuation.'}))
+                return 2
             return 0
         if (args.command == 'reconcile-task' and args.stop_observation is not None
                 and not args.retry_native):
