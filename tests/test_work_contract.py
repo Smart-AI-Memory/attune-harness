@@ -390,8 +390,10 @@ def test_changed_evidence_requires_fresh_decision(work, which):
     path.write_text(path.read_text() + "\n")
     with pytest.raises(ValueError, match="Stale"):
         accept(work, draft)
-    with pytest.raises(ValueError, match="Stale"):
+    with pytest.raises(ValueError, match="Stale") as stale:
         check_fresh(draft)
+    if which != "configuration":
+        assert f"{which!r} changed" in str(stale.value)
     updated = correction(work)
     assert updated["request"]["revision"] == 2
     assert accept(work)["status"] == "accepted"
