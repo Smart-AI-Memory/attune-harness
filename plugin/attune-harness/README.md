@@ -30,11 +30,11 @@ opportunities automation and enhanced prompts are still separate follow-on
 work. Cross-review and smart-test are adapted host workflows and do not claim
 parity with legacy paid tools. Existing approvals remain required.
 
-The actual Harness test-task receipt producer currently supports POSIX only.
-Windows qualification exercises workspace discovery, draft publication, action
-bindings and execution refusal, plus the producer's explicit unsupported result.
-It does not qualify production of test receipts or accepted-result presentation
-from a Windows testing run.
+[Captured testing](../../docs/cli-guide.md#test-this-change) supports POSIX and
+Windows. On Windows 11 Pro, the packaged Claude Code smart-test skill previewed
+a change, ran the approved pytest check and inspected the saved passing receipt.
+To display that run as an accepted Spec result, the plan must contain the
+matching acceptance. That presentation step still needs a native Windows check.
 
 Result presentation requires both a persisted task-content binding and the exact
 accepted test-run receipt. Rewriting an accepted task invalidates presentation;
