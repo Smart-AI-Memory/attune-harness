@@ -67,9 +67,13 @@ def inspect(directory, *, continuation=None):
     return view
 
 
+class SnapshotSizeError(ValueError):
+    """The readable projection exceeds its size limit."""
+
+
 def _check_size(view):
     if len(json.dumps(view, ensure_ascii=False, allow_nan=False).encode("utf-8")) > MAX_VIEW_BYTES:
-        raise ValueError("Task snapshot exceeds the 512 KiB view limit; use --format json to inspect the full status")
+        raise SnapshotSizeError("Task snapshot exceeds the 512 KiB view limit; use --format json to inspect the full status")
 
 
 def _sections(view):

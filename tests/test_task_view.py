@@ -560,6 +560,18 @@ def test_saved_tasks_additional_failure_is_visible_and_does_not_hide_valid_work(
         task_view.inspect_saved_tasks(missing, [work[2]["directory"]])
 
 
+def test_oversized_snapshot_recommends_json_on_the_same_task(work, capsys, monkeypatch):
+    record = contracts.make(work)
+    directory = str(work[2]["directory"])
+    monkeypatch.setattr(task_view, "MAX_VIEW_BYTES", 1)
+    assert main(["status", directory, "--format", "html"]) == 2
+    error = json.loads(capsys.readouterr().out)
+    assert error["error"]["type"] == "ValueError"
+    assert "--format json" in error["next_action"]
+    assert main(["status", directory, "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["task_id"] == record["request"]["task_id"]
+
+
 def test_saved_tasks_enforces_collection_bounds_and_json_compatibility(work, capsys, monkeypatch):
     contracts.make(work)
     directory = work[2]["directory"]
