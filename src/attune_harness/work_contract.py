@@ -623,7 +623,13 @@ def validate_work_task(record: dict, directory: Path) -> dict:
     if record["operation"] != "task" or record["task_profile"] != PROFILE:
         raise ValueError("Unsupported work profile")
     if record["record_path"] != str(directory / "record.json"):
-        raise ValueError("Copied work cannot become another owner")
+        error = ValueError("Copied work cannot become another owner")
+        error.next_action = (
+            "Use attune-harness status on the original task directory, not a copy. "
+            "If you moved the original, first restore it to its previous location without overwriting "
+            "any existing task."
+        )
+        raise error
     if (
         record["status"] not in ("draft", "accepted")
         or record["events"] != []
