@@ -552,3 +552,31 @@ def test_cli_full_journey_and_nonzero_failure_exit(project, tmp_path, capsys):
     args[args.index(str(directory))] = str(tmp_path / "failure-task")
     assert main([*args, "--accept"]) == 1
     assert outcome(json.loads(capsys.readouterr().out)) == "failed"
+
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_cancel_after_pause_keeps_observed_tests(project, tmp_path, fails):
+    if fails:
+        put(project, "tests/test_logic.py", "def test_example():\n    assert False\n")
+    directory = accept(project, tmp_path)
+    assert outcome(execute_task(directory, max_operations=1)) == "paused"
+    cancelled = control_task(directory, "cancel", reason="stop after the test")
+    before = (directory / "record.json").read_bytes()
+    for task in (cancelled, inspect_task(directory), execute_task(directory)):
+        shown = task["presentation"]
+        assert task["status"] == outcome(task) == "cancelled"
+        assert "No completed execution receipt" not in shown["markdown"]
+        assert "pytest.json" in shown["markdown"]
+        assert shown["current_result"]["pytest"]["failed" if fails else "passed"] == 1
+        assert shown["next_action"] is None
+    assert (directory / "record.json").read_bytes() == before
+    put(project, "src/demo/logic.py", "changed = True\n")
+    assert outcome(inspect_task(directory)) == "blocked"
+
+
+def test_cancel_before_dispatch_has_no_observed_tests(project, tmp_path):
+    directory = accept(project, tmp_path)
+    cancelled = control_task(directory, "cancel", reason="stop before the test")
+    assert outcome(cancelled) == "cancelled"
+    assert "pytest" not in cancelled["presentation"]["current_result"]
+    assert "pytest.json" not in cancelled["presentation"]["markdown"]
