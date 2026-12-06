@@ -110,14 +110,23 @@ def test_test_preview_accept_and_status_in_markdown(tmp_path, capsys):
 
 
 @POSIX_ONLY
-def test_a_continuation_note_stays_feature_work_only(tmp_path, capsys):
+@pytest.mark.parametrize('fmt', ['markdown', 'html'])
+def test_a_continuation_note_stays_feature_work_only(tmp_path, capsys, fmt):
     repo = repository(tmp_path / 'repo')
     main(['test', '--project', str(repo), '--scope', 'calc.py', '--interpreter', sys.executable,
           '--task-dir', str(tmp_path / 'task')])
     capsys.readouterr()
     (tmp_path / 'note.json').write_text('{}', encoding='utf-8')
-    assert main(['status', str(tmp_path / 'task'), '--format', 'markdown', '--continuation', str(tmp_path / 'note.json')]) == 2
-    assert 'feature-work-v1' in json.loads(capsys.readouterr().out)['error']['detail']
+    args = ['status', str(tmp_path / 'task'), '--format', fmt]
+    assert main([*args, '--continuation', str(tmp_path / 'note.json')]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure['status'] == 'failed'
+    assert failure['error']['type'] == 'ValueError'
+    assert 'feature-work-v1' in failure['error']['detail']
+    assert 'without --continuation' in failure['next_action']
+    assert 'record.json' not in failure['next_action']
+    assert main(args) == 0
+    assert 'Test this change' in capsys.readouterr().out
 
 
 def test_interactive_intake_is_refused_in_markdown(tmp_path, capsys, monkeypatch):
