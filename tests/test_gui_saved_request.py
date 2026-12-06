@@ -113,7 +113,11 @@ def test_automatic_open_preserves_another_live_form_and_never_accepts(tmp_path):
             assert status == 200
             retained = (path / 'decision.json').read_bytes()
             status, refusal = call(server, '/decision/open', payload)
-            assert status == 409 and 'already open' in refusal
+            assert status == 409
+            assert refusal == (
+                'A form is already open for this task. Reopening replaces it. '
+                'Inspect saved state and reopen; do not replay a submission.'
+            )
             assert (path / 'decision.json').read_bytes() == retained
             assert (path / 'record.json').read_bytes() == before
             assert server.decisions.live[item['task']][0] == first['decision']
