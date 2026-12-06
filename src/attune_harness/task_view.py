@@ -270,7 +270,7 @@ textarea[readonly]{background:var(--wash);min-height:150px}.controls{display:fle
 .role-help{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--accent);font-size:17px}
 .role-tooltip{position:absolute;z-index:2;top:100%;left:0;width:26rem;max-width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);box-shadow:0 4px 14px #0002;font:400 14px/1.5 system-ui,sans-serif}
 [hidden]{display:none!important}
-@media print{.saved-task,#saved-tasks{display:block!important}.controls{display:none}}
+@media print{.saved-task,#saved-tasks{display:block!important}.controls,.role-help,.role-tooltip{display:none}}
 """
 _REPLY_SCRIPT = """
 'use strict';
