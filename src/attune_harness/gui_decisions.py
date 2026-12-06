@@ -36,7 +36,10 @@ class Decisions:
             raise ValueError("Unknown registered task")
         path = self.tasks[task]
         if path.resolve() != path or not path.is_dir():
-            raise ValueError("Registered task moved; relaunch from its canonical path")
+            raise ValueError(
+                "The registered task directory is unavailable. "
+                "Restore the original task directory to its original location, then click Refresh forms."
+            )
         return read_task(path)
 
     @staticmethod
