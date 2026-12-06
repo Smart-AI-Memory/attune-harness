@@ -132,7 +132,9 @@ def test_two_tabs_replace_preview_and_restart_does_not_restore_authority(draft):
     first = open_form(draft)
     second = open_form(draft)
     payload = submission(first, {'answers': {'answer_0': 'Old tab'}})
-    assert call(draft, '/decision/submit', payload)[0] == 409
+    status, message = call(draft, '/decision/submit', payload)
+    assert status == 409
+    assert message == 'Decision expired or changed. Inspect saved state and reopen; do not replay a submission.'
     assert call(draft, '/decision/submit', submission(second, {'answers': {'answer_0': 'Current tab'}}))[0] == 200
     shown = open_form(draft)
     other = Decisions(draft.tasks)

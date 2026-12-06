@@ -179,7 +179,7 @@ class Decisions:
         self._draft(record)
         live = self.live.get(task)
         if not live or (decision, checkpoint) != live[:2] or checkpoint != record["checkpoint_digest"]:
-            raise ValueError("Decision expired or changed; inspect and reopen it")
+            raise ValueError("Decision expired or changed.")
         # Submission attempts are single-use, including uncertain writes.
         # Never replay after a failed collection or a lost HTTP response.
         self.live.pop(task)
