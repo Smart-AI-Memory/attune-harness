@@ -232,7 +232,10 @@ def execute_control(args):
             # status envelope below (first-run journey R5). A continuation note is feature-work only.
             feature = read_record(args.task_dir).get('task_profile') == 'feature-work-v1'
             if not feature and continuation is not None:
-                raise ValueError('--continuation applies to feature-work-v1 snapshots only')
+                print(json.dumps({'status': 'failed', 'error': {
+                    'type': 'ValueError', 'detail': '--continuation applies to feature-work-v1 snapshots only'},
+                    'next_action': 'Run status again without --continuation to view this task.'}))
+                return 2
             readable = feature
         if readable:
             from .task_view import inspect, render, inspect_saved_tasks, render_saved_tasks
