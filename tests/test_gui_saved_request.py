@@ -222,3 +222,23 @@ def test_draft_effects_drift_keeps_every_saved_request_readable(work, tmp_path):
             thread.join(timeout=2)
     assert (path / 'record.json').read_bytes() == before
     assert (other / 'record.json').read_bytes() == other_before
+
+
+def test_moved_second_task_recovers_only_after_restoring_original_directory(tmp_path):
+    first = prepare(tmp_path / 'first')
+    second = prepare(tmp_path / 'second')
+    before = [(path / 'record.json').read_bytes() for path in (first, second)]
+    with gui.CompanionServer([first, second], edit=True) as server:
+        original = server.decisions.inspect()
+        moved = second.rename(tmp_path / 'moved')
+        available, missing = server.decisions.inspect()
+        assert available == original[0]
+        assert not missing['available'] and missing['task'] == original[1]['task']
+        assert 'Restore the original task directory' in missing['note']
+        assert 'Refresh forms' in missing['note']
+        with pytest.raises(ValueError, match='Restore the original task directory'):
+            server.decisions.open(missing['task'], original[1]['checkpoint'])
+        assert not server.decisions.live and not second.exists()
+        moved.rename(second)
+        assert server.decisions.inspect() == original
+    assert [(path / 'record.json').read_bytes() for path in (first, second)] == before
