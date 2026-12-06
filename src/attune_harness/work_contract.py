@@ -625,9 +625,9 @@ def validate_work_task(record: dict, directory: Path) -> dict:
     if record["record_path"] != str(directory / "record.json"):
         error = ValueError("Copied work cannot become another owner")
         error.next_action = (
-            "Use attune-harness status on the original task directory, not a copy. "
-            "If you moved the original, first restore it to its previous location without overwriting "
-            "any existing task."
+            "If you moved the original, restore it without overwriting any existing task. "
+            "Run attune-harness status on the original task directory. "
+            "Compare task_id with your earlier receipt. Stop if you cannot confirm a match."
         )
         raise error
     if (

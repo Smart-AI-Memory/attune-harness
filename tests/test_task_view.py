@@ -558,6 +558,23 @@ def test_status_recovers_original_without_adopting_copy(work, capsys, options):
         assert json.loads(capsys.readouterr().out)["checkpoint_digest"] == record["checkpoint_digest"]
 
 
+def test_status_reused_directory_requires_identity_check(work, capsys):
+    first = contracts.make(work)
+    original = work[2]["directory"]
+    moved = original.rename(original.parent / "moved")
+    second = contracts.make(work)
+    before = files_under(original.parent)
+    assert main(["status", str(moved)]) == 2
+    action = json.loads(capsys.readouterr().out)["next_action"]
+    assert "task_id" in action and "Stop" in action
+    assert first["request"]["task_id"] not in action
+    assert main(["status", str(original)]) == 0
+    current = json.loads(capsys.readouterr().out)
+    assert current["task_id"] == second["request"]["task_id"]
+    assert current["task_id"] != first["request"]["task_id"]
+    assert files_under(original.parent) == before
+
+
 def test_saved_tasks_refuses_duplicate_paths_and_marks_copied_owner_unavailable(work):
     import shutil
     contracts.make(work)
