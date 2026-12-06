@@ -221,10 +221,14 @@ def execute_control(args):
     try:
         continuation = getattr(args, 'continuation', None)
         included = getattr(args, 'include_task', [])
-        if included and getattr(args, 'format', 'json') == 'json':
-            raise ValueError('--include-task requires --format markdown or html; default JSON is unchanged')
-        if continuation is not None and getattr(args, 'format', 'json') == 'json':
-            raise ValueError('--continuation requires --format markdown or html; default JSON is unchanged')
+        if (included or continuation is not None) and getattr(args, 'format', 'json') == 'json':
+            option = '--include-task' if included else '--continuation'
+            omit = '--include-task and --continuation' if included and continuation is not None else option
+            detail = f'{option} requires --format markdown or html; default JSON is unchanged'
+            print(json.dumps({'status': 'failed', 'error': {'type': 'ValueError', 'detail': detail},
+                              'next_action': 'Use --format markdown or --format html, '
+                                             f'or omit {omit} for JSON status.'}))
+            return 2
         readable = args.command == 'status' and getattr(args, 'format', 'json') != 'json'
         if readable and not included:
             from .review_store import read_record

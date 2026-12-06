@@ -574,6 +574,25 @@ def test_saved_tasks_enforces_collection_bounds_and_json_compatibility(work, cap
     assert "--include-task requires" in json.loads(capsys.readouterr().out)["error"]["detail"]
 
 
+@pytest.mark.parametrize("output", [[], ["--format", "json"]])
+@pytest.mark.parametrize("options", [
+    ["--include-task", "second"],
+    ["--continuation", "note.json"],
+    ["--include-task", "second", "--continuation", "note.json"],
+])
+def test_json_status_explains_readable_only_options(work, capsys, output, options):
+    contracts.make(work)
+    assert main(["status", str(work[2]["directory"]), *output, *options]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure["status"] == "failed"
+    assert failure["error"]["type"] == "ValueError"
+    assert failure["error"]["detail"].startswith(options[0] + " requires")
+    action = failure["next_action"]
+    assert "--format markdown" in action and "--format html" in action
+    assert all(option in action for option in options[::2])
+    assert "record.json" not in action
+
+
 def test_hostile_briefing_and_handoff_stay_literal(work):
     record = contracts.make(work)
     attack = '</textarea><script>alert(2)</script><img src=x onerror=alert(3)>\u202e'
