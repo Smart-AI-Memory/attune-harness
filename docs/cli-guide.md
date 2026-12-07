@@ -228,7 +228,14 @@ Before you begin:
 
 - Use one [selected runtime](installation.md#select-python-for-module-and-fixture-examples)
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
-  use that environment.
+  use that environment. Run `python -m pytest --version` before creating the
+  request. The arithmetic demo can report `verified` even when pytest is missing.
+  If you see `No module named pytest`, stop before **`init`**. For a fresh
+  uv tool installation, add `--with pytest==9.1.1` after `uv tool install` in
+  the install command for your Harness version. To keep an existing installation
+  intact, use a [separate virtual environment](installation.md#install-with-pipx-or-a-virtual-environment)
+  and include `pytest==9.1.1` alongside Harness in the pip install command.
+  Activate the new environment and check the pytest version again.
 - Obtain the example registry from the source checkout that matches your runtime.
   For a 1.9.0 candidate, use the exact source commit in its readiness record.
   After release, use tag `v1.9.0`. Use the corresponding release tag for an
