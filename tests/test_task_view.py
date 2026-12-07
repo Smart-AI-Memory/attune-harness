@@ -250,6 +250,8 @@ def test_draft_snapshot_reads_once_and_never_writes_or_dispatches(work, monkeypa
         assert "Snapshot" in text
         assert "External artifacts" in text
         assert "does not refresh" in text
+        if fmt == "markdown":
+            assert text.index("does not refresh") < text.index("## Current position")
         assert "Export every finding" in text
     assert files_under(work[0].parent) == before
 
