@@ -352,9 +352,14 @@ attune-harness plan --task-dir ~/harness-tasks/starter-plan \
   --revise corrections.json --checkpoint "<current-checkpoint>"
 ```
 
-Run **`status`** again. Check that the task ID matches, the new context is
-present, and the scope and constraints are unchanged. If the checkpoint was
-refused, inspect the latest draft and reconsider the correction before retrying.
+If Harness refuses the checkpoint, run **`status`** again. Check the task ID
+and review the intervening changes. To add context, copy the latest
+`intent.context` list into the same field in `corrections.json` and append
+your entry. Reusing the old list with a new checkpoint can undo another edit.
+If the changes conflict, stop and resolve them before retrying.
+
+After the correction, run **`status`** again. Check that the task ID matches,
+all intended context entries are present, and scope and constraints are unchanged.
 A revision grants no approval. If you decide to accept the revised draft in
 step 3, use its new checkpoint.
 
