@@ -314,6 +314,16 @@ preview and `--accept` remain separate steps.
 | Start with **`build`** | `completed` when the work and checks finish | `--allow-external` permits the configured local command subprocesses in this example. It is a separate execution decision; it grants no paid-model permission. |
 | Inspect with **`status`** | Saved status and evidence | Confirm completion, file changes, protected check results and any blocking finding. A successful inspection exit alone does not establish successful work. |
 
+If preview reports `Not a regular input file` for the path after `--config`,
+check whether the task directory exists. If it doesn't, keep the original
+`.work.json` request. Leave the demo `participants.json` that **`init`** wrote
+in the calculator checkout unchanged. Keep the tutorial registry outside
+that checkout, correct its absolute path in step 2 and repeat only that step.
+Confirm the preview shows `draft` and review it before accepting.
+
+If the task directory already exists, inspect it with **`status`** before
+retrying. Replacing the demo file changes the checkout that **`init`** recorded.
+
 Read the saved result without dispatching more work:
 
 ```sh
