@@ -232,10 +232,12 @@ Before you begin:
 - Use one [selected runtime](installation.md#select-python-for-module-and-fixture-examples)
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
   use that environment.
-- Obtain the example registry from the source checkout that matches your runtime.
-  For a 1.9.0 candidate, use the exact source commit in its readiness record.
-  After release, use tag `v1.9.0`. Use the corresponding release tag for an
-  older runtime.
+- Locate the tutorial registry before you create the first plan. In ChatGPT or
+  Perplexity, use `assets/calculator/participants.json` from the installed
+  Harness skill. In a matching source checkout, use
+  `examples/starter/participants.json`. For a skill installed without assets,
+  download the registry from the source commit for your runtime and keep it
+  outside the calculator checkout. [Harness 1.9.0 tutorial registry](https://raw.githubusercontent.com/Smart-AI-Memory/attune-harness/86fb16f64940d6805430daf77eb8f377ab78398f/examples/starter/participants.json)
 - Use a dedicated, committed Git checkout at `/path/to/repo`. Keep the new task
   directory `~/harness-tasks/starter-plan` and its request outside it. Neither
   output should already exist.
@@ -274,8 +276,10 @@ participants for real work: the default demo participants that **`init`** writes
 cannot build. On Windows, also check the
 [supported effects profile](supported-journeys.md#windows-capabilities-and-reliability).
 
-Run one command at a time. Stop after the preview to inspect it, then copy its
-current `checkpoint_digest` into `<preview-checkpoint>`. The final two commands
+Run one command at a time. Stop after the preview and inspect `request.config.path`
+in the saved `record.json`. It should point to the tutorial registry you selected.
+When you approve the plan, copy its current `checkpoint_digest` into
+`<preview-checkpoint>`. The final two commands
 are separate execution and inspection steps.
 
 <!-- journey: plan-starter -->
