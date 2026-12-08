@@ -55,6 +55,13 @@ indented with four spaces. For example, write the sample like this:
 Keep links you want checked in prose. If the document contains only this
 example, the report shows zero claims and an `unknown` result (exit 1).
 
+For a local link you need to verify, use an inline destination such as
+`[Guide](local.md)`. With attune-verify 0.6.1, a reference definition ending
+in CRLF can be reported as missing. With LF endings, a four-space-indented
+example that defines the same label before the real definition can hide a
+broken link. Fence the example and check that the report names the intended
+target before relying on a passing result.
+
 The context is an explicit attune-verify JSON manifest. Paths inside it resolve
 relative to the manifest; links inside Markdown resolve relative to the document.
 It is trusted configuration: a selected interpreter and allowlisted help commands
