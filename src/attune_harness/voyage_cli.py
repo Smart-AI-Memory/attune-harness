@@ -1,6 +1,7 @@
 """Offline planning and explicitly authorized index/retrieval commands."""
 
 import json
+import os
 from pathlib import Path
 
 from .features import report
@@ -39,6 +40,7 @@ def add_commands(sub):
 def execute(args):
     from .voyage_sources import load_config
     from .voyage_index import index_plan, build_index, inspect_index
+    cfg = None
     try:
         if args.command == 'code-config':
             from .voyage_sources import code_config
@@ -60,6 +62,18 @@ def execute(args):
         else:
             result = build_index(cfg, base_generation=getattr(args, 'base_generation', None), allow_provider=args.allow_provider)
     except Exception as exc:
-        result = report(args.command, 'failed', error={'type': type(exc).__name__, 'detail': str(exc)})
+        error = {'type': type(exc).__name__, 'detail': str(exc)}
+        if (os.name == 'nt' and cfg is not None and args.command == 'index'
+                and args.index_command in ('build', 'update')):
+            if (isinstance(exc, OSError) and getattr(exc, 'winerror', None) == 206
+                    and exc.filename and Path(exc.filename).is_relative_to(cfg['index_dir'])):
+                error['hint'] = 'Choose a shorter writable index_dir for a new Voyage index.'
+            elif (isinstance(exc, RuntimeError) and 'LanceError(IO): failed to persist temp file to ' in error['detail']
+                    and '(os error 3)' in error['detail']):
+                error['hint'] = (
+                    'If the Windows index path is long, use a shorter writable index_dir for a new Voyage index. '
+                    'Inspect the existing generation and its provider stage receipts before starting a new build.'
+                )
+        result = report(args.command, 'failed', error=error)
     print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
     return 2 if result.get('status') == 'failed' else 0

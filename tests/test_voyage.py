@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -355,6 +356,44 @@ def test_cli_offline_plan_and_legacy_retrieval(corpus, tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)['provider_calls'] == 0
     assert main(['retrieve', 'selected application conventions', '--corpus', str(root)]) == 0
     assert json.loads(capsys.readouterr().out)['retriever'] == 'KeywordRetriever'
+
+
+@pytest.mark.skipif(os.name != 'nt', reason='Win32 path diagnostics')
+@pytest.mark.parametrize('failure, has_hint', [
+    ('stage', True), ('other_path', False), ('lance_write', True), ('other_lance', False),
+])
+def test_windows_index_build_path_diagnostics(corpus, tmp_path, capsys, monkeypatch, failure, has_hint):
+    from attune_harness import voyage_index
+
+    root, cfg, _ = corpus
+    path = tmp_path / 'config.json'
+    path.write_text(json.dumps(cfg), encoding='utf-8')
+    directory = Path(cfg['index_dir'])
+    errors = {
+        'stage': OSError(2, 'The filename or extension is too long', str(directory / 'stage'), 206),
+        'other_path': OSError(2, 'The filename or extension is too long', str(root / 'source'), 206),
+        'lance_write': RuntimeError(
+            'lance error: LanceError(IO): failed to persist temp file to index/part_0_invert.lance: '
+            'The system cannot find the path specified. (os error 3)'
+        ),
+        'other_lance': RuntimeError('lance error: LanceError(IO): another write failed (os error 3)'),
+    }
+    error = errors[failure]
+
+    def reject(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(voyage_index, 'build_index', reject)
+    assert main(['index', 'build', '--config', str(path)]) == 2
+    diagnostic = json.loads(capsys.readouterr().out)['error']
+    assert diagnostic['type'] == type(error).__name__
+    assert diagnostic['detail'] == str(error)
+    if has_hint:
+        assert 'shorter writable index_dir' in diagnostic['hint']
+        if failure == 'lance_write':
+            assert 'provider stage receipts' in diagnostic['hint']
+    else:
+        assert 'hint' not in diagnostic
 
 
 def test_index_publish_failure_reuses_paid_batches(corpus, monkeypatch):
