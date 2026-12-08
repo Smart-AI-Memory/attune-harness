@@ -40,7 +40,7 @@ Check the version on historical guides before following their commands.
 if needed. If you already use Harness, [check the update in a separate
 environment](#upgrade-and-keep-a-rollback-path) before switching.
 On Windows, select x64 CPython 3.12 using the
-[installation guide](docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+[installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 Native Windows ARM64 Python still needs separately built dependency wheels; see
 [the 1.8.1 results and limits](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/windows-arm64-validation-1.8.1.md).
 
@@ -55,7 +55,7 @@ for Redis or Voyage. Keep Harness and Attune AI in separate Python environments
 because they require different MCP SDK versions.
 
 To use pipx or a virtual environment, follow the
-[1.9.0 installation steps](docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+[1.9.0 installation steps](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 
 ### Check a local result
 
