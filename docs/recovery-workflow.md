@@ -80,7 +80,43 @@ failed event blocks until explicitly reconciled; process exit alone does not pro
 that no effects occurred. Writes use fsync and atomic replacement. Failed writes
 stop dispatch, and inspection reports persisted running state as unresolved.
 
-Two bounded reconciliation paths are available:
+### Match a recovered reply to an interrupted assessment task
+
+If you saved a participant’s reply but the task lost the acknowledgement, inspect
+the task before attaching the reply. Replace `TASK_DIR` with its original directory.
+
+```sh
+attune-harness status TASK_DIR --format json
+```
+
+Confirm `request.task_id` against your earlier receipt. For an unresolved task,
+find the pending `participant_turn` in `execution.events` whose phase is
+`dispatching`. Match its `request_digest` to the reply’s `request_digest`.
+If you cannot confirm the task and turn, stop. Do not retry the operation.
+
+Use the top-level `checkpoint_digest` for `CHECKPOINT_DIGEST` and that event’s
+`event_id` for `EVENT_ID`. Supply the original recovered reply file.
+
+```sh
+attune-harness reconcile-task TASK_DIR --checkpoint CHECKPOINT_DIGEST --event EVENT_ID --reply recovered-reply.json
+attune-harness status TASK_DIR --format json
+```
+
+A successful attachment leaves the task paused (exit 1). If you missed the
+confirmation, inspect status before trying again. In
+`execution.recovery.reconciliations`, find the entry with the same `event_id`
+and `evidence.kind` of `recovered_reply`. Compare `evidence.sha256` with the
+SHA-256 of the original reply file. If they match, the reply is already saved.
+If they differ, stop and investigate. In either case, do not attach it again.
+
+The request digest identifies the turn, not the reply text. Attaching a reply
+does not run the turn again or authenticate its sender.
+Recovered API replies that require the original credential-redaction context
+are unsupported.
+
+### Reconcile a review run
+
+For a run created with `--run-dir`, use the review commands:
 
 ```sh
 attune-harness reconcile-review new-run --checkpoint CHECKPOINT_DIGEST --event EVENT_ID --reply recovered-reply.json
@@ -125,6 +161,25 @@ external targets is added by resume. Unsupported uncertain verification work sta
 blocked; it cannot be declared safe merely to finish the journey.
 
 ## Lead transfer and cancellation
+
+### Close an interrupted assessment
+
+Run `attune-harness status TASK_DIR --format json` in a fresh process. Confirm
+`request.task_id` and copy the current `checkpoint_digest`. If you need to
+attach a recovered reply, do it before cancellation. Once the task is
+cancelled, it cannot accept a late reply.
+
+```sh
+attune-harness cancel-task TASK_DIR --checkpoint CHECKPOINT_DIGEST --reason "Stop this assessment"
+attune-harness status TASK_DIR --format json
+```
+
+Expect `cancelled` (exit 1 from **`cancel-task`**). Check the original reason in
+`execution.recovery.cancellation.reason`. Match the turn by `event_id` in
+`execution.events`. A pending turn stays pending. Cancellation does not undo
+its effects or make it safe to retry.
+
+### Transfer or cancel a review run
 
 ```sh
 attune-harness transfer-review new-run --checkpoint CHECKPOINT_DIGEST --lead OTHER_PARTICIPANT --reason "Continue the accepted review"
