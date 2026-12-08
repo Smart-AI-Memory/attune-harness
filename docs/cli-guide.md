@@ -6,7 +6,10 @@ Updated on December 4, 2026.
 
 ## Installation
 
-This guide describes Harness 1.9.0. For prepublication checks, use the exact wheel named
+The installation instructions below describe Harness 1.9.0. Features marked
+**2.0 preview only** require the wheel identified in the
+[2.0 review brief](harness-2.0-review.md), not the published 1.9.0 wheel.
+For 1.9.0 prepublication checks, use the exact wheel named
 in the [1.9.0 readiness record](release-readiness-1.9.0.md). The
 [published 1.8.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.0)
 retains its source and verified distributions. For an existing installation,
@@ -949,6 +952,9 @@ service and state.
 
 ### Serve local memory to a session
 
+**2.0 preview only.** The published 1.9.0 wheel does not serve local file roots
+through this command. The Redis-configured route is documented below.
+
 Configure the file roots that the receiving agent may read. For example, a
 memory configuration for one local directory can contain:
 
@@ -1225,6 +1231,9 @@ position and Next action. HTML help buttons expose the same definitions used in
 the visible reference; the full saved goal and definitions remain available
 without JavaScript. Snapshot inspection time and caller-report time are separate.
 ## Review a measured improvement
+
+**2.0 preview only.** The published 1.9.0 wheel does not include the
+`improve` command.
 
 Use `attune-harness improve` when a captured pytest run reports a failing
 test and you want to evaluate one proposed change. You choose the test,
