@@ -26,6 +26,8 @@ def build_parser() -> argparse.ArgumentParser:
     add_work(sub)
     from .test_cli import add_command as add_test
     add_test(sub)
+    from .improvement_cli import add_command as add_improvement
+    add_improvement(sub)
     from .extension_cli import add_commands as add_extensions
     add_extensions(sub)
     from .voyage_cli import add_commands as add_voyage
@@ -59,7 +61,7 @@ def build_parser() -> argparse.ArgumentParser:
     verify.add_argument('document', type=Path)
     verify.add_argument('--context', type=Path, required=True, help='Trusted attune-verify context manifest')
     verify.add_argument('--output', type=Path, help='Save a JSON report in an existing directory')
-    retrieve = sub.add_parser('retrieve', help='Retrieve keyword evidence or an explicitly accepted Voyage coding task')
+    retrieve = sub.add_parser('retrieve', help='Retrieve local Markdown evidence or query an accepted retrieval task')
     retrieve.add_argument('query')
     retrieval_input = retrieve.add_mutually_exclusive_group(required=True)
     retrieval_input.add_argument('--corpus', type=Path)
@@ -119,6 +121,9 @@ def dispatch(args, parser) -> int:
     if args.command == 'test':
         from .test_cli import execute as execute_test
         return execute_test(args)
+    if args.command == 'improve':
+        from .improvement_cli import execute as execute_improvement
+        return execute_improvement(args)
     if args.command == 'fix':
         from .task_cli import validate_fix, execute_intake
         validate_fix(args, parser)
@@ -221,7 +226,7 @@ def dispatch(args, parser) -> int:
         else:
             if args.request:
                 if args.session_dir is None:
-                    raise ValueError('Coding retrieval requires --session-dir for durable provider receipts')
+                    raise ValueError('Coding retrieval requires --session-dir for durable call receipts')
                 from .mcp_server import RetrievalSession
                 scope = RetrievalSession(args.request, None, args.participant, args.session_dir,
                                          allow_provider=args.allow_provider)
