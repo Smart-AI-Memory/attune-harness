@@ -405,7 +405,9 @@ def listing_control(monkeypatch, *, observed=True, mode='changed', record=None, 
             if mode == 'enumeration': raise refusal
             return ('leaf',)
     class Reader:
-        def __init__(self, api): self._api, self.result, self.error, self.first, self.stats = api, None, None, None, 0
+        def __init__(self, api):
+            self._api, self.result, self.error, self.first, self.stats = api, None, None, None, 0
+            self._entry_limit = None
         def _stat(self, handle, *args, **kwargs):
             result = ReadRoot._stat(self, handle, *args, **kwargs); self.stats += 1
             if self.stats == 1: self.first = result

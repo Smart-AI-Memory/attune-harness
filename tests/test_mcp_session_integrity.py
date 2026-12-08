@@ -126,3 +126,24 @@ def test_inspection_refuses_foreign_record_without_rewriting_it(session):
         module.inspect_session(scope.store.directory)
     assert calls == []
     assert scope.store.path.read_bytes() == before
+
+
+def test_transient_corpus_change_cannot_supply_unapproved_evidence(case, session, monkeypatch):
+    scope, _ = session
+    corpus = scope.prepared['paths']['corpus']
+    source = next(corpus.rglob('*.md'))
+    approved_bytes = source.read_bytes()
+    retrieve = module.retrieve_sources
+
+    def transient_edit(*args, **kwargs):
+        source.write_text('# Temporary draft\nUnapproved quartz policy.')
+        try:
+            return retrieve(*args, **kwargs)
+        finally:
+            source.write_bytes(approved_bytes)
+
+    monkeypatch.setattr(module, 'retrieve_sources', transient_edit)
+    with scope.store.lease(), pytest.raises(ValueError, match='Accepted corpus changed before retrieval'):
+        scope.invoke('harness.retrieve', {'query': 'quartz policy', 'k': 1})
+    failed, = read_record(scope.store.directory)['events']
+    assert failed['state'] == 'failed' and 'result' not in failed

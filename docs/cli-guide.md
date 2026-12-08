@@ -6,7 +6,10 @@ Updated on December 4, 2026.
 
 ## Installation
 
-This guide describes Harness 1.9.0. For prepublication checks, use the exact wheel named
+The installation instructions below describe Harness 1.9.0. Features marked
+**2.0 preview only** require the wheel identified in the
+[2.0 review brief](harness-2.0-review.md), not the published 1.9.0 wheel.
+For 1.9.0 prepublication checks, use the exact wheel named
 in the [1.9.0 readiness record](release-readiness-1.9.0.md). The
 [published 1.8.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.0)
 retains its source and verified distributions. For an existing installation,
@@ -951,6 +954,55 @@ contract is validated, so one file serves every memory verb. These implementatio
 do not require attune-ai. Redis-selected operations still require their configured
 service and state.
 
+### Serve local memory to a session
+
+**2.0 preview only.** The published 1.9.0 wheel does not serve local file roots
+through this command. The Redis-configured route is documented below.
+
+Configure the file roots that the receiving agent may read. For example, a
+memory configuration for one local directory can contain:
+
+```json
+{
+  "schema_version": 1,
+  "actor": "developer",
+  "owners": ["developer"],
+  "scopes": ["project"],
+  "classifications": ["internal"],
+  "profiles": ["local"],
+  "roots": [{
+    "id": "notes", "tier": "personal", "path": "/absolute/path/to/notes",
+    "scope": "project", "owner": "developer", "classification": "internal"
+  }]
+}
+```
+
+Run `attune-harness memory --config memory.json serve` to print a local
+startup digest. Use `serve --for "inspection policy"` to search the same
+roots for the current task. The local digest reads explicitly configured
+roots. Startup orders candidates across roots by source modification time
+or raw record timestamp, newest first, with source IDs breaking ties.
+Prompt searches use local keyword matching and retain configured root order.
+The hook checks up to 100 candidates and emits source ID, version, tier and
+scope. Only non-sensitive curated Markdown may contribute its declared
+frontmatter `description`. Personal, raw and sensitive records supply
+pointers only. To inspect a body, use explicit `recall` and `resolve`.
+
+The hook accepts up to eight configured roots and bounds each document
+namespace to 4,096 entries. The reader's source and snapshot size limits
+also apply. Use `--limit` and `--chars` to bound the output. The banner
+treats memory as untrusted evidence.
+
+The command rereads sources on each invocation. Unavailable sources, empty
+matches and refusals leave stdout empty and explain why on stderr. Files
+with a wrong verdict and text flagged by the instruction scanner are omitted.
+Run it from a host hook to deliver its stdout to a new session. Installing
+Harness alone does not configure host hooks.
+
+A configuration with a `redis` section continues using its selected Redis
+service and reports an unavailable service directly. See the operation-specific
+requirements below.
+
 ### Redis requirements
 
 The `redis` extra installs the pinned Python client, not a Redis service or a
@@ -958,7 +1010,7 @@ hydrated corpus. Choose the requirements for the operation you use:
 
 | Operation | Required service and state | What Redis provides |
 | --- | --- | --- |
-| `memory redis`, `memory serve` | Compatible Redis with Search and Functions, plus an existing hydrated index and function library | Read-only keyword recall, related records and bounded digest text |
+| `memory redis`, Redis-configured `memory serve` | Compatible Redis with Search and Functions, plus an existing hydrated index and function library | Read-only keyword recall, related records and bounded digest text |
 | Redis-backed `memory scratch` | Reachable Redis with key/value, TTL and transaction operations; explicit namespace | Shared working state; no Search or hydration required |
 | Optional `memory saved` Redis mirror | Reachable Redis for writes/removals; separate `saved.redis` configuration | Rebuildable copy; file records and file-based search remain authoritative |
 
@@ -978,7 +1030,7 @@ the `text` body of a file, lesson or rule pointer is never served. An id is a
 curated node's bare id or a family-qualified pointer id such as
 `file:<corpus>:<stem>`, and every id `search` returns resolves through `node`.
 
-**`serve`** is the same digest as plain text for a session-start hook:
+**Redis-configured `serve`** formats the Redis digest for a session-start hook.
 `memory serve [--for PROMPT] [--limit N] [--chars N]` prints one header line with the count,
 the hydration stamp and the host, one line per curated node (`- id [type]
 name: description`, control characters dropped, cut at 240 characters), and
@@ -1004,10 +1056,9 @@ for the selected platform. Redis-only configurations serve eligible curated
 nodes without granting file-pointer access. Lesson and rule pointers
 keep their existing semantics. Pointer `text` bodies are never displayed.
 
-Once the command line has parsed, it never fails: with no digest, because the
-config has no `redis` section, the extra is not installed, the server cannot
-be reached or is not hydrated, the digest is empty, or the config file cannot
-be read, it prints nothing on stdout, one line `[attune-harness memory]
+After parsing the command line, an unavailable digest, a missing source
+configuration or an unreadable config file produces empty stdout, one line
+`[attune-harness memory]
 skipped: <reason>` on stderr, and still exits 0; a stream that is closed,
 gone, or cannot encode a character never produces a traceback. Only a
 malformed command line (`--limit abc`, no `--config`) exits 2 with the usage
@@ -1183,3 +1234,65 @@ HTML and Markdown use Context, Goal, Desired end state, Current focus, Current
 position and Next action. HTML help buttons expose the same definitions used in
 the visible reference; the full saved goal and definitions remain available
 without JavaScript. Snapshot inspection time and caller-report time are separate.
+## Review a measured improvement
+
+**2.0 preview only.** The published 1.9.0 wheel does not include the
+`improve` command.
+
+Use `attune-harness improve` when a captured pytest run reports a failing
+test and you want to evaluate one proposed change. You choose the test,
+the implementation files and the proposal. Harness reads the stored pytest
+observations, compares the runs, and asks you to decide what to do with the
+result. A decision records your judgment. Applying a patch or publishing a
+release uses its own workflow.
+
+1. Use `attune-harness test` to capture and execute the baseline. Keep the
+   completed task directory outside the project. The captured-test intake
+   requires a working-tree change within the selected scope. Choose a check
+   that calls the Python module under change. Both assertion failures and
+   exceptions raised during the test call count as failed checks. For example,
+   a calculation might return `4` when the test expects `42`. Setup failures,
+   skipped checks, interrupted runs and collection errors cannot establish a baseline.
+2. Record the proposed correction. Each `--change` names one changed Python
+   implementation file relative to the project. For example, run:
+
+   ```sh
+   attune-harness improve propose --cycle /work/review-1 \
+     --baseline /work/baseline-task --change src/demo/logic.py \
+     --proposal "Return the complete calculated value"
+   ```
+
+3. Prepare the candidate in the same project and use `attune-harness test`
+   again with a new task directory. Use the same interpreter, pytest settings,
+   tests and other captured inputs. Keep both task directories. Assess the
+   result with the checkpoint printed by **propose**:
+
+   ```sh
+   attune-harness improve assess --cycle /work/review-1 \
+     --candidate /work/candidate-task --checkpoint PROPOSAL_CHECKPOINT
+   ```
+
+   Inspect the original and candidate failure counts and the selected test
+   files. For the example above, one failing check followed by one passing
+   check yields `fewer_failed_checks: 1` and
+   `all_protected_checks_passed: true`. The cycle waits for your decision.
+4. Record `accept`, `revise` or `reject` with a reason and the checkpoint
+   printed by **assess**:
+
+   ```sh
+   attune-harness improve decide --cycle /work/review-1 \
+     --checkpoint ASSESSMENT_CHECKPOINT --outcome accept \
+     --reason "The original calculation check now passes"
+   ```
+
+   Acceptance requires every protected check to pass on the candidate.
+   You can revise or reject a proposal before assessing a candidate. Use
+   `attune-harness improve show --cycle /work/review-1` to reopen the retained
+   record. To evaluate another proposal, use a fresh cycle directory and pass
+   `--previous /work/review-1` to **propose**.
+
+The measurement covers the selected pytest checks in the captured project.
+Keep the same local dependency environment for both runs. The retained file
+hashes identify bytes, and the CLI records the decision supplied by its caller.
+Independent review of the test design, reviewer identity, untracked external
+services and behavior outside those checks requires separate evidence.
