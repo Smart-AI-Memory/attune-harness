@@ -37,7 +37,13 @@ def execute(args):
         else:
             record = improvement.inspect(args.cycle)
     except (OSError, ValueError, TypeError, KeyError) as exc:
-        print(json.dumps({"schema_version": 1, "status": "failed", "detail": str(exc)}))
+        detail = str(exc)
+        if args.improvement_step == "show":
+            detail += (
+                '\nFor --cycle, use the original cycle folder shown in the top-level "directory" '
+                'field from attune-harness improve propose. Keep the saved files unchanged.'
+            )
+        print(json.dumps({"schema_version": 1, "status": "failed", "detail": detail}))
         return 2
     print(json.dumps(record, indent=2, allow_nan=False))
     return 0

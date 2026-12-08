@@ -104,3 +104,14 @@ def test_call_exception_is_measured_and_setup_failure_is_refused(project, tmp_pa
     setup = capture(project, tmp_path / "setup-error", 4)
     with pytest.raises(ValueError, match="call phase"):
         improvement.propose(tmp_path / "unmeasured", setup, [SOURCE], "Investigate the result")
+
+
+def test_show_points_back_to_the_proposal_without_creating_a_cycle(tmp_path, capsys):
+    folder = tmp_path / "project"
+    folder.mkdir()
+    result = command(capsys, "show", "--cycle", folder, code=2)
+    assert result["status"] == "failed"
+    assert "record.json" in result["detail"]
+    assert 'top-level "directory"' in result["detail"]
+    assert "attune-harness improve propose" in result["detail"]
+    assert not list(folder.iterdir())
