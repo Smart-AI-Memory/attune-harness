@@ -44,6 +44,17 @@ findings and counts. Document/context SHA256 values identify the input artifacts
 they do not freeze all referenced files or interpreter state. Strict outcomes
 come from `VerifyResult.passes()` and `status`, not its legacy error-only `ok`.
 
+When you show Markdown link syntax, use inline code or a fenced code block.
+With attune-verify 0.6.1, **`verify`** can report a dead link in an example
+indented with four spaces. For example, write the sample like this:
+
+```markdown
+[Example](placeholder.md)
+```
+
+Keep links you want checked in prose. If the document contains only this
+example, the report shows zero claims and an `unknown` result (exit 1).
+
 The context is an explicit attune-verify JSON manifest. Paths inside it resolve
 relative to the manifest; links inside Markdown resolve relative to the document.
 It is trusted configuration: a selected interpreter and allowlisted help commands
