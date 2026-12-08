@@ -54,10 +54,14 @@ the earlier comparison. It can remain true when a report is missing.
 
 For both `baseline` and `candidate`, locate each `artifacts` entry by its
 `path` under that result's `directory`. Compare the file's byte count and
-SHA-256 with `bytes` and `sha256`. If a file is missing or differs, record
-the path, mark verification blocked and withhold the decision. Restore the
-original report and repeat the checks. Confirm that the cycle's
-`checkpoint_digest` stayed the same and the decision is still pending.
+SHA-256 with `bytes` and `sha256`. For each path in `implementation`, compare
+the SHA-256 of the captured file under that result's `inputs` folder with
+the recorded hash. The working copy can differ from the captured baseline.
+
+If a file is missing or differs, record the path, mark verification blocked
+and withhold the decision. Restore the original report and repeat the checks.
+Confirm that the cycle's `checkpoint_digest` stayed the same and the
+decision is still pending.
 
 ## Record the result
 
