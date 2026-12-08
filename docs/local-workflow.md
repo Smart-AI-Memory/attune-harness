@@ -62,6 +62,11 @@ example that defines the same label before the real definition can hide a
 broken link. Fence the example and check that the report names the intended
 target before relying on a passing result.
 
+If a link passes but the report flags a count, check the list marker.
+In `10. [Guides](local.md)`, attune-verify 0.6.1 can treat `10` as the
+number of guides. If order does not matter, use `- [Guides](local.md)`.
+If order matters, keep the numbering and review the count claim separately.
+
 The context is an explicit attune-verify JSON manifest. Paths inside it resolve
 relative to the manifest; links inside Markdown resolve relative to the document.
 It is trusted configuration: a selected interpreter and allowlisted help commands
