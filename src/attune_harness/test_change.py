@@ -67,6 +67,17 @@ def create_test_task(
     if directory.resolve().is_relative_to(project) or directory.is_symlink():
         raise ValueError("Testing task directory must be outside the project")
     executable = Path(interpreter).absolute()
+    if ".." in executable.parts:
+        # Match the worker's absolute spelling without resolving a venv launcher
+        # to the base interpreter. A symlink before ".." can change the parent.
+        normalized = Path(os.path.normpath(executable))
+        if (
+            not executable.parent.is_dir()
+            or not normalized.parent.is_dir()
+            or not executable.parent.samefile(normalized.parent)
+        ):
+            raise ValueError("Provide an unambiguous interpreter path without '..'")
+        executable = normalized
     if not executable.is_file() or not os.access(executable, os.X_OK):
         raise ValueError("Provide an existing executable Python interpreter")
     if (

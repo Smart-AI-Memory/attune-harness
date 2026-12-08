@@ -552,3 +552,37 @@ def test_cli_full_journey_and_nonzero_failure_exit(project, tmp_path, capsys):
     args[args.index(str(directory))] = str(tmp_path / "failure-task")
     assert main([*args, "--accept"]) == 1
     assert outcome(json.loads(capsys.readouterr().out)) == "failed"
+
+
+def test_parent_relative_interpreter_preserves_venv(project, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    executable = Path(sys.executable)
+    monkeypatch.chdir(executable.parent)
+    directory = tmp_path / "parent-relative"
+    preview = test_change.create_test_task(
+        project, directory, scope=["src/demo/logic.py"],
+        interpreter=str(Path("..") / executable.parent.name / executable.name),
+    )
+    assert preview["request"]["runner"]["interpreter"] == str(executable)
+    test_change.accept_test_task(directory, preview["checkpoint_digest"])
+    assert outcome(execute_task(directory)) == "passed"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX symlink traversal before ..")
+def test_parent_path_cannot_redirect_interpreter(project, tmp_path):
+    from pathlib import Path
+
+    target = tmp_path / "target"
+    (target / "child").mkdir(parents=True)
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(target / "child", target_is_directory=True)
+        (target / "python").symlink_to(Path(sys.executable))
+    except (NotImplementedError, OSError):
+        pytest.skip("Directory or file symlinks unavailable")
+    with pytest.raises(ValueError, match="unambiguous"):
+        test_change.create_test_task(
+            project, tmp_path / "ambiguous", scope=["src/demo/logic.py"],
+            interpreter=str(link / ".." / "python"),
+        )
