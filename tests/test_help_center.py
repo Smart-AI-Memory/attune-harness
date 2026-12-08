@@ -32,6 +32,9 @@ def test_all_current_routes_and_contents_links_work(
     manifest_path = content / "manifest.json"
     manifest = json.loads(manifest_path.read_text())
     manifest.update(status=status, published_version=published_version)
+    for topic in manifest["topics"]:
+        if topic["slug"] in {"get-started", "dependencies"}:
+            topic["status"] = "preparation"  # Exercise unreleased topic labels too.
     manifest_path.write_text(json.dumps(manifest))
     record = builder.build_site(tmp_path / "site", content)
     assert record["version"] == "1.5.1"
@@ -143,9 +146,16 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     root = tmp_path / "site/harness/help"
     start = (root / "get-started/index.html").read_text()
     assert '<h1>Get started with Harness</h1>' in start
-    assert '<meta name="robots" content="noindex,follow">' in start
+    assert '<meta name="robots" content="index,follow">' in start
     assert 'class="help-version-note"' not in start
-    assert "Current release: Harness <strong>1.8.1</strong>" in start
+    for topic in ("get-started", "dependencies", "troubleshooting", "ai-tools-and-integrations"):
+        current = (root / topic / "index.html").read_text()
+        assert "/blob/v1.9.0/" not in current
+        assert "/tree/v1.9.0" not in current
+    dependencies = (root / "dependencies/index.html").read_text()
+    assert "published <strong>Harness 1.9.0</strong>" in dependencies
+    assert 'content="index,follow"' in dependencies
+    assert "Current release: Harness <strong>1.9.0</strong>" in start
     assert '<details class="help-contents"><summary>On this page</summary>' in start
     install = start.index('<h2 id="install-harness">')
     verify = start.index('<h2 id="check-a-local-result">')
