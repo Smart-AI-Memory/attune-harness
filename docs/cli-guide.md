@@ -298,10 +298,11 @@ attune-harness status ~/harness-tasks/starter-plan
 The starter request carries the goal, the scope and the named tests as its
 acceptance evidence. Add context and constraints to that file before the first
 **`plan --request`**. After preview, editing the input file does not change the
-saved draft: use **`plan --revise`** with a JSON corrections file and the displayed
-checkpoint to update the [work contract](specs/plan-build/work-contract.md), then
-inspect and accept the new draft and checkpoint. Writing a request accepts nothing;
-preview and `--accept` remain separate steps.
+saved draft. To [correct the calculator draft](#correct-the-calculator-draft),
+stop before step 3 and use **`plan --revise`** with the current checkpoint.
+Review the revised [work contract](specs/plan-build/work-contract.md) before
+deciding whether to accept it. Writing a request accepts nothing.
+Preview and `--accept` remain separate steps.
 
 | Step | Expected result | What to inspect before continuing |
 | --- | --- | --- |
@@ -327,6 +328,35 @@ operation needs the [recovery procedure](recovery-workflow.md). If source, tests
 or configuration changed after capture, resolve the reported mismatch before
 continuing. Do not reuse an old checkpoint or start a replacement task to bypass
 an unresolved operation.
+
+### Correct the calculator draft
+
+Run `attune-harness status ~/harness-tasks/starter-plan`. Check the task ID,
+revision and current intent. If the task is stale, follow its recovery guidance
+first. The original `.work.json` can be out of date. Copying its entire
+`intent` can clear constraints you added later.
+
+To change only the context, save this example as `corrections.json` outside
+the checkout. Include only the fields you want to change. A supplied list
+replaces that whole list, so keep any existing context you still need.
+
+```json
+{"intent": {"context": ["The calculator should add two integers."]}}
+```
+
+From the directory containing that file, replace `<current-checkpoint>` with
+the `checkpoint_digest` from the draft you just inspected.
+
+```sh
+attune-harness plan --task-dir ~/harness-tasks/starter-plan \
+  --revise corrections.json --checkpoint "<current-checkpoint>"
+```
+
+Run **`status`** again. Check that the task ID matches, the new context is
+present, and the scope and constraints are unchanged. If the checkpoint was
+refused, inspect the latest draft and reconsider the correction before retrying.
+A revision grants no approval. If you decide to accept the revised draft in
+step 3, use its new checkpoint.
 
 ### Prepare your own work request
 
