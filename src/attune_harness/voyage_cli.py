@@ -27,8 +27,10 @@ def add_commands(sub):
         if name in ('build', 'update'):
             command.add_argument('--allow-provider', action='store_true', help='Authorize selected source uploads and bounded paid Voyage calls')
     task = sub.add_parser('retrieval-task', help='Prepare coding-agent retrieval intake; review and set accepted=true')
-    task.add_argument('--config', type=Path, required=True)
-    task.add_argument('--generation', required=True)
+    source = task.add_mutually_exclusive_group(required=True)
+    source.add_argument('--corpus', type=Path, help='Search local Markdown with the base installation')
+    source.add_argument('--config', type=Path, help='Select an existing Voyage index')
+    task.add_argument('--generation', help='Required with --config; identifies the accepted Voyage generation')
     task.add_argument('--objective', required=True)
     task.add_argument('--participant', default='coding-agent')
     task.add_argument('--max-calls', type=int, default=8)
@@ -46,10 +48,11 @@ def execute(args):
             # back; load_config refuses unknown keys, so no status is added here (D27.2 amended).
             print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
             return 0
-        cfg = load_config(args.config)
+        cfg = load_config(args.config) if args.config is not None else None
         if args.command == 'retrieval-task':
             from .retrieval_task import task_template
-            result = task_template(cfg, args.generation, args.objective, args.participant, args.max_calls)
+            result = task_template(cfg, args.generation, args.objective, args.participant, args.max_calls,
+                                   corpus=args.corpus)
         elif args.index_command == 'plan':
             result = index_plan(cfg)
         elif args.index_command == 'inspect':

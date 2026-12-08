@@ -8,6 +8,7 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 
 ## Current guides
 
+- [Review the proposed Harness 2.0 experience](harness-2.0-review.md) covers independent design, first-use and Windows review.
 - [Harness in practice](../training/README.md) follows one reporting project across six lessons.
 - [Install Harness](installation.md): Select a runtime and check it before starting
 - [Choose a workflow](supported-journeys.md): Match your goal to a supported procedure
