@@ -75,8 +75,8 @@ def test_all_current_routes_and_contents_links_work(
         elif page.parent.name == "get-started":
             assert "<h1>Get started with Harness</h1>" in text
         elif page.parent.name == "dependencies":
-            assert "published <strong>Harness 1.8.1</strong>" in text
-            assert "attune-harness[redis]==1.8.1" in text
+            assert "Guidance target: <strong>Harness 1.9.0</strong> preparation" in text
+            assert "attune-harness[redis]==1.9.0" in text
             assert "attune-harness[redis]==1.5.1" not in text
         else:
             assert (
@@ -90,9 +90,10 @@ def test_all_current_routes_and_contents_links_work(
             ) in text
         assert (
             '<meta name="robots" content="index,follow">'
-            if (status == "published" or page.parent.name in {"get-started", "dependencies"})
+            if status == "published"
             and page.parent.name not in {
-                "1-5-0", "1-5-1", "1-5-1-preparation", "1-7-0-preparation", *ARCHIVED_PRACTICE
+                "1-5-0", "1-5-1", "1-5-1-preparation", "1-7-0-preparation",
+                "get-started", "dependencies", *ARCHIVED_PRACTICE
             }
             else '<meta name="robots" content="noindex,follow">'
         ) in text
@@ -142,7 +143,7 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     root = tmp_path / "site/harness/help"
     start = (root / "get-started/index.html").read_text()
     assert '<h1>Get started with Harness</h1>' in start
-    assert '<meta name="robots" content="index,follow">' in start
+    assert '<meta name="robots" content="noindex,follow">' in start
     assert 'class="help-version-note"' not in start
     assert "Current release: Harness <strong>1.8.1</strong>" in start
     assert '<details class="help-contents"><summary>On this page</summary>' in start
@@ -172,7 +173,7 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     assert (root / "release-1.6.0.json").read_bytes() == (
         ROOT / "help/release-1.6.0.json"
     ).read_bytes()
-    assert "uv tool install --python 3.12 'attune-harness==1.8.1'\n" in unescape(start)
+    assert "uv tool install --python 3.12 'attune-harness==1.9.0'\n" in unescape(start)
     assert 'href="/harness/help/get-started/" aria-current="page"' in start
     assert '<p class="help-prompt-label">Example prompt</p>' in start
     assert '<p data-copy-prompt>Use Harness to help me plan an update' in start

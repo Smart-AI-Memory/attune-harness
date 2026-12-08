@@ -32,8 +32,8 @@ historical guide, including the
 Use trusted workers, commands and tests; a captured copy is not a security
 sandbox. For Windows build, repair and testing, read the
 [process reliability limits](#windows-capabilities-and-reliability) before running.
-Legacy command participants retain full parent environment inheritance in 1.8.1.
-The earliest removal remains 1.9.0, as announced in 1.8.0.
+Legacy command participants retain full parent environment inheritance through
+1.9.0. The earliest removal release is 1.10.0.
 See [Migrate legacy configurations](command-environments.md#migrate-legacy-configurations)
 for the current deprecation schedule and how to opt in to the finite environment policy.
 

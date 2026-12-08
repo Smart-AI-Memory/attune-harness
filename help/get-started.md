@@ -8,26 +8,26 @@ Choose your starting point:
 ## Install Harness
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed.
-[Harness 1.8.1 is published on PyPI](https://pypi.org/project/attune-harness/1.8.1/)
-and requires Python 3.12 or later. Keep a working installation intact while
-[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/installation.md#upgrade-and-keep-a-rollback-path).
+Harness 1.9.0 requires Python 3.12 or later. Use the following commands once
+[PyPI lists 1.9.0](https://pypi.org/project/attune-harness/1.9.0/). Keep a working installation intact while
+[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#upgrade-and-keep-a-rollback-path).
 
 Choose the commands for your terminal. On Windows, open **Windows PowerShell**
 or **PowerShell 7** as your normal user. This route selects x64 Python explicitly,
 including on an ARM64 Windows device where it runs under emulation.
 
 ```powershell
-uv tool install --python cpython-3.12-windows-x86_64-none 'attune-harness==1.8.1'
+uv tool install --python cpython-3.12-windows-x86_64-none 'attune-harness==1.9.0'
 ```
 
 Native Windows ARM64 Python requires separately built dependency wheels. See the
 [current compatibility results](https://smartaimemory.com/harness/windows/) and
-[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/installation.md#install-181-with-pipx-or-a-virtual-environment).
+[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 
 On macOS or Linux, install with:
 
 ```sh
-uv tool install --python 3.12 'attune-harness==1.8.1'
+uv tool install --python 3.12 'attune-harness==1.9.0'
 ```
 
 ## Check a local result
@@ -92,7 +92,7 @@ After uv reports that it created the environment, install the course packages:
 
 ```powershell
 $COURSE_PYTHON = Join-Path $COURSE_WORK '.venv\Scripts\python.exe'
-uv pip install --python $COURSE_PYTHON -r requirements-practice.txt 'attune-harness==1.8.1'
+uv pip install --python $COURSE_PYTHON -r requirements-practice.txt 'attune-harness==1.9.0'
 ```
 
 Check the selected environment:
@@ -101,7 +101,7 @@ Check the selected environment:
 & $COURSE_PYTHON -c "import sys, sysconfig; from importlib.metadata import version; print(sys.executable); print(sys.version); print(sysconfig.get_platform()); print('Harness', version('attune-harness')); print('pytest', version('pytest'))"
 ```
 
-Look for Python 3.12, `win-amd64`, Harness 1.8.1 and pytest 9.1.1. The executable
+Look for Python 3.12, `win-amd64`, Harness 1.9.0 and pytest 9.1.1. The executable
 must be inside this folder's `.venv`. No activation script or execution-policy
 change is needed: the course calls this Python executable directly.
 
@@ -111,7 +111,7 @@ change is needed: the course calls this Python executable directly.
 COURSE_WORK="$(pwd -P)" &&
 uv venv --python 3.12 .venv &&
 COURSE_PYTHON="$COURSE_WORK/.venv/bin/python" &&
-uv pip install --python "$COURSE_PYTHON" -r requirements-practice.txt 'attune-harness==1.8.1'
+uv pip install --python "$COURSE_PYTHON" -r requirements-practice.txt 'attune-harness==1.9.0'
 ```
 
 Then check the environment:
@@ -120,7 +120,7 @@ Then check the environment:
 "$COURSE_PYTHON" -c "import sys; from importlib.metadata import version; print(sys.executable); print(sys.version); print('Harness', version('attune-harness')); print('pytest', version('pytest'))"
 ```
 
-Look for Python 3.12, Harness 1.8.1 and pytest 9.1.1, with the executable inside
+Look for Python 3.12, Harness 1.9.0 and pytest 9.1.1, with the executable inside
 this folder's `.venv`. No activation is needed.
 
 If you already have a separate compatible environment, set `COURSE_WORK` to the
@@ -191,7 +191,7 @@ and review the imported scope before acceptance.
   before switching. See the [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/migration.md)
   for saved tasks, memory, and host settings.
 - If your shell can't find the command, [add the uv tool directory to your path](https://docs.astral.sh/uv/concepts/tools/#tool-executables).
-  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/installation.md#install-181-with-pipx-or-a-virtual-environment)
+  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment)
   for pipx and virtual environments.
 - Check the [supported Windows configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/supported-journeys.md#windows-capabilities-and-reliability)
   and [optional integrations](https://github.com/Smart-AI-Memory/attune-harness/blob/main/README.md#optional-integrations)

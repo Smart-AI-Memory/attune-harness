@@ -2,22 +2,22 @@
 
 Full usage for the `attune-harness` commands: arguments, exit codes, supported
 profiles and recovery controls. The [README](../README.md) gives the short version.
-Updated on November 16, 2026.
+Updated on December 4, 2026.
 
 ## Installation
 
-This guide describes Harness 1.8.1. Before publication, use the [candidate-wheel instructions](installation.md#check-the-181-candidate)
-and [readiness record](release-readiness-1.8.1.md). The
+This guide describes Harness 1.9.0. For prepublication checks, use the exact wheel named
+in the [1.9.0 readiness record](release-readiness-1.9.0.md). The
 [published 1.8.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.0)
 retains its source and verified distributions. For an existing installation,
 check `attune-harness COMMAND --help` and use the guide for that release.
 Historical walkthroughs retain their original version and runtime.
 
-After [PyPI lists 1.8.1](https://pypi.org/project/attune-harness/1.8.1/), install
+After [PyPI lists 1.9.0](https://pypi.org/project/attune-harness/1.9.0/), install
 it in its own environment:
 
 ```sh
-uv tool install --python 3.12 'attune-harness==1.8.1'
+uv tool install --python 3.12 'attune-harness==1.9.0'
 ```
 
 The base carries the forms, verification, local retrieval, review, test, MCP and
@@ -25,7 +25,7 @@ acceptance dependencies. Add Redis or Voyage when you need those integrations;
 `all` includes both and excludes `plan-oauth` and experimental native memory.
 The separate [participant funding guide](participant-funding.md) describes
 explicit OpenAI API funding and the `openai-plan` software profile, its exact
-runtime limits and outstanding live qualification. Harness 1.8.1 requires
+runtime limits and outstanding live qualification. Harness 1.9.0 requires
 Python 3.12 or later. Earlier releases retain their original Python minimum.
 The [installation guide](installation.md) covers executable checks, alternatives,
 optional profiles, selection of the managed Python interpreter for module and
@@ -230,9 +230,9 @@ Before you begin:
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
   use that environment.
 - Obtain the example registry from the source checkout that matches your runtime.
-  For a 1.8.1 candidate, use the exact source commit in its readiness record.
-  After release, use tag `v1.8.1`. Historical 1.8.0 and 1.6.0 installations
-  use `v1.8.0` and `v1.6.0`, respectively. Find the examples in that checkout.
+  For a 1.9.0 candidate, use the exact source commit in its readiness record.
+  After release, use tag `v1.9.0`. Use the corresponding release tag for an
+  older runtime.
 - Use a dedicated, committed Git checkout at `/path/to/repo`. Keep the new task
   directory `~/harness-tasks/starter-plan` and its request outside it. Neither
   output should already exist.
