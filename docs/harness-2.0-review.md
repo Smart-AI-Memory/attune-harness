@@ -58,6 +58,13 @@ SHA-256 with `bytes` and `sha256`. For each path in `implementation`, compare
 the SHA-256 of the captured file under that result's `inputs` folder with
 the recorded hash. The working copy can differ from the captured baseline.
 
+Check for extra files, too. Compare the paths under each `inputs` folder
+with `request.snapshot.files` in that task's original `record.json`. An
+unlisted `tests/conftest.py` can affect a rerun even when every listed hash
+matches. Preserve unexplained files and their paths. Withhold the decision
+until you can account for them. Their presence alone doesn't show that the
+original run used them.
+
 If a file is missing or differs, record the path, mark verification blocked
 and withhold the decision. Restore the original report and repeat the checks.
 Confirm that the cycle's `checkpoint_digest` stayed the same and the
