@@ -283,6 +283,11 @@ Python is missing. For the tutorial's bare `python` command, check that
 environment you selected. If you configured an absolute path instead,
 check that the file at that path still exists and is executable.
 
+The same path can point to a different program. If you suspect a change,
+don't run it or accept the draft. Compare the file's SHA-256 with a trusted
+value for that exact executable from setup. If it differs or you have no
+trusted value, restore the original environment before continuing.
+
 If the launcher or a participant can't find Python, stop. Restore the
 original environment and reopen the same task with **`status`** (step 5).
 Check the task ID and checkpoint against your preview. Don't run **`init`**
