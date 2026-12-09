@@ -400,13 +400,39 @@ project, or behind a symlink, is refused as before. The sequence with its
 envelope, its receipt and its refusals is
 [the R4 journey](journeys/r4-legacy-spec-state.md).
 
-To return to a saved feature-work task, export a read-only overview:
+### Save a status report safely
+
+Redirecting `status` straight to a file with `>` clears the file before
+Harness checks the task. To keep the last report if inspection fails,
+paste this function once in your Bash session. It waits for a successful
+inspection before opening the destination for writing.
 
 ```bash
-attune-harness status ~/harness-tasks/my-work --format markdown > task-status.md
-attune-harness status ~/harness-tasks/my-work --format html > task-status.html
-attune-harness status ~/harness-tasks/my-work --format html --continuation pause.json > return-to-work.html
+save_harness_report() (
+  local destination="$1" output rc
+  shift
+  output=$(attune-harness status "$@") || {
+    rc=$?
+    printf '%s\n' "$output" >&2
+    exit "$rc"
+  }
+  printf '%s\n' "$output" > "$destination"
+)
 ```
+
+Choose a private folder and a dedicated report filename. Replace the task
+path with yours. Use the last example only if you saved a continuation
+note for this task.
+
+```bash
+save_harness_report task-status.md ~/harness-tasks/my-work --format markdown
+save_harness_report task-status.html ~/harness-tasks/my-work --format html
+save_harness_report return-to-work.html ~/harness-tasks/my-work --format html --continuation pause.json
+```
+
+If inspection fails, the previous file still describes the earlier check.
+Correct the path or choose the matching note and repeat the command.
+Reopen the HTML and check the capture time before acting.
 
 The overview leads with the goal, next useful step, stopping point, reported
 progress, changes and open decisions. The HTML's expandable supporting details
@@ -786,12 +812,12 @@ reading status does not rerun checks, refresh source evidence or grant execution
 Non-layout control characters display as `\uXXXX`, and line endings display as
 line breaks. Saved text and the default JSON output are unchanged.
 
-Use the task directory returned by your completed review. For example, if it is
-`~/harness-tasks/review-task`:
+Use the task directory returned by your completed review. To save the HTML,
+first define the [Bash function](#save-a-status-report-safely) in this shell.
 
-```sh
+```bash
 attune-harness status ~/harness-tasks/review-task --format markdown
-attune-harness status ~/harness-tasks/review-task --format html > assessment.html
+save_harness_report assessment.html ~/harness-tasks/review-task --format html
 ```
 
 Expect **Assessment evidence**, a **Document check verdict** and separately
@@ -1188,10 +1214,13 @@ See the [navigation design](design-navigation.md) for the discovery policy.
 
 ### Saved Tasks and briefing replies
 
-Supply task directories explicitly to produce one navigable HTML file:
+Define the [Bash function](#save-a-status-report-safely) in this shell.
+Supply task directories explicitly to produce one navigable HTML file.
+If you need to keep a complete list, choose a new filename each time.
+An unavailable additional task still produces a successful report.
 
-```sh
-attune-harness status ~/harness-tasks/my-work --include-task ~/harness-tasks/other-work --format html > saved-tasks.html
+```bash
+save_harness_report saved-tasks.html ~/harness-tasks/my-work --include-task ~/harness-tasks/other-work --format html
 ```
 
 Re-run the same command to refresh that file. Open it to choose a task; each
