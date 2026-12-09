@@ -17,6 +17,7 @@ because the skill was opened.
 
 | Intent | Route | Required context |
 | --- | --- | --- |
+| Try the calculator walkthrough | [Calculator preview](references/workflows.md#calculator-walkthrough) | Use the bundled [tutorial worker and reviewer](assets/calculator/participants.json) for the first **`plan --request`**. Keep the starter's subtraction for the build to fix. |
 | Plan new work | `plan` | Goal, exact scope, acceptance criteria, participant registry |
 | Execute an accepted plan | `build` | Saved task directory and current accepted scope |
 | Check a document against evidence | `review` | Document, verification context, corpus, criteria, assessor |
