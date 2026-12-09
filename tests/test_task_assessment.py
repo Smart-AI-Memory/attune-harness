@@ -211,3 +211,26 @@ def test_completed_assessment_card_tracks_reused_directory(case):
         assert identities[0] != identities[1]
     finally:
         cards.close()
+
+
+@pytest.mark.parametrize('limit', [1, 3])
+def test_paused_assessment_card_preserves_checkpoint(case, limit):
+    from attune_harness.gui_decisions import Decisions
+
+    directory = case[2]
+    draft(case, plan='independent-review')
+    accept_task(directory, response(directory))
+    record = execute_task(directory, max_operations=limit)
+    assert record['status'] == 'paused'
+    before = (directory / 'record.json').read_bytes()
+    cards = Decisions([directory])
+    try:
+        for _ in range(2):
+            card, = cards.inspect()
+            assert card['heading'] == 'Paused assessment'
+            assert record['request']['task_id'] in card['label']
+            assert card['checkpoint'] == record['checkpoint_digest']
+            assert not card['available']
+            assert (directory / 'record.json').read_bytes() == before
+    finally:
+        cards.close()

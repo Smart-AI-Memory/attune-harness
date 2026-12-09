@@ -105,8 +105,9 @@ class Decisions:
                                               else "Review your answers, then choose whether to accept this intent.")
                     except (ValueError, OSError, UnresolvedOperation) as exc:
                         item["note"] = str(exc)
-                if record["task_profile"] == ASSESSMENT_PROFILE and record["status"] == "completed":
-                    item["heading"] = "Completed assessment"
+                if (record["task_profile"] == ASSESSMENT_PROFILE
+                        and record["status"] in ("completed", "paused")):
+                    item["heading"] = f"{record['status'].capitalize()} assessment"
                     item["label"] = f"Task ID: {record['request']['task_id']}"
                 item = annotate(item, selected_configurations(record))
             except (ValueError, OSError) as exc:
