@@ -47,6 +47,13 @@ Example `retrieval-config.json` (paths are relative to that file):
 }
 ```
 
+On Windows with long paths disabled, choose a short, writable local path for
+`index_dir` before the first build. Harness creates generation and stage
+directories beneath that path. On one Windows 11 NTFS installation, a
+98-character absolute index path worked. Adding one character caused
+`WinError 206` when creating the stage directory, before the first embedding
+call. Keep existing indexes and their receipts when testing a shorter path.
+
 Use Git repository roots with a HEAD revision. By default, selection includes
 tracked Python and Markdown files, at most 1,000 files/16 MiB, with a 256 KiB
 per-file bound. Dirty selected files require `allow_overlays: true`; untracked
