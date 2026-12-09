@@ -184,3 +184,30 @@ def test_native_evidence_has_one_invocation(case, monkeypatch):
     r=execute_task(case[2])
     assert r['status']=='completed',r['execution'].get('error')
     assert len(calls)==2
+
+
+def test_completed_assessment_card_tracks_reused_directory(case):
+    from attune_harness.gui_decisions import Decisions
+
+    directory = case[2]
+    cards = Decisions([directory])
+    identities = []
+    try:
+        for index in range(2):
+            if index:
+                directory.rename(directory.with_name('preserved-assessment'))
+            draft(case)
+            accept_task(directory, response(directory))
+            record = execute_task(directory)
+            assert record['status'] == 'completed'
+            before = (directory / 'record.json').read_bytes()
+            card, = cards.inspect()
+            assert not card['available']
+            assert card['heading'] == 'Completed assessment'
+            assert record['request']['task_id'] in card['label']
+            assert str(directory) not in json.dumps(card)
+            assert (directory / 'record.json').read_bytes() == before
+            identities.append(card['label'])
+        assert identities[0] != identities[1]
+    finally:
+        cards.close()
