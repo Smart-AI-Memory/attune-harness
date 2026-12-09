@@ -10,7 +10,7 @@ what needs your review and uses Harness to carry out the steps you authorize.
 Harness keeps a **receipt**: the output, check results and any errors from a run.
 You can inspect what happened and use that record when you continue later.
 
-Use the installation commands below for [Harness 1.9.0 on PyPI](https://pypi.org/project/attune-harness/1.9.0/).
+Use the installation commands below once [PyPI lists Harness 1.9.0](https://pypi.org/project/attune-harness/1.9.0/).
 The [1.8.1 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/installation.md) covers the preceding release.
 
 ## Help Center
@@ -40,7 +40,7 @@ Check the version on historical guides before following their commands.
 if needed. If you already use Harness, [check the update in a separate
 environment](#upgrade-and-keep-a-rollback-path) before switching.
 On Windows, select x64 CPython 3.12 using the
-[installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+[installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 Native Windows ARM64 Python still needs separately built dependency wheels; see
 [the 1.8.1 results and limits](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/windows-arm64-validation-1.8.1.md).
 
@@ -55,23 +55,40 @@ for Redis or Voyage. Keep Harness and Attune AI in separate Python environments
 because they require different MCP SDK versions.
 
 To use pipx or a virtual environment, follow the
-[1.9.0 installation steps](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+[1.9.0 installation steps](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 
 ### Check a local result
 
-Check the installed version and run the local demonstration:
+On macOS or Linux, open a new terminal and check which command will run.
 
 ```sh
 uv tool list --show-paths
+command -v attune-harness
+```
+
+Find `attune-harness v1.9.0` in the list. If it's missing, check the install
+output before continuing. Compare the path on the `- attune-harness` line
+with the result of `command -v`. An older version can pass the same demo.
+
+If the paths differ or `command -v` prints nothing, run the demo directly
+from uv's executable directory. This leaves your shell settings unchanged.
+
+```sh
+tool_bin=$(uv tool dir --bin) && "$tool_bin/attune-harness"
+```
+
+If the paths match, use the short command instead.
+
+```sh
 attune-harness
 ```
 
-The tool list shows `attune-harness v1.9.0`. The demonstration prints a JSON
-receipt with `"status": "verified"` after a local worker and an independent
+The demonstration prints a JSON receipt with `"status": "verified"` after a local worker and an independent
 check agree on the arithmetic result. It needs no API key and makes no
 model calls.
 
-If your shell can't find `attune-harness`, follow [uv's instructions for
+If the paths differ, keep using the full executable path for later commands
+until you correct your shell’s search path. If the command is missing, follow [uv's instructions for
 adding the tool directory to your path](https://docs.astral.sh/uv/concepts/tools/#tool-executables).
 
 <a id="use-harness-with-codex-claude-or-other-models"></a>
@@ -85,8 +102,8 @@ The assistant uses the separately installed Harness runtime to run workflows.
 
 In a Harness source checkout, Codex can discover the repository skill in
 `.agents/skills`. For other projects, follow the
-[Codex plugin guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/codex-plugin.md)
-or [standalone skill guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#codex-skill).
+[Codex plugin guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/codex-plugin.md)
+or [standalone skill guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#codex-skill).
 Once the skill is available, invoke `$attune-harness` and describe your goal.
 
 ### Claude Code
@@ -108,7 +125,7 @@ instructions. It calls the separately installed `attune-harness` runtime.
 
 ### Other integrations and direct commands
 
-Use the [CLI guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md)
+Use the [CLI guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md)
 for command-based integrations, MCP setup, arguments and exit codes. Run
 `attune-harness COMMAND --help` for one command or `attune-harness --help-all`
 for the broader tool list.
@@ -120,9 +137,10 @@ receive, Harness shows the unmapped text and blocks approval. Move the needed
 requirements into the plan and reimport it before approving. The base package
 also updates Attune Verify to 0.6.1.
 
-Read the [release notes](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/release-notes-1.9.0.md)
+Read the [release notes](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/release-notes-1.9.0.md)
 for the Windows workflow checks and their limits. The
-[PyPI files page](https://pypi.org/project/attune-harness/1.9.0/#files) lists the distributions and their hashes.
+[1.9.0 release record](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.9.0) will identify
+the distributions and source once the tag is published.
 
 ## What changes in 1.8.1
 
@@ -160,19 +178,19 @@ and [readiness record](https://github.com/Smart-AI-Memory/attune-harness/blob/v1
 | --- | --- |
 | [**Plan a change**](https://smartaimemory.com/harness/help/goals/#feature-request) | Develop the goal, affected files, tasks and checks before implementation. |
 | [**Build from a plan**](https://smartaimemory.com/harness/help/goals/#reviewable-steps) | Give configured agents the accepted tasks and inspect their work against the agreed checks. |
-| [**Review a document**](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#task-oriented-evidence-review) | Compare its claims with your criteria and supporting sources. |
+| [**Review a document**](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#task-oriented-evidence-review) | Compare its claims with your criteria and supporting sources. |
 | [**Repair existing files**](https://smartaimemory.com/harness/help/goals/#fix-problem) | Check a proposed repair against a test fixed before the repair begins. |
 | [**Test a code change**](https://smartaimemory.com/harness/help/goals/#check-change) | Preview the selected tests, then inspect their output and results. |
 | [**Continue saved work**](https://smartaimemory.com/harness/help/goals/#resume-work) | Read the saved decisions and results before choosing the next action. |
 
-Start with the [workflow guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/supported-journeys.md)
+Start with the [workflow guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/supported-journeys.md)
 to choose a procedure and see what it needs.
 
 - [**Goal-driven development**](#goal-driven-development) starts with the
   outcome you want, then defines the work and checks.
 - [**Spec-driven development**](#spec-driven-development) develops and
   reviews requirements before starting work that needs more structure.
-- [**How people and AI work together**](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#how-people-and-ai-work-together)
+- [**How people and AI work together**](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#how-people-and-ai-work-together)
   explains how you direct decisions and inspect the results.
 
 <a id="your-first-five-minutes"></a>
@@ -213,7 +231,7 @@ or [build in reviewable steps](https://smartaimemory.com/harness/help/goals/#rev
 Each procedure supplies its setup, steps and expected result.
 
 For a complete local example, follow
-[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#complete-your-first-plan-and-build).
+[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#complete-your-first-plan-and-build).
 Prepare a small calculator change, inspect the scope and checks, accept the
 current plan, then start the build separately and read its saved evidence.
 The example uses local command participants and makes no model calls.
@@ -263,8 +281,8 @@ Follow [Create a spec with roundtable help](https://smartaimemory.com/harness/he
 for a worked example and review points. A reviewed spec still needs a supported,
 accepted plan before a build can start.
 
-The [plan-and-build guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#plan-and-build)
-explains the procedure. You can also [import a supported Markdown plan](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#importing-a-plan-from-another-project)
+The [plan-and-build guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#plan-and-build)
+explains the procedure. You can also [import a supported Markdown plan](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#importing-a-plan-from-another-project)
 from another project and review it before acceptance.
 
 <a id="150-scope-full-windows-parity-deferred"></a>
@@ -278,7 +296,7 @@ the route's other input checks still apply. If process shutdown is uncertain,
 inspect the saved record and original process effects before continuing; an
 error does not prove termination or rollback.
 
-Choose a workflow in the [Windows capability table](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/supported-journeys.md#windows-capabilities-and-reliability).
+Choose a workflow in the [Windows capability table](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/supported-journeys.md#windows-capabilities-and-reliability).
 It explains the local NTFS setup and the process, storage and recovery conditions
 that matter for each task. Check those requirements before relying on concurrent
 writes, interruption recovery or power-loss durability.
@@ -293,7 +311,7 @@ install from PyPI alone remains blocked. Read the
 [Windows ARM64 results and limits](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/windows-arm64-validation-1.8.1.md);
 these checks do not qualify every Windows desktop workflow.
 
-The linked guides define supported workflows and remaining storage and recovery limits. The [Windows reliability reference](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/windows-reliability.md)
+The linked guides define supported workflows and remaining storage and recovery limits. The [Windows reliability reference](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/windows-reliability.md)
 provides the detailed requirements and evidence.
 
 <a id="what-the-install-carries"></a>
@@ -320,13 +338,13 @@ uv tool install --python 3.12 'attune-harness[redis]==1.9.0'
 Keep quotes around package names containing extras. The `all` profile combines
 Redis and Voyage; `plan-oauth` and experimental native memory remain separate.
 The plan adapter accepts only macOS arm64 / CPython 3.12.2 with its pinned
-optional dependencies. See [participant funding](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/participant-funding.md)
+optional dependencies. See [participant funding](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/participant-funding.md)
 for software limits and the outstanding live qualification.
 The [dependency guide](https://smartaimemory.com/harness/help/dependencies/)
 lists the exact pins, service requirements and optional provider setup.
 Installing an extra does not configure a service or authorize paid calls.
 The existing Redis paths passed bounded disposable-service checks during 1.6.0
-preparation. The [requirements and verification record](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/redis-option-verification.md)
+preparation. The [requirements and verification record](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/redis-option-verification.md)
 identifies the tested development wheel, operations and limits. Use qualification
 evidence that identifies the exact wheel hash you install; a dependency pin or
 offline check alone does not establish a successful live service operation.
@@ -345,7 +363,7 @@ path and the participant's normal preparation/acceptance flow. Missing named
 variables refuse dispatch. The profile filters environment inheritance; it is
 not an operating-system sandbox.
 
-For configurations without an `environment` policy, see [Migrate legacy configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/command-environments.md#migrate-legacy-configurations)
+For configurations without an `environment` policy, see [Migrate legacy configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/command-environments.md#migrate-legacy-configurations)
 for the deprecation schedule and migration steps.
 
 <a id="keep-a-working-installation"></a>
@@ -363,7 +381,7 @@ original configuration. Keep saved approvals and Redis data unchanged. Inspect o
 their original runtime first; reinstalling an older package does not undo file
 effects or prove that a newer saved task can safely resume in that version.
 
-The [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/migration.md)
+The [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/migration.md)
 covers command-environment grants, memory-reader selection and retained
 Attune AI setups. The v1 compatibility contract remains in effect.
 
@@ -382,7 +400,7 @@ A complete Redis projection writer and RedisVL adoption remain unfinished.
 Version 1.8.0 extends the internal preparation for a future hydration writer.
 Use existing writers and hooks for generation publication, cleanup and
 automatic recall. Saving a memory and making it available for session recall
-are separate steps. Follow the [memory guidance](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#memory)
+are separate steps. Follow the [memory guidance](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#memory)
 for the path you use.
 
 Use Harness for new work. If you use Attune AI, keep its existing environment
@@ -399,7 +417,7 @@ launcher running while using the form.
 
 Saving answers, approving a request and opening a saved form do not execute
 work. Browser build dispatch and execution resume are unavailable in this
-implementation; use the supported CLI workflow after inspecting its saved scope. Follow the [forms guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/supported-journeys.md#inspect-and-recover)
+implementation; use the supported CLI workflow after inspecting its saved scope. Follow the [forms guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/supported-journeys.md#inspect-and-recover)
 for setup and available controls.
 
 <a id="what-is-qualified-and-what-is-not"></a>
@@ -418,7 +436,7 @@ again. Trusted commands should run in a dedicated checkout; process supervision
 is not an operating-system sandbox.
 
 The [published 1.6.0 release record](https://github.com/Smart-AI-Memory/attune-harness/blob/55d61fe2770337e7723f64fa7320ecfd0f7ea386/help/release-1.6.0.json) identifies its
-source, distributions and verification boundaries. The [qualification guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/qualification.md)
+source, distributions and verification boundaries. The [qualification guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/qualification.md)
 explains what the software checks cover.
 
 <a id="links"></a>
@@ -433,7 +451,7 @@ keeps earlier guides, release records and screenshots under their original
 version labels. Use those labels to distinguish historical observations from
 current instructions.
 
-[Repository](https://github.com/Smart-AI-Memory/attune-harness) · [Issues](https://github.com/Smart-AI-Memory/attune-harness/issues) · [CLI guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md)
+[Repository](https://github.com/Smart-AI-Memory/attune-harness) · [Issues](https://github.com/Smart-AI-Memory/attune-harness/issues) · [CLI guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md)
 
 **Apache License 2.0.**
 

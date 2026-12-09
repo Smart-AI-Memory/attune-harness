@@ -2,10 +2,10 @@
 
 Updated on December 4, 2026.
 
-Harness 1.9.0 requires Python 3.12 or later. Use the pinned install commands for
-[Harness 1.9.0 on PyPI](https://pypi.org/project/attune-harness/1.9.0/). The
-[PyPI files page](https://pypi.org/project/attune-harness/1.9.0/#files) lists
-the published artifacts and their hashes. For the preceding release, see the
+Harness 1.9.0 requires Python 3.12 or later. Use the pinned install commands
+when [PyPI lists 1.9.0](https://pypi.org/project/attune-harness/1.9.0/). The
+[release record](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.9.0)
+will identify its published artifacts and checks. For the preceding release, see the
 [1.8.1 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/installation.md).
 
 Follow the [README quickstart](../README.md#install-190) to install with uv and
@@ -203,7 +203,7 @@ the form; saved work is stored in its task directory, not in the launcher URL.
 ## Verify your installation
 
 Compare the selected version and interpreter with the checks above and the
-[published 1.9.0 package](https://pypi.org/project/attune-harness/1.9.0/).
+[1.9.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.9.0).
 The [readiness record](release-readiness-1.9.0.md) identifies the checks for this version. The
 [1.8.1 ARM64 validation summary](windows-arm64-validation-1.8.1.md) records
 the earlier native experiment. A verified arithmetic result does not qualify every

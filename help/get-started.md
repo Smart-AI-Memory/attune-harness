@@ -32,13 +32,34 @@ uv tool install --python 3.12 'attune-harness==1.9.0'
 
 ## Check a local result
 
+On macOS or Linux, open a new terminal and check which command will run.
+
+```sh
+uv tool list --show-paths
+command -v attune-harness
+```
+
+Find `attune-harness v1.9.0` in the list. If it's missing, check the install
+output before continuing. Compare the path on the `- attune-harness` line
+with the result of `command -v`. An older version can pass the same demo.
+
+If the paths differ or `command -v` prints nothing, run the demo directly
+from uv's executable directory. This leaves your shell settings unchanged.
+
+```sh
+tool_bin=$(uv tool dir --bin) && "$tool_bin/attune-harness"
+```
+
+If the paths match or you use PowerShell, use the short command instead.
+
 ```sh
 attune-harness
 ```
 
 Look for `"status": "verified"`. This is the local demo, not a completed course
 build. You can complete the reporting exercise without an assistant account or
-API key. If the command is not found, follow the
+API key. If the paths differ, keep using the full executable path until you
+correct your shell’s search path. If the command is missing, follow the
 [uv tool path instructions](https://docs.astral.sh/uv/concepts/tools/#the-bin-directory).
 
 ## Set up the practice folder
