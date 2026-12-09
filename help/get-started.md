@@ -8,9 +8,9 @@ Choose your starting point:
 ## Install Harness
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed.
-Harness 1.9.0 requires Python 3.12 or later. Use the following commands once
-[PyPI lists 1.9.0](https://pypi.org/project/attune-harness/1.9.0/). Keep a working installation intact while
-[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#upgrade-and-keep-a-rollback-path).
+Harness 1.9.0 requires Python 3.12 or later. Use the following commands for
+[Harness 1.9.0 on PyPI](https://pypi.org/project/attune-harness/1.9.0/). Keep a working installation intact while
+[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md#upgrade-and-keep-a-rollback-path).
 
 Choose the commands for your terminal. On Windows, open **Windows PowerShell**
 or **PowerShell 7** as your normal user. This route selects x64 Python explicitly,
@@ -22,7 +22,7 @@ uv tool install --python cpython-3.12-windows-x86_64-none 'attune-harness==1.9.0
 
 Native Windows ARM64 Python requires separately built dependency wheels. See the
 [current compatibility results](https://smartaimemory.com/harness/windows/) and
-[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 
 On macOS or Linux, install with:
 
@@ -172,7 +172,7 @@ you are ready to work on your own project:
 
 ## Choose goal-driven development
 
-Read [How people and AI work together](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/cli-guide.md#how-people-and-ai-work-together)
+Read [How people and AI work together](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#how-people-and-ai-work-together)
 to understand your decisions and the AI's role in carrying out accepted work.
 
 Start with a small outcome in a project you know. Ask your assistant to help
@@ -201,21 +201,21 @@ wording; copying a prompt or preparing a draft does not dispatch a model,
 approve the spec or start implementation.
 
 A reviewed spec still needs a supported, accepted plan before a build can start.
-The [plan-and-build guide](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/cli-guide.md#plan-and-build)
+The [plan-and-build guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#plan-and-build)
 explains that procedure. If you already have a supported Markdown plan, follow
-the [plan import instructions](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/cli-guide.md#importing-a-plan-from-another-project)
+the [plan import instructions](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md#importing-a-plan-from-another-project)
 and review the imported scope before acceptance.
 
 ## Keep a working setup
 
-- If you already use Harness, [check the update in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/main/README.md#upgrade-and-keep-a-rollback-path)
-  before switching. See the [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/migration.md)
+- If you already use Harness, [check the update in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/README.md#upgrade-and-keep-a-rollback-path)
+  before switching. See the [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/migration.md)
   for saved tasks, memory, and host settings.
 - If your shell can't find the command, [add the uv tool directory to your path](https://docs.astral.sh/uv/concepts/tools/#tool-executables).
-  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment)
+  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md#install-190-with-pipx-or-a-virtual-environment)
   for pipx and virtual environments.
-- Check the [supported Windows configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/supported-journeys.md#windows-capabilities-and-reliability)
-  and [optional integrations](https://github.com/Smart-AI-Memory/attune-harness/blob/main/README.md#optional-integrations)
+- Check the [supported Windows configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/supported-journeys.md#windows-capabilities-and-reliability)
+  and [optional integrations](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/README.md#optional-integrations)
   if you need them.
 
 ## Sources and verification
@@ -223,9 +223,8 @@ and review the imported scope before acceptance.
 Find the [archived practice setup](/harness/help/1-5-1/#prepare-the-151-practice-examples)
 and other historical walkthroughs in the [documentation archive](/harness/help/archive/).
 
-Read the [changelog](https://github.com/Smart-AI-Memory/attune-harness/blob/main/CHANGELOG.md)
+Read the [changelog](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/CHANGELOG.md)
 for changes and deprecation notices. If an upgrade requires action, see the
-[migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/migration.md).
-The [release history](https://github.com/Smart-AI-Memory/attune-harness/releases)
-identifies the source and artifacts for each published version. Historical
+[migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/migration.md).
+The [PyPI files page](https://pypi.org/project/attune-harness/1.9.0/#files) lists the 1.9.0 distributions and their hashes. Historical
 walkthroughs keep their original versions and verification limits.
