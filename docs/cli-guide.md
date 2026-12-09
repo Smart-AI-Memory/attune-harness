@@ -836,6 +836,12 @@ pytest evidence. `test`/`resume` return 0 for passed tests, 1 for a preview, fai
 or no executed tests, and 2 for interrupted/blocked execution. `status` returns 0
 when inspection succeeds; read its displayed outcome for the test result.
 
+A passing assertion can still leave the task `blocked` if its fixture fails
+during teardown. For a blocked run, open `stdout.txt` in the saved task
+directory. The pytest traceback identifies the failing phase and source line.
+In `pytest.json`, `calls` counts test bodies that ran, and `setup_errors`
+counts errors in both setup and teardown.
+
 This profile supports local Git working-tree changes, regular files and
 default pytest Python file discovery on POSIX and Windows. Custom file patterns
 and collectors, committed revision ranges, Git metadata and ignored inputs are
@@ -960,6 +966,12 @@ The `redis`, `scratch` and `reader` keys are set aside before the roots
 contract is validated, so one file serves every memory verb. These implementations
 do not require attune-ai. Redis-selected operations still require their configured
 service and state.
+
+If **`memory recall`** returns `empty` for a Markdown file in a configured
+`personal` or `curated` root, try a word from the filename or two
+distinctive words from the file together. A single word in the body can
+fall below the keyword match threshold. If the response says `unavailable`,
+check `problems` for the affected root before changing the query.
 
 ### Serve local memory to a session
 
