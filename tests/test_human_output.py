@@ -125,3 +125,23 @@ def test_interactive_intake_is_refused_in_markdown(tmp_path, capsys, monkeypatch
     with pytest.raises(SystemExit) as error:
         main(['review', '--goal', 'Check', '--format', 'markdown'])
     assert error.value.code == 2 and 'interactive intake prompts' in capsys.readouterr().err
+
+
+@POSIX_ONLY
+@pytest.mark.parametrize('fmt', ['markdown', 'html'])
+def test_saved_test_opens_alone_after_collection_refusal(tmp_path, capsys, fmt):
+    repo = repository(tmp_path / 'repo')
+    task = tmp_path / 'task'
+    main(['test', '--project', str(repo), '--scope', 'calc.py', '--interpreter', sys.executable,
+          '--task-dir', str(task)])
+    capsys.readouterr()
+    before = (task / 'record.json').read_bytes()
+    single = ['status', str(task), '--format', fmt]
+    assert main([*single, '--include-task', str(tmp_path / 'other')]) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal['error']['type'] == 'ValueError'
+    assert 'Saved Tasks' in refusal['error']['detail']
+    assert 'without --include-task' in refusal['next_action']
+    assert main(single) == 0
+    assert 'Test this change' in capsys.readouterr().out
+    assert (task / 'record.json').read_bytes() == before
