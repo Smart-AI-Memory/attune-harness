@@ -468,11 +468,23 @@ def test_the_starter_registry_carries_the_readable_worker():
         assert item['command'][3:] == ['calc.py', 'a - b', 'a + b']
 
 
-def test_documented_plan_starter(home):
-    """init --for plan, preview, accept, build and status, as the CLI guide writes them."""
+@pytest.mark.parametrize('preview_source', ['cli-guide', 'host-skill'])
+def test_documented_plan_starter(home, preview_source):
+    """Both documented previews must build from the first draft after one acceptance."""
     repo = failing_repository(home / 'repo')
+    original_source = (repo / 'calc.py').read_bytes()
+    protected_test = repo / 'tests' / 'test_calc.py'
+    original_test = protected_test.read_bytes()
     table = starter_table(home, repo)
-    init, preview, accept, build, status = doc_journeys.commands(doc_journeys.journeys()['plan-starter'])
+    journeys = doc_journeys.journeys()
+    init, preview, accept, build, status = doc_journeys.commands(journeys['plan-starter'])
+    registry = ROOT / 'examples' / 'starter' / 'participants.json'
+    if preview_source == 'host-skill':
+        init, preview = doc_journeys.commands(journeys['skill-calculator-preview'])
+        bundled = ROOT / '.agents/skills/attune-harness/assets/calculator/participants.json'
+        assert bundled.read_bytes() == registry.read_bytes()
+        registry = bundled
+        table['/path/to/attune-harness-skill/assets/calculator/participants.json'] = str(registry)
     code, envelope, output = harness(split(doc_journeys.substitute(init, table))[1:], home)
     assert code == 0 and envelope and envelope['status'] == 'created', output
     request = home / 'harness-tasks' / 'starter-plan.work.json'
@@ -480,6 +492,12 @@ def test_documented_plan_starter(home):
     code, envelope, output = harness(split(doc_journeys.substitute(preview, table))[1:], home)
     assert code == 0 and envelope and envelope['status'] == 'draft', output
     assert not envelope['questions']['missing'], output
+    assert envelope['revision'] == 1 and not envelope['execution_evidence']['runs']
+    record = read_task(Path(envelope['task_directory']))
+    assert record['request']['config']['path'] == str(registry.resolve())
+    assert record['acceptance'] is None
+    assert (repo / 'calc.py').read_bytes() == original_source
+    assert protected_test.read_bytes() == original_test
     table['<preview-checkpoint>'] = envelope['checkpoint_digest']
     code, envelope, output = harness(split(doc_journeys.substitute(accept, table))[1:], home)
     assert code == 0 and envelope and envelope['status'] == 'accepted', output
@@ -487,7 +505,9 @@ def test_documented_plan_starter(home):
     assert code == 0 and envelope and envelope['status'] == 'completed', output
     code, envelope, output = harness(split(doc_journeys.substitute(status, table))[1:], home)
     assert code == 0 and envelope and envelope['status'] == 'completed', output
+    assert envelope['revision'] == 1
     assert (repo / 'calc.py').read_text(encoding='utf-8') == 'def add(a, b):\n    return a + b\n'
+    assert protected_test.read_bytes() == original_test
 
 
 @POSIX_ONLY
