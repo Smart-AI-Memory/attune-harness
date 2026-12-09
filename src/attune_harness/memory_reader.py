@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from contextlib import ExitStack, contextmanager
 from copy import deepcopy
+from decimal import Decimal
 from datetime import date, datetime
 import hashlib
 import json
@@ -64,10 +65,26 @@ def roots_config(config):
     return {key: value for key, value in config.items() if key not in OTHER_SECTIONS}
 
 
+@contextmanager
+def _posix_directory(path):
+    """Open each component relative to its checked parent without following links."""
+    flags = os.O_RDONLY | os.O_DIRECTORY
+    fd = os.open(path.anchor, flags)
+    try:
+        for name in path.parts[1:]:
+            child = os.open(name, flags | os.O_NOFOLLOW, dir_fd=fd)
+            os.close(fd)
+            fd = child
+        yield fd
+    finally:
+        os.close(fd)
+
+
 class NativeReader:
     """The four-member contract over the three file tiers."""
 
-    def __init__(self, config):
+    def __init__(self, config, *, entry_limit=None):
+        self.entry_limit = entry_limit
         bounded_json(config, 65536)
         fields(config, ("schema_version", "actor", "owners", "scopes", "classifications", "profiles", "roots"))
         versioned(config)
@@ -128,7 +145,8 @@ class NativeReader:
         from .windows_reads import open_read_root
         with ExitStack() as handles:
             try:
-                opened = handles.enter_context(open_read_root(root['path']))
+                options = {} if self.entry_limit is None else {'entry_limit': self.entry_limit}
+                opened = handles.enter_context(open_read_root(root['path'], **options))
             except FileNotFoundError as error:
                 raise ValueError('Explicit memory root is unavailable') from error
             yield opened
@@ -176,15 +194,8 @@ class NativeReader:
         validate_file_path(str(target))
         if not _posix():
             raise ValueError("Scoped descriptor reads are currently qualified only on POSIX")
-        fd = os.open(path.anchor, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            for component in list(path.parts[1:]) + list(relative.parts[:-1]):
-                nxt = os.open(component, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
-                os.close(fd)
-                fd = nxt
+        with _posix_directory(target.parent) as fd:
             leaf = os.open(relative.parts[-1], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=fd)
-        finally:
-            os.close(fd)
         try:
             before = os.fstat(leaf)
             if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
@@ -275,6 +286,24 @@ class NativeReader:
 
     # -- the document tiers ---------------------------------------------------------
 
+    def _bounded_markdown(self, path):
+        """Stream a hook root without allocating a listing ahead of its bound."""
+        remaining = self.entry_limit
+        pending = [path]
+        while pending:
+            directory = pending.pop()
+            with _posix_directory(directory) as fd, os.scandir(fd) as entries:
+                for entry in entries:
+                    if remaining <= 0:
+                        raise ValueError("Local memory namespace exceeds the entry limit; narrow the root")
+                    remaining -= 1
+                    if entry.is_symlink():
+                        raise ValueError("Document corpus contains symlinks")
+                    if entry.is_dir(follow_symlinks=False):
+                        pending.append(directory / entry.name)
+                    elif entry.name.endswith(".md"):
+                        yield directory / entry.name
+
     def _documents(self, root, query, k):
         if _windows():
             return self._native_documents(root, query, k)
@@ -291,7 +320,8 @@ class NativeReader:
                 os.utime(target, ns=(mtime_ns, mtime_ns))
                 total += len(content)
             captured = {}
-            for index, source in enumerate(path.glob("**/*.md")):
+            sources = path.glob("**/*.md") if self.entry_limit is None else self._bounded_markdown(path)
+            for index, source in enumerate(sources):
                 if index >= SNAPSHOT_FILES:
                     raise ValueError("Corpus exceeds snapshot file limit; narrow the root")
                 relative = source.relative_to(path)
@@ -374,6 +404,15 @@ class NativeReader:
     def query(self, query, *, k=10):
         if not isinstance(query, str) or type(k) is not int or not 1 <= k <= 100:
             raise ValueError("Invalid memory query or result bound")
+        return self._collect(query, k)
+
+    def startup(self, *, k=10):
+        """Select current records without treating the absence of a prompt as a keyword query."""
+        if type(k) is not int or not 1 <= k <= 100:
+            raise ValueError("Invalid startup result bound")
+        return self._collect(None, k)
+
+    def _collect(self, query, k):
         items, problems = [], []
         for declared in self.config["roots"]:
             root = self._root(declared["id"])  # re-checks the binding on every root, as the adapter does
@@ -381,14 +420,18 @@ class NativeReader:
                 if not _windows() and not Path(root["path"]).is_dir():
                     raise FileNotFoundError("Explicit memory root is unavailable")
                 if root["tier"] == "raw":
-                    found = self._raw_items(root, query)
+                    found = self._raw_items(root, query or "")
                 else:
-                    if not _windows() and any(p.is_symlink() for p in Path(root["path"]).rglob("*")):
+                    if self.entry_limit is None and not _windows() and any(p.is_symlink() for p in Path(root["path"]).rglob("*")):
                         raise ValueError("Document corpus contains symlinks")
                     found = self._documents(root, query, k)
-                items.extend(found)
+                if query is None:
+                    found.sort(key=_startup_order)
+                items.extend(found[:k])
             except (OSError, ValueError, ImportError, FeatureUnavailable) as error:
                 problems.append({"root_id": root["id"], "reason": type(error).__name__, "detail": str(error)})
+        if query is None:
+            items.sort(key=_startup_order)
         if problems and items:
             status = "partial"
         elif problems:
@@ -515,6 +558,14 @@ def _document_annotations(text, relative, mtime_ns, sidecars):
     }
 
 
+def _startup_order(item):
+    """Raw timestamps and captured document mtimes in Unix nanoseconds, then source ID."""
+    metadata = item["metadata"]
+    stamp = (Decimal(str(metadata["ts"])) * 1_000_000_000
+             if "record_id" in item["locator"] else metadata["source_mtime_ns"])
+    return -stamp, item["id"]
+
+
 def _rank_raw(content, query, *, limit):
     """The file stash's recall over the rows of ``findings.jsonl``, or its recent list for a blank query."""
     now = time.time()
@@ -554,6 +605,13 @@ def _rank_raw(content, query, *, limit):
 
 def _rank_documents(snapshot, query, k):
     """PersonalMemory.query's selection over the snapshot: attune-rag's keyword retriever, twice k, de-duplicated."""
+    if query is None:
+        # This is the private, source-checked snapshot on either platform.
+        # Read source mtimes preserved by the snapshotter, with stable tie-breaking.
+        paths = sorted(snapshot.rglob("*.md"),
+                       key=lambda path: (-path.stat().st_mtime_ns, path.relative_to(snapshot).as_posix()))
+        return [{"path": path.relative_to(snapshot).as_posix(), "source_mtime_ns": path.stat().st_mtime_ns}
+                for path in paths[:k]]
     if not query.strip():
         raise ValueError("query must be a non-empty string")
     retrieval = require_feature("attune-rag", "attune_rag.retrieval", RAG_VERSION, "rag")
