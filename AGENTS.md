@@ -168,6 +168,26 @@ The article explains the approach; it does not override this repository's rules.
 
 ## Integrate through `main`
 
+- **Default PR handoff:** batch the diagnosis and preparation, not the merge.
+  Group a shared blocker (for example, unsigned commits), but give each PR its
+  own disposition and name every additional blocker. Preparing a repair does
+  not authorize a branch update, a workflow dispatch, or a merge.
+- Before asking for a merge decision, read GitHub's current target branch and
+  the exact PR head. Confirm its state, conflicts and whether it is current
+  with the target; verify the full PR commit range when signatures are
+  required; and match required checks to the checked head and expected app
+  where pinned. Show pending, failed and skipped checks separately. Unknown
+  is not a pass. Record any review required by the repository for that diff.
+- Keep three distinct facts: the checks passed, the PR is ready, and
+  auto-merge is enabled. Show the repository's auto-merge setting separately
+  from the PR's enrolled state. Link to the setting for Patrick to inspect;
+  never change it from a PR decision.
+- A decision names the repository, PR, operation, exact head and target
+  revision. Recheck that binding and the gates immediately before acting;
+  if either revision or a required gate changes, stop and show what changed.
+  After a merge, verify the landing commit and recheck the next PR against
+  the new target.
+
 - `main` is the only place agents' work meets. Get there by pull request.
 - Branch protection decides what merges: required checks, and the branch up to
   date with `main`. Never bypass it with an admin merge. If a pull request is

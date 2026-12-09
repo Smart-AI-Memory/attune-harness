@@ -51,7 +51,7 @@
       "title": "Get started with Harness",
       "goal": "Install Harness, check a local result and connect your assistant.",
       "kind": "task",
-      "version": "1.8.1",
+      "version": "1.9.0",
       "status": "published",
       "legacy_anchors": {
         "set-up-an-isolated-environment": "install-harness",
@@ -141,7 +141,7 @@
       "title": "Dependencies and reference",
       "goal": "Choose the required integration and find guidance for the version you use.",
       "kind": "reference",
-      "version": "1.8.1",
+      "version": "1.9.0",
       "status": "published",
       "legacy_anchors": {
         "what-a-normal-130-install-supplies": "what-the-inspected-base-install-supplies",
@@ -170,5 +170,5 @@
     "prepare-for-160-separately": "check-the-version-before-starting"
   },
   "status": "published",
-  "published_version": "1.8.1"
+  "published_version": "1.9.0"
 }

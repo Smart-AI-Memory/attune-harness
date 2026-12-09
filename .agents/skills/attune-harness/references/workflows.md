@@ -4,6 +4,43 @@ Read the selected route's installed `--help` before constructing a command.
 The examples below match the CLI this skill ships with. Paths, participant names and
 checkpoints are placeholders, not default choices or authorization.
 
+## Calculator walkthrough
+
+Use this recipe when someone asks ChatGPT, Perplexity, or another host to try
+the starter calculator. In a disposable Git checkout, commit a `calc.py` whose
+`add(a, b)` returns `a - b` and a protected `tests/test_calc.py` that asserts
+`add(2, 2) == 4`. Activate the Harness environment with Python and pytest.
+
+Locate the [tutorial participant registry](../assets/calculator/participants.json)
+in the installed skill. It includes a scripted worker that replaces `a - b`
+with `a + b` and a reviewer that acknowledges the proposal. If the host exposes
+only the skill text, obtain `examples/starter/participants.json` from the source
+commit for the installed Harness release. Save it outside the calculator checkout.
+
+Run **`init`** to freeze the scope and protected test. It also writes a
+review-only `participants.json` in the checkout. For the first **`plan`**
+preview, pass the absolute path to the tutorial registry in `--config`.
+Keep the task directory outside the checkout.
+
+<!-- journey: skill-calculator-preview -->
+```sh
+attune-harness init --for plan --goal "Repair addition" \
+  --project /path/to/repo --scope calc.py \
+  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py \
+  --task-dir ~/harness-tasks/starter-plan
+attune-harness plan --request ~/harness-tasks/starter-plan.work.json \
+  --project /path/to/repo \
+  --config /path/to/attune-harness-skill/assets/calculator/participants.json \
+  --task-dir ~/harness-tasks/starter-plan
+```
+
+Before asking for approval, open the draft's `record_path` and verify that
+`request.config.path` points to the selected tutorial registry. Show the
+checkpoint, the permitted change to `calc.py`, and the protected test. Stop
+there for a preview. When the user approves the checkpoint and requests the
+build, accept it and run **`build`** in the same checkout with `--allow-external`
+for the scripted participants.
+
 ## Plan and build
 
 Prepare `work.json` from the user's intent, explicit participant assignments,

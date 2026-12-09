@@ -8,6 +8,7 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 
 ## Current guides
 
+- [Review the proposed Harness 2.0 experience](harness-2.0-review.md) covers independent design, first-use and Windows review.
 - [Harness in practice](../training/README.md) follows one reporting project across six lessons.
 - [Install Harness](installation.md): Select a runtime and check it before starting
 - [Choose a workflow](supported-journeys.md): Match your goal to a supported procedure
@@ -16,6 +17,9 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 - [Migration guide](migration.md): Keep working installations and assess replacement journeys
 
 ## Project and technical references
+
+- [Harness 1.9.0 release notes](release-notes-1.9.0.md)
+- [Harness 1.9.0 readiness record](release-readiness-1.9.0.md)
 
 - [Harness 1.8.1 release notes](release-notes-1.8.1.md): Windows command handling and setup improvements
 - [Harness 1.8.1 readiness record](release-readiness-1.8.1.md): Candidate artifacts, documentation review and publication gates

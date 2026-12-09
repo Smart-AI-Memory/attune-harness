@@ -15,7 +15,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCES = ('README.md', 'docs/cli-guide.md', 'docs/first-repair-1.3.0.md')
+SOURCES = ('README.md', 'docs/cli-guide.md', 'docs/first-repair-1.3.0.md',
+           '.agents/skills/attune-harness/references/workflows.md')
 TAG = re.compile(r'^<!-- journey: ([a-z0-9-]+) -->$')
 FENCE = re.compile(r'^(`{3,})(\w*)\s*$')
 SHELLS = ('sh', 'bash', 'shell', 'console', '')

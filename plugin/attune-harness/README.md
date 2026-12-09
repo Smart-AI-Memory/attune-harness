@@ -1,7 +1,7 @@
-# Harness 1.8.1 host plugin manifests
+# Harness 1.9.0 host plugin manifests
 
 Shared skills and MCP configuration for Claude Code and Codex. These manifests
-accompany the 1.8.1 Python package. The
+accompany the 1.9.0 Python package. The
 [Claude marketplace catalog](../../.claude-plugin/marketplace.json) pins the
 published release tag and commit used for plugin installs.
 Check the catalog for the selected version and pinned source commit.

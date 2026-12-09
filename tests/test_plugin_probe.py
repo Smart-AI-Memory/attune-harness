@@ -190,9 +190,32 @@ def top_level_names(distributions):
 
 def stdlib_entries():
     """The standard library entries of the host's path: under the base prefix, never site-packages."""
-    return [entry for entry in sys.path
-            if entry and 'site-packages' not in entry and 'dist-packages' not in entry
-            and entry.startswith((sys.base_prefix, sys.base_exec_prefix))]
+    prefixes = {Path(sys.base_prefix).resolve(), Path(sys.base_exec_prefix).resolve()}
+    entries = []
+    for entry in sys.path:
+        if not entry:
+            continue
+        path = Path(entry)
+        resolved = path.resolve()
+        if {'site-packages', 'dist-packages'}.intersection(path.parts + resolved.parts):
+            continue
+        if any(resolved.is_relative_to(prefix) for prefix in prefixes):
+            entries.append(entry)
+    return entries
+
+
+def test_stdlib_entries_uses_canonical_prefix_boundaries(tmp_path, monkeypatch):
+    prefix = tmp_path / 'python'
+    prefix.mkdir()
+    library = prefix / 'lib'
+    aliases = prefix / '..' / prefix.name
+    monkeypatch.setattr(sys, 'base_prefix', str(aliases))
+    monkeypatch.setattr(sys, 'base_exec_prefix', str(aliases))
+    monkeypatch.setattr(sys, 'path', [
+        str(library), str(library / 'site-packages'),
+        str(aliases / 'lib' / 'dist-packages'), str(tmp_path / 'python-other' / 'lib'),
+    ])
+    assert stdlib_entries() == [str(library)]
 
 
 def child_environment():
