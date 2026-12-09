@@ -101,8 +101,8 @@ def add_arguments(parser):
     search.add_argument('query')
     search.add_argument('--layer', choices=REDIS_LAYERS)
     search.add_argument('--k', type=int, default=10)
-    serve = sub.add_parser('serve', help='The recall digest as plain text for a session-start hook; '
-                                         'stdout when Redis answers, one stderr line when not, exit 0 either way')
+    serve = sub.add_parser('serve', help='Serve local memory, or the configured Redis projection, '
+                                         'to a session-start hook; exit 0 even when unavailable')
     serve.add_argument('--for', dest='prompt', help='Recall memory related to this prompt (at most 512 characters)')
     serve.add_argument('--limit', type=int, default=SERVE_LIMIT, help='Curated nodes to print')
     serve.add_argument('--chars', type=int, default=SERVE_CHARS, help='Bound on the text; node lines are dropped from the end')
@@ -165,18 +165,21 @@ def _write(stream, text):
 def serve(args):
     """``memory serve``: the digest on stdout, or one line on stderr saying why not; exit 0 always.
 
-    A session-start hook must not block a session, so nothing here raises or
-    exits non-zero: a missing config file, a refused limit, no ``redis``
-    section, the extra absent, an unreachable server and an empty digest all
-    become the stderr line, and stdout stays empty.
+    A session-start hook must not block a session. An unavailable, empty or
+    refused local or Redis digest leaves stdout empty and explains the skip on stderr.
     """
-    from .memory_redis import serve as digest_text
+    from .memory_redis import serve as redis_digest
+    from .memory_serving import local_digest
     try:
         if os.environ.get('ATTUNE_MEMORY_WORKER') == '0':
             text, reason = None, 'Optional memory worker route is disabled'
         else:
-            text, reason = digest_text(read_json(args.config), limit=args.limit, chars=args.chars,
-                                       config_path=args.config, prompt=args.prompt)
+            config = read_json(args.config)
+            if isinstance(config, dict) and 'redis' not in config and config.get('roots'):
+                text, reason = local_digest(config, limit=args.limit, chars=args.chars, prompt=args.prompt)
+            else:
+                text, reason = redis_digest(config, limit=args.limit, chars=args.chars,
+                                            config_path=args.config, prompt=args.prompt)
     except Exception as error:  # noqa: BLE001 - fail open by contract
         text, reason = None, f'{type(error).__name__}: {error}'
     if text is None:

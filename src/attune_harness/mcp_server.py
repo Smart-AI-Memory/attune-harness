@@ -44,6 +44,8 @@ class RetrievalSession:
         if incoming.get('kind') == 'retrieval-task':
             if config is not None:
                 raise ValueError('Coding task already contains its accepted configuration; omit --config')
+            if 'local_corpus' in incoming and allow_provider:
+                raise ValueError('A local corpus does not accept --allow-provider')
             from .retrieval_task import prepare_task
             self.prepared = prepare_task(request)
         else:
@@ -140,7 +142,8 @@ class RetrievalSession:
                     from .voyage_retrieval import retrieve_voyage
                     return retrieve_voyage(self.retrieval, query, k=k,
                                            work_dir=self.store.directory / 'retrieval-work', allow_provider=self.allow_provider)
-                return retrieve_sources(query, self.prepared['paths']['corpus'], k=k)
+                return retrieve_sources(query, self.prepared['paths']['corpus'], k=k,
+                                        expected_snapshot=self.prepared['source_snapshot'])
             portable = self.names[name]
             result = (retrieve(arguments['query'], arguments['k']) if portable == 'retrieve' else
                       invoke_tool(self.bindings, portable, arguments, retrieve,

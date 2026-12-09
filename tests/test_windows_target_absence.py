@@ -52,6 +52,7 @@ def target_walk(monkeypatch):
                           iter_names=lambda parent: iter(sorted(parent.children)))
     root = object.__new__(windows_reads.ReadRoot)
     root._api = api
+    root._entry_limit = None
 
     def stat(handle):
         return windows_reads._State(

@@ -673,6 +673,17 @@ that registry for `--config`; or have `build`'s refusal say which participant
 lacks what. Done when following `init`'s printed commands reaches a completed
 build or a refusal naming the fix. Effort small. No work authorized.
 
+O-77 follow-through, 2026-12-04. The same choice surfaced in the first
+calculator preview in ChatGPT and Perplexity. Both needed another approval
+after selecting the review-only registry. [PR #409](https://github.com/Smart-AI-Memory/attune-harness/pull/409)
+puts the tutorial registry in the host skill and shows where to verify it
+before approval. The [walkthrough test](../tests/test_cold_start_journey.py)
+runs both documented previews and checks that one approval leads to a
+completed build on revision 1 with the original protected test. A fresh
+ChatGPT preview recorded the bundled registry on revision 1 and stopped
+with no acceptance. The installed Perplexity package matched the uploaded
+archive byte for byte. A fresh Perplexity preview remains unverified.
+
 O-78, 2026-09-30 — **review** lens (#194's two passes). A verb that writes two
 files and refuses in between left the first behind. T3's first pass found five
 cases in which `participants.json` stayed after the request write refused;

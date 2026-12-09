@@ -10,6 +10,7 @@ training/reporting/assets/styles.css -text
 # The first-repair acceptance contract pins these reviewed bytes on every OS.
 docs/first-repair-1.3.0.md -text
 examples/starter/participants.json -text
+.agents/skills/attune-harness/assets/calculator/participants.json -text
 examples/starter/worker.py -text
 
 # The disabled T2 proposal is reviewed and compiled by exact source digest.
