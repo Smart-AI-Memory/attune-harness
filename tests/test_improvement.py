@@ -37,11 +37,24 @@ def test_real_measurements_decision_reopen_and_new_cycle(project, tmp_path, caps
                     "--proposal", "Return the complete value", "--cycle", cycle)
     assert start["baseline"]["failed"] == 1 and start["decision"] is None
     candidate = capture(project, tmp_path / "after", 42)
+
+    def refused_assessment(checkpoint):
+        before = (cycle / "record.json").read_bytes()
+        error = command(capsys, "assess", "--candidate", candidate, "--cycle", cycle,
+                        "--checkpoint", checkpoint, code=2)
+        assert error["status"] == "failed"
+        assert "improve show --cycle" in error["detail"]
+        assert (cycle / "record.json").read_bytes() == before
+        return error["detail"]
+
+    task_checkpoint = json.loads((candidate / "record.json").read_bytes())["checkpoint_digest"]
+    assert "top-level checkpoint_digest" in refused_assessment(task_checkpoint)
     result = command(capsys, "assess", "--candidate", candidate, "--cycle", cycle,
                      "--checkpoint", start["checkpoint_digest"])
     assert result["baseline"]["controls"] == result["candidate"]["controls"]
     assert result["candidate"]["passed"] == 1 and result["decision"] is None
     assert result["status"] == "awaiting_decision"
+    assert "already assessed" in refused_assessment(start["checkpoint_digest"])
     assert result["assessment"] == {"fewer_failed_checks": 1, "all_protected_checks_passed": True}
     before = (candidate / "record.json").read_bytes()
     command(capsys, "decide", "--cycle", cycle, "--checkpoint", start["checkpoint_digest"],
