@@ -153,6 +153,14 @@ identify actual recorded runs; installation alone does not qualify the course.
 Keep this terminal open for lesson 2. Choose the same **Command shell** in the
 course. You can run the rest of the reporting exercise offline. Lesson 2 first
 prepares a draft; you review its checkpoint and authorize the build separately.
+
+**Closed the terminal?** In the original extracted folder, follow
+[Start from a new terminal in lesson 3](/harness/learn/reporting/03-return/read.html#section-1)
+to restore the course paths. Repeat the version check above for your shell.
+Stop if the Python path or versions differ. If you saved a draft, check its
+status in lesson 3 instead of running practice setup again. If you have
+yet to create the practice project, start with practice setup in lesson 2.
+
 If preparation stops, keep the practice folder. Copy the exact command and
 printed error when asking your assistant, teammate or
 [Harness support](https://github.com/Smart-AI-Memory/attune-harness/issues) for help.
