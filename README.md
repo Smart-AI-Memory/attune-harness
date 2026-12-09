@@ -59,19 +59,36 @@ To use pipx or a virtual environment, follow the
 
 ### Check a local result
 
-Check the installed version and run the local demonstration:
+On macOS or Linux, open a new terminal and check which command will run.
 
 ```sh
 uv tool list --show-paths
+command -v attune-harness
+```
+
+Find `attune-harness v1.9.0` in the list. If it's missing, check the install
+output before continuing. Compare the path on the `- attune-harness` line
+with the result of `command -v`. An older version can pass the same demo.
+
+If the paths differ or `command -v` prints nothing, run the demo directly
+from uv's executable directory. This leaves your shell settings unchanged.
+
+```sh
+tool_bin=$(uv tool dir --bin) && "$tool_bin/attune-harness"
+```
+
+If the paths match, use the short command instead.
+
+```sh
 attune-harness
 ```
 
-The tool list shows `attune-harness v1.9.0`. The demonstration prints a JSON
-receipt with `"status": "verified"` after a local worker and an independent
+The demonstration prints a JSON receipt with `"status": "verified"` after a local worker and an independent
 check agree on the arithmetic result. It needs no API key and makes no
 model calls.
 
-If your shell can't find `attune-harness`, follow [uv's instructions for
+If the paths differ, keep using the full executable path for later commands
+until you correct your shell’s search path. If the command is missing, follow [uv's instructions for
 adding the tool directory to your path](https://docs.astral.sh/uv/concepts/tools/#tool-executables).
 
 <a id="use-harness-with-codex-claude-or-other-models"></a>

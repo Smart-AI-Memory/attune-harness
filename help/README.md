@@ -117,9 +117,8 @@ after the replacement is available. A source PR does not deploy the Help Center.
 
 ## Maintain current onboarding and historical guidance
 
-Get Started and Dependencies contain the 1.9.0 install instructions for release
-preparation. The public site targets 1.8.1 until package publication and a
-separate website update. Keep the global manifest reference at 1.5.1 so
+Get Started and Dependencies describe the published 1.9.0 package. The public
+site picks up these pages only after a separate website update. Keep the global manifest reference at 1.5.1 so
 unchanged guides and goal captures retain their original identities.
 
 Preserve the 1.5.1 and 1.6.0 release records, historical verification records
@@ -128,8 +127,9 @@ for changes and published artifacts. The six-lesson course has a stable
 setup route and records tested runtime versions separately from its lessons.
 
 The existing website importer in `attune-ai/website/scripts/harness-help-export.mjs`
-validates and imports the static export. After 1.9.0 is published and tagged, update the
-manifest’s `published_version` and mark Get Started and Dependencies published.
+validates and imports the static export. For a new version, confirm the distributions on PyPI and pin guidance to the
+corresponding source revision before updating the manifest’s `published_version`
+and marking Get Started and Dependencies published.
 Advance the website importer’s version check and refresh both exports from the
 same reviewed Harness commit in the website PR. Verify that Learn opens the practice
 setup in Get Started and that the setup links to the course overview. Check
