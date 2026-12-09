@@ -334,7 +334,14 @@ def main(argv=None):
     if args.allow_build_commands and not _development_profile():
         print(BUILD_UNAVAILABLE, file=sys.stderr)
         return 2
-    with CompanionServer(args.task, port=args.port, edit=args.edit, allow_build_commands=args.allow_build_commands) as server:
+    try:
+        server = CompanionServer(args.task, port=args.port, edit=args.edit,
+                                 allow_build_commands=args.allow_build_commands)
+    except task_view.UnsupportedSnapshotProfile:
+        print("Browser forms require a feature-work task. "
+              "To inspect this task, run attune-harness status with its directory.", file=sys.stderr)
+        return 2
+    with server:
         mode = 'Intake and intent approval' if args.edit else 'Read-only forms'
         if args.launch_json:
             print(json.dumps({
