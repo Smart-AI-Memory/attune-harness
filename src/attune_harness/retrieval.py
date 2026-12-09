@@ -12,7 +12,7 @@ MAX_CORPUS_FILES = 1000
 MAX_CORPUS_BYTES = 16 * 1024 * 1024
 
 
-def retrieve_sources(query: str, corpus_root: Path, *, k: int = 3) -> dict:
+def retrieve_sources(query: str, corpus_root: Path, *, k: int = 3, expected_snapshot: dict | None = None) -> dict:
     """Return library-ranked references with hashes of the loaded source text.
 
     Scores are keyword ranking signals, not verified claims or calibrated model
@@ -41,6 +41,10 @@ def retrieve_sources(query: str, corpus_root: Path, *, k: int = 3) -> dict:
         if total > MAX_CORPUS_BYTES:
             raise ValueError(f'Corpus exceeds {MAX_CORPUS_BYTES} bytes')
         inspected[path.relative_to(root).as_posix()] = content
+    if expected_snapshot is not None:
+        observed = {name: hashlib.sha256(text.encode('utf-8')).hexdigest() for name, text in inspected.items()}
+        if observed != expected_snapshot:
+            raise ValueError('Accepted corpus changed before retrieval; prepare and accept a new task')
     corpus = library.DirectoryCorpus(root, cache=True)
     loaded = {entry.path: entry for entry in corpus.entries()}
     # DirectoryCorpus uses text-mode universal newlines; hashes below still

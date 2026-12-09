@@ -413,14 +413,14 @@ class Native:
             entry["parent_identity"] = parent_identity
         return entry, int(standard.EndOfFile), inherited_only
 
-    def iter_names(self, directory):
+    def iter_names(self, directory, *, max_entries=None):
         """Finish a validated scan before exposing names to another operation.
 
         Enumeration state belongs to the handle. An eager scan prevents a caller
         from resetting a suspended iterator's cursor through another read. This
-        read-only surface has no effects entry bound; callers bound selected files.
+        read-only surface can optionally bound all directory entries before allocation.
         """
-        return iter(self._directory_names(directory))
+        return iter(self._directory_names(directory, max_entries=max_entries))
 
     def names(self, directory):
         return self._directory_names(directory, max_entries=MAX_ENTRIES)

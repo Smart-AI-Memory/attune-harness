@@ -117,11 +117,9 @@ after the replacement is available. A source PR does not deploy the Help Center.
 
 ## Maintain current onboarding and historical guidance
 
-Current onboarding uses the existing `/harness/help/get-started/` route
-and explicitly selects published Harness 1.8.1. The global manifest
-reference remains 1.5.1 so unchanged guides and goal captures keep their original
-identities. `published_version` names the current 1.8.1 release. Versioned
-guides state their own versions and publication status.
+Get Started and Dependencies describe the published 1.9.0 package. The public
+site picks up these pages only after a separate website update. Keep the global manifest reference at 1.5.1 so
+unchanged guides and goal captures retain their original identities.
 
 Preserve the 1.5.1 and 1.6.0 release records, historical verification records
 and goals captures. The guide links to the changelog and release history
@@ -129,9 +127,11 @@ for changes and published artifacts. The six-lesson course has a stable
 setup route and records tested runtime versions separately from its lessons.
 
 The existing website importer in `attune-ai/website/scripts/harness-help-export.mjs`
-validates and imports the static export. For the 1.8.1 update, advance its
-`published_version` check and refresh both exports from the same reviewed,
-merged Harness commit in the website PR. Verify that Learn opens the practice
+validates and imports the static export. For a new version, confirm the distributions on PyPI and pin guidance to the
+corresponding source revision before updating the manifest’s `published_version`
+and marking Get Started and Dependencies published.
+Advance the website importer’s version check and refresh both exports from the
+same reviewed Harness commit in the website PR. Verify that Learn opens the practice
 setup in Get Started and that the setup links to the course overview. Check
 the frozen 1.7.0 course routes separately.
 

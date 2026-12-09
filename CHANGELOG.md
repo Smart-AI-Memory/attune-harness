@@ -1,5 +1,31 @@
 # Changelog
 
+## Unreleased
+
+- Serve local memory from authorized file roots by default when Redis is
+  unconfigured. Startup and prompted recall return eligible source references.
+  A configuration that selects Redis continues to use that service.
+- Prepare a coding assistant’s read-only search task with `retrieval-task --corpus`.
+  Search local Markdown through the CLI or MCP using the base package. The
+  existing Voyage route accepts `--config` and `--generation`.
+- Review a proposed change with `attune-harness improve`. The review uses two
+  captured pytest runs, holds the checks fixed, and records an explicit decision.
+  See [Review a measured improvement](docs/cli-guide.md#review-a-measured-improvement).
+
+## 1.9.0
+
+Requires Python 3.12 or later. See the [release notes](docs/release-notes-1.9.0.md)
+and [readiness record](docs/release-readiness-1.9.0.md).
+
+- Show unmapped context when importing a legacy work plan. Approval waits
+  until the requirements have been mapped and the plan has been reimported.
+- Update Attune Verify to 0.6.1. Use read-only inspection for supported
+  records created with Verify 0.6.0 and the original runtime to resume them.
+- Extend installed Windows checks for offline memory recall, resolution and
+  refresh, saved-store history, repair and captured-test handoff.
+- Keep full parent environment inheritance for legacy command participants
+  through 1.9.0. The earliest removal release moves to 1.10.0.
+
 ## 1.8.1
 
 Requires Python 3.12 or later. See the [release notes](docs/release-notes-1.8.1.md)

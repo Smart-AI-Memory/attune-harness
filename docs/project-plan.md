@@ -2,7 +2,11 @@
 
 ## Current checkpoint
 
-Reviewed November 15, 2026.
+The 1.9.0 release preparation retains full parent environment inheritance for
+legacy commands through 1.9.0. The earliest removal release is 1.10.0.
+See the [migration procedure](command-environments.md#migrate-legacy-configurations).
+
+### November 15, 2026 checkpoint
 
 Harness 1.8.0 was published on November 11 and requires Python 3.12 or later.
 The release was built from `856c4a91f2f8a8857ca004d1946fe2440c40bc62`.
