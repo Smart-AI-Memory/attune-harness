@@ -7,7 +7,7 @@ from pathlib import Path
 from . import _text
 from .features import read_text, report, require_feature
 
-RAG_VERSION = '1.2.0'
+RAG_VERSION = '1.2.2'
 MAX_CORPUS_FILES = 1000
 MAX_CORPUS_BYTES = 16 * 1024 * 1024
 
