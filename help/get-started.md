@@ -4,6 +4,7 @@ Choose your starting point:
 
 - For the reporting course, [set up the practice folder](#set-up-the-practice-folder). That setup includes its own Harness installation.
 - For a quick local demo, [install Harness](#install-harness), then [check a local result](#check-a-local-result).
+- To improve a workflow, [check whether your installation supports a review](#improve-a-workflow).
 
 ## Install Harness
 
@@ -61,6 +62,17 @@ build. You can complete the reporting exercise without an assistant account or
 API key. If the paths differ, keep using the full executable path until you
 correct your shell’s search path. If the command is missing, follow the
 [uv tool path instructions](https://docs.astral.sh/uv/concepts/tools/#the-bin-directory).
+
+## Improve a workflow
+
+The 2.0 preview can compare a failing pytest check with the result after a
+proposed change. Harness 1.9.0 from PyPI does not include this review.
+
+Use the [executable you checked](#check-a-local-result) with `--help-all`.
+If the list omits `improve`, stop here. Otherwise, follow
+[Review a measured improvement](https://github.com/Smart-AI-Memory/attune-harness/blob/735640035db719491ffa24412019f5c2a1cfccdc/docs/cli-guide.md#review-a-measured-improvement)
+to choose the test and files or reopen a saved comparison. Recording a
+decision does not apply the change.
 
 ## Set up the practice folder
 
