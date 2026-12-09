@@ -293,6 +293,13 @@ original environment and reopen the same task with **`status`** (step 5).
 Check the task ID and checkpoint against your preview. Don't run **`init`**
 again or accept a different checkpoint without reviewing the draft again.
 
+Once you trust the interpreter, check that it can still start pytest.
+Activate the environment you used in step 1 and confirm that `python`
+matches the **`--interpreter`** path you supplied. Run
+`python -m pytest --version`. If it fails, stop before accepting.
+Restore pytest in the original environment and repeat the check.
+A passing arithmetic demo doesn't check pytest.
+
 Run one command at a time. Stop after the preview and inspect `request.config.path`
 in the saved `record.json`. It should point to the tutorial registry you selected.
 When you approve the plan, copy its current `checkpoint_digest` into
