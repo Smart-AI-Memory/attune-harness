@@ -232,10 +232,12 @@ Before you begin:
 - Use one [selected runtime](installation.md#select-python-for-module-and-fixture-examples)
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
   use that environment.
-- Obtain the example registry from the source checkout that matches your runtime.
-  For a 1.9.0 candidate, use the exact source commit in its readiness record.
-  After release, use tag `v1.9.0`. Use the corresponding release tag for an
-  older runtime.
+- Locate the tutorial registry before you create the first plan. In ChatGPT or
+  Perplexity, use `assets/calculator/participants.json` from the installed
+  Harness skill. In a matching source checkout, use
+  `examples/starter/participants.json`. For a skill installed without assets,
+  download the registry from the source commit for your runtime and keep it
+  outside the calculator checkout. [Harness 1.9.0 tutorial registry](https://raw.githubusercontent.com/Smart-AI-Memory/attune-harness/86fb16f64940d6805430daf77eb8f377ab78398f/examples/starter/participants.json)
 - Use a dedicated, committed Git checkout at `/path/to/repo`. Keep the new task
   directory `~/harness-tasks/starter-plan` and its request outside it. Neither
   output should already exist.
@@ -274,8 +276,10 @@ participants for real work: the default demo participants that **`init`** writes
 cannot build. On Windows, also check the
 [supported effects profile](supported-journeys.md#windows-capabilities-and-reliability).
 
-Run one command at a time. Stop after the preview to inspect it, then copy its
-current `checkpoint_digest` into `<preview-checkpoint>`. The final two commands
+Run one command at a time. Stop after the preview and inspect `request.config.path`
+in the saved `record.json`. It should point to the tutorial registry you selected.
+When you approve the plan, copy its current `checkpoint_digest` into
+`<preview-checkpoint>`. The final two commands
 are separate execution and inspection steps.
 
 <!-- journey: plan-starter -->
@@ -825,6 +829,12 @@ pytest evidence. `test`/`resume` return 0 for passed tests, 1 for a preview, fai
 or no executed tests, and 2 for interrupted/blocked execution. `status` returns 0
 when inspection succeeds; read its displayed outcome for the test result.
 
+A passing assertion can still leave the task `blocked` if its fixture fails
+during teardown. For a blocked run, open `stdout.txt` in the saved task
+directory. The pytest traceback identifies the failing phase and source line.
+In `pytest.json`, `calls` counts test bodies that ran, and `setup_errors`
+counts errors in both setup and teardown.
+
 This profile supports local Git working-tree changes, regular files and
 default pytest Python file discovery on POSIX and Windows. Custom file patterns
 and collectors, committed revision ranges, Git metadata and ignored inputs are
@@ -949,6 +959,12 @@ The `redis`, `scratch` and `reader` keys are set aside before the roots
 contract is validated, so one file serves every memory verb. These implementations
 do not require attune-ai. Redis-selected operations still require their configured
 service and state.
+
+If **`memory recall`** returns `empty` for a Markdown file in a configured
+`personal` or `curated` root, try a word from the filename or two
+distinctive words from the file together. A single word in the body can
+fall below the keyword match threshold. If the response says `unavailable`,
+check `problems` for the affected root before changing the query.
 
 ### Serve local memory to a session
 

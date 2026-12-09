@@ -23,3 +23,20 @@
 ## Left open
 
 <!-- Decisions that are Patrick's, and any retained evidence this makes stale. -->
+
+## Merge readiness
+
+<!-- Complete before asking for a merge. Work common blockers in batches,
+     but list the blockers and next step for this PR. Record its exact head
+     and current target branch revision, all required signature checks, and
+     the required check/review links. Distinguish pending, failed, skipped
+     and unverified. A green CI label is not a merge decision.
+
+     State whether the actual diff is eligible for native auto-merge.
+     This is only for a named, approved, low-risk docs-only PR when GitHub
+     enforces every essential gate. Command, credential and permission
+     guidance needs human review as appropriate. Behavior changes require
+     independent review and Patrick’s merge decision, not native auto-merge.
+
+     Recheck the exact head, target and gates before acting, then verify
+     any landing. If the target moves, recheck the next PR before merging. -->
