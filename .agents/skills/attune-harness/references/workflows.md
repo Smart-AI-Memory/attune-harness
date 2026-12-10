@@ -137,12 +137,12 @@ interpreter containing the project's test dependencies. State capture and actual
 pytest execution are separate steps:
 
 ```sh
-attune-harness test --project /path/to/repo --scope src/example.py \
-  --interpreter /path/to/venv/bin/python --task-dir /path/outside/repo/test-task
-attune-harness test --task-dir /path/outside/repo/test-task \
+attune-harness test --project "/path/to/repo" --scope src/example.py \
+  --interpreter "/path/to/venv/bin/python" --task-dir "/path/outside/repo/test-task"
+attune-harness test --task-dir "/path/outside/repo/test-task" \
   --checkpoint PREVIEW_CHECKPOINT --accept
-attune-harness status /path/outside/repo/test-task
-attune-harness resume /path/outside/repo/test-task
+attune-harness status "/path/outside/repo/test-task"
+attune-harness resume "/path/outside/repo/test-task"
 ```
 
 Present the preview's selected checks and excluded coverage before acceptance.
