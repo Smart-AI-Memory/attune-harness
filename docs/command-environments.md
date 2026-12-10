@@ -128,3 +128,30 @@ Reopen the task with status. Before accepting, verify the same task ID, the
 new revision and checkpoint, both participant commands, the registry digest,
 the scope and the protected test. The revision requires a fresh approval.
 For a task that has already attempted a build, follow its recovery guidance.
+
+### Replace one draft that uses a shared registry
+
+Keep the shared registry intact. Save a private copy outside the checkout
+and correct the two participant commands there. Record the original draft's
+task directory, task ID, checkpoint and current intent from its saved record.
+Use the original request and a new, unused task directory to preview the
+replacement. Substitute the project and private registry paths.
+
+```sh
+attune-harness plan --request ~/harness-tasks/starter-plan.work.json \
+  --project "/path/to/repo" --config "/path/to/private/participants.json" \
+  --task-dir ~/harness-tasks/starter-plan-private
+```
+
+The replacement has its own task ID. The original request file can lack
+edits made after the first preview. Before approval, compare the saved
+drafts' intent, scope, constraints, participants, effects and protected
+tests. Confirm the replacement points to the private registry and its digest.
+For a missing context edit, use the [calculator correction instructions](cli-guide.md#correct-the-calculator-draft)
+on the **replacement** directory with its current checkpoint. Reopen and
+compare again. Stop if any other difference is unexplained.
+
+When using the replacement, identify it by its directory and task ID.
+Reopen the other drafts after a build. A build that changes their checkout
+can make their saved evidence stale even though the shared registry and
+their approval records are unchanged.
