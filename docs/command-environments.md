@@ -101,3 +101,30 @@ Harness retains full parent environment inheritance through **1.9.0** for
 command participants that omit `environment`.
 The earliest removal release is **1.10.0**, and the first notice shipped in
 **1.6.0**. See the [machine-readable deprecation register](deprecations.json).
+
+### Refresh a calculator draft after correcting its registry
+
+For an unaccepted calculator draft, you can keep the same task ID after
+correcting the executables in its registry. Use this route only when the
+registry belongs to this practice task and those paths are the only changed
+inputs. Leave shared registries alone. If the project, test or interpreter
+also changed, inspect those changes before refreshing the draft.
+
+Run `attune-harness status ~/harness-tasks/starter-plan`. Check the task ID,
+the saved registry path in the record and the checkpoint. Correct both command
+participants in that registry to use the verified absolute Python path. Run
+status again. Expect the same task ID and checkpoint with a stale status.
+
+Save `{}` in a new `corrections.json` outside the checkout. The empty object
+keeps your intent fields and refreshes the saved inputs. From that file's
+directory, substitute the checkpoint you just inspected and run the command below.
+
+```sh
+attune-harness plan --task-dir ~/harness-tasks/starter-plan \
+  --revise corrections.json --checkpoint "<current-checkpoint>"
+```
+
+Reopen the task with status. Before accepting, verify the same task ID, the
+new revision and checkpoint, both participant commands, the registry digest,
+the scope and the protected test. The revision requires a fresh approval.
+For a task that has already attempted a build, follow its recovery guidance.
