@@ -25,12 +25,12 @@ Keep the task directory outside the checkout.
 <!-- journey: skill-calculator-preview -->
 ```sh
 attune-harness init --for plan --goal "Repair addition" \
-  --project /path/to/repo --scope calc.py \
-  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py \
+  --project "/path/to/repo" --scope calc.py \
+  --interpreter "/path/to/venv/bin/python" --tests tests/test_calc.py \
   --task-dir ~/harness-tasks/starter-plan
 attune-harness plan --request ~/harness-tasks/starter-plan.work.json \
-  --project /path/to/repo \
-  --config /path/to/attune-harness-skill/assets/calculator/participants.json \
+  --project "/path/to/repo" \
+  --config "/path/to/attune-harness-skill/assets/calculator/participants.json" \
   --task-dir ~/harness-tasks/starter-plan
 ```
 
