@@ -100,10 +100,18 @@ The assistant uses the separately installed Harness runtime to run workflows.
 
 ### Codex
 
-In a Harness source checkout, Codex can discover the repository skill in
-`.agents/skills`. For other projects, follow the
-[Codex plugin guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/codex-plugin.md)
-or [standalone skill guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#codex-skill).
+In a Harness source checkout, Codex discovers the skill in `.agents/skills`.
+For another project, [download the Codex setup files](https://github.com/Smart-AI-Memory/attune-harness/archive/aaab9f848d5c0a42dd723c4a23d9d3838640d6b9.zip),
+extract the ZIP, and open the extracted repository folder. Choose how to use Harness in Codex.
+
+- [Install the plugin](https://github.com/Smart-AI-Memory/attune-harness/blob/aaab9f848d5c0a42dd723c4a23d9d3838640d6b9/docs/codex-plugin.md)
+  to find Harness in the Codex **Plugins** list. Run the guide’s packaging command from the extracted folder.
+- [Install the standalone skill](https://github.com/Smart-AI-Memory/attune-harness/blob/aaab9f848d5c0a42dd723c4a23d9d3838640d6b9/docs/cli-guide.md#codex-skill)
+  by copying the entire `.agents/skills/attune-harness` folder, including its tutorial assets and references.
+
+The ZIP contains a development snapshot of the Codex instructions and files.
+Check your installed Harness CLI’s help for the workflow you want to use.
+
 Once the skill is available, invoke `$attune-harness` and describe your goal.
 
 ### Claude Code
