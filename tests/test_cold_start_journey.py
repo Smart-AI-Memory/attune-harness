@@ -468,10 +468,11 @@ def test_the_starter_registry_carries_the_readable_worker():
         assert item['command'][3:] == ['calc.py', 'a - b', 'a + b']
 
 
-@pytest.mark.parametrize('preview_source', ['cli-guide', 'host-skill'])
+@pytest.mark.parametrize('preview_source', ['cli-guide', 'host-skill', 'host-skill-spaces'])
 def test_documented_plan_starter(home, preview_source):
     """Both documented previews must build from the first draft after one acceptance."""
-    repo = failing_repository(home / 'repo')
+    spaced = preview_source == 'host-skill-spaces'
+    repo = failing_repository(home / ('calculator project' if spaced else 'repo'))
     original_source = (repo / 'calc.py').read_bytes()
     protected_test = repo / 'tests' / 'test_calc.py'
     original_test = protected_test.read_bytes()
@@ -479,11 +480,14 @@ def test_documented_plan_starter(home, preview_source):
     journeys = doc_journeys.journeys()
     init, preview, accept, build, status = doc_journeys.commands(journeys['plan-starter'])
     registry = ROOT / 'examples' / 'starter' / 'participants.json'
-    if preview_source == 'host-skill':
+    if preview_source in ('host-skill', 'host-skill-spaces'):
         init, preview = doc_journeys.commands(journeys['skill-calculator-preview'])
         bundled = ROOT / '.agents/skills/attune-harness/assets/calculator/participants.json'
         assert bundled.read_bytes() == registry.read_bytes()
         registry = bundled
+        if spaced:
+            registry = home / 'tutorial participants.json'
+            registry.write_bytes(bundled.read_bytes())
         table['/path/to/attune-harness-skill/assets/calculator/participants.json'] = str(registry)
     code, envelope, output = harness(split(doc_journeys.substitute(init, table))[1:], home)
     assert code == 0 and envelope and envelope['status'] == 'created', output
