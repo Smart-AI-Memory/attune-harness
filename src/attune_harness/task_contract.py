@@ -241,7 +241,13 @@ def read_task(directory, *, for_inspection=False):
     if record['recovery'] != expected_recovery:
         raise ValueError('Unsupported task recovery profile')
     if record['record_path'] != str(directory / 'record.json'):
-        raise ValueError('Copied task cannot become another owner')
+        error = ValueError('Copied task cannot become another owner')
+        error.next_action = (
+            'If you moved the original, restore it without overwriting any existing task. '
+            'Run attune-harness status on the original task directory. '
+            'Compare task_id with your earlier receipt. Stop if you cannot confirm a match.'
+        )
+        raise error
     request = record['request']
     fields(request, ('schema_version', 'task_id', 'revision', 'project_root', 'plan',
                      'answers', 'budgets', 'registry', 'config', 'defaults_origin', 'evidence',
