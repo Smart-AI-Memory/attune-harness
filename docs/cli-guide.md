@@ -838,6 +838,15 @@ reading status does not rerun checks, refresh source evidence or grant execution
 Non-layout control characters display as `\uXXXX`, and line endings display as
 line breaks. Saved text and the default JSON output are unchanged.
 
+When a review paused and you started a fresh review after editing the same
+document, inspect each task directory separately. For the paused task, run
+`attune-harness status PAUSED_TASK --format json`, replacing `PAUSED_TASK` with
+its saved directory. Read `request.task_id` and `request.evidence.document.sha256`
+to identify the task and the document bytes it accepted. The paused Markdown
+and HTML reports give the state and saved record path. In the completed report,
+compare **Saved assessment** and **Accepted document**, then use the finding’s
+location and evidence to inspect the changed line.
+
 Use the task directory returned by your completed review. For example, if it is
 `~/harness-tasks/review-task`:
 
