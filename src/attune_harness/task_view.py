@@ -52,6 +52,10 @@ def inspect(directory, *, continuation=None):
             for run in status["execution_evidence"]["runs"]
         ],
     )
+    legacy = record["request"].get("legacy")
+    if legacy and not Path(legacy["path"]).is_relative_to(view["project_root"]):
+        from .work_accept import RECEIPTS
+        view["import_receipt_path"] = str(Path(view["record_path"]).with_name(RECEIPTS))
     phase = "build" if "build" in record else "planning"
     for index, advice in enumerate(status["advisory"]):
         # Optional control results can contain full output; retain a reference instead.
@@ -85,6 +89,8 @@ def _sections(view):
         ("Status", view["status"]), ("Phase", view["phase"]),
         ("Authority", view["authority"]), ("Blocking", "yes" if view["blocking"] else "no"),
     ]
+    if "import_receipt_path" in view:
+        yield "Plan import history", [("Conversion receipt location", view["import_receipt_path"])]
     if view["continuation"] is not None:
         yield "Continuation source", [("File", view["continuation"]["path"]),
                                       ("SHA-256", view["continuation"]["sha256"]),
