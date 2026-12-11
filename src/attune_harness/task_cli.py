@@ -185,11 +185,11 @@ def add_controls(sub):
         parser.add_argument('task_dir', type=Path)
         if name == 'status':
             parser.add_argument('--format', choices=('json', 'markdown', 'html'), default='json',
-                                help='Output format; human-readable snapshots require feature work')
+                                help='Output format for a single task or a Saved Tasks list')
             parser.add_argument('--include-task', type=Path, action='append', default=[],
-                                help='Additional explicit saved task for an HTML/Markdown task list (20 total)')
+                                help='Add a feature-work task to an HTML/Markdown list (20 total)')
             parser.add_argument('--continuation', type=Path,
-                                help='Explicit continuation JSON for --format markdown or html')
+                                help='Continuation JSON for feature work in Markdown or HTML')
         if name != 'status':
             parser.add_argument('--checkpoint', help='Optional expected checkpoint for scripted compare-and-set')
         if name == 'resume':
@@ -238,8 +238,15 @@ def execute_control(args):
         if readable:
             from .task_view import inspect, render, inspect_saved_tasks, render_saved_tasks
             if included:
-                print(render_saved_tasks(inspect_saved_tasks(
-                    args.task_dir, included, continuation=continuation), args.format))
+                from .task_view import UnsupportedSnapshotProfile
+                try:
+                    entries = inspect_saved_tasks(args.task_dir, included, continuation=continuation)
+                except UnsupportedSnapshotProfile as exc:
+                    print(json.dumps({'status': 'failed', 'error': {'type': 'ValueError', 'detail': str(exc)},
+                                      'next_action': 'Run status without --include-task or --continuation '
+                                                     'to view this task alone.'}))
+                    return 2
+                print(render_saved_tasks(entries, args.format))
             else:
                 print(render(inspect(args.task_dir, continuation=continuation), args.format))
             return 0
