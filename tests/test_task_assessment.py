@@ -184,3 +184,82 @@ def test_native_evidence_has_one_invocation(case, monkeypatch):
     r=execute_task(case[2])
     assert r['status']=='completed',r['execution'].get('error')
     assert len(calls)==2
+
+
+def test_completed_assessment_card_tracks_reused_directory(case):
+    from attune_harness.gui_decisions import Decisions
+
+    directory = case[2]
+    cards = Decisions([directory])
+    identities = []
+    try:
+        for index in range(2):
+            if index:
+                directory.rename(directory.with_name('preserved-assessment'))
+            draft(case)
+            accept_task(directory, response(directory))
+            record = execute_task(directory)
+            assert record['status'] == 'completed'
+            before = (directory / 'record.json').read_bytes()
+            card, = cards.inspect()
+            assert not card['available']
+            assert card['heading'] == 'Completed assessment'
+            assert record['request']['task_id'] in card['label']
+            assert str(directory) not in json.dumps(card)
+            assert (directory / 'record.json').read_bytes() == before
+            identities.append(card['label'])
+        assert identities[0] != identities[1]
+    finally:
+        cards.close()
+
+
+@pytest.mark.parametrize('limit', [1, 3])
+def test_paused_assessment_card_preserves_checkpoint(case, limit):
+    from attune_harness.gui_decisions import Decisions
+
+    directory = case[2]
+    draft(case, plan='independent-review')
+    accept_task(directory, response(directory))
+    record = execute_task(directory, max_operations=limit)
+    assert record['status'] == 'paused'
+    before = (directory / 'record.json').read_bytes()
+    cards = Decisions([directory])
+    try:
+        for _ in range(2):
+            card, = cards.inspect()
+            assert card['heading'] == 'Paused assessment'
+            assert record['request']['task_id'] in card['label']
+            assert card['checkpoint'] == record['checkpoint_digest']
+            assert not card['available']
+            assert (directory / 'record.json').read_bytes() == before
+    finally:
+        cards.close()
+
+
+@pytest.mark.parametrize('limit', [1, 3])
+def test_cancelled_assessment_card_retains_prior_evidence(case, capsys, limit):
+    from attune_harness.cli import main
+    from attune_harness.gui_decisions import Decisions
+
+    directory = case[2]
+    draft(case, plan='independent-review')
+    accept_task(directory, response(directory))
+    paused = execute_task(directory, max_operations=limit)
+    assert paused['status'] == 'paused'
+    cards = Decisions([directory])
+    try:
+        previous, = cards.inspect()
+        assert main(['cancel-task', str(directory), '--checkpoint', previous['checkpoint'],
+                     '--reason', 'Stop after saved evidence']) == 1
+        cancelled = json.loads(capsys.readouterr().out)
+        assert cancelled['status'] == 'cancelled'
+        assert cancelled['execution']['events'] == paused['execution']['events']
+        before = (directory / 'record.json').read_bytes()
+        card, = cards.inspect()
+        assert card['heading'] == 'Cancelled assessment'
+        assert paused['request']['task_id'] in card['label']
+        assert card['checkpoint'] == cancelled['checkpoint_digest'] != previous['checkpoint']
+        assert not card['available']
+        assert (directory / 'record.json').read_bytes() == before
+    finally:
+        cards.close()
