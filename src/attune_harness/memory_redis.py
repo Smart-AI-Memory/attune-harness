@@ -288,6 +288,11 @@ class RedisMemory:
         try:
             self.client.execute_command("FT.INFO", self.index)
         except self.errors as error:
+            if str(error).lower().startswith("unknown command 'ft.info'"):
+                raise MemoryRedisUnavailable(
+                    f"Redis memory at {self.host} cannot run FT.INFO. "
+                    "Connect to a Redis service with Search enabled before checking the index."
+                ) from error
             raise MemoryRedisUnavailable(
                 f"Redis memory at {self.host} has no index {self.index!r}; run the hydration "
                 f"before reading ({type(error).__name__}: {error})"

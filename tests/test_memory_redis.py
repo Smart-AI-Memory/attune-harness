@@ -255,6 +255,18 @@ def test_connect_reports_each_way_of_being_unusable_distinctly(monkeypatch):
     assert isinstance(connect(SETTINGS), RedisMemory)
 
 
+def test_missing_search_command_reports_the_service_prerequisite(monkeypatch):
+    class PlainRedis(FakeRedis):
+        def execute_command(self, name, *args):
+            assert name == "FT.INFO"
+            raise FakeError("unknown command 'FT.INFO', with args beginning with: 'idx:attune_memory'")
+
+    _library(monkeypatch, lambda url, **options: PlainRedis())
+    with pytest.raises(MemoryRedisUnavailable, match="Redis service with Search enabled") as caught:
+        connect(SETTINGS)
+    assert "run the hydration" not in str(caught.value)
+
+
 def test_open_client_returns_the_triple_scratch_relies_on(monkeypatch):
     fake = FakeRedis()
     _library(monkeypatch, lambda url, **options: fake)
