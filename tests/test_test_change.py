@@ -361,6 +361,12 @@ def test_crash_after_dispatch_never_uses_read_only_retry(
         execute_task(directory)
     task = read_task(directory)
     assert task["execution"]["events"][0]["phase"] == "dispatching"
+    displayed = test_change.present_test_task(task)
+    assert displayed["status"] == "running"
+    assert outcome(displayed) == "interrupted"
+    assert displayed["presentation"]["definition"]["summary"].startswith(
+        "Execution state unconfirmed:"
+    )
     assert outcome(execute_task(directory)) == "interrupted"
     with pytest.raises(ValueError, match="may have effects"):
         control_task(directory, "reconcile", retry_read_only=True)
