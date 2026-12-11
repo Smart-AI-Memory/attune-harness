@@ -517,7 +517,7 @@ def render(view, format):
         return _document(_body(view, "task"))
     brief, attribution, position = _briefing(view)
     lines = ["# Return to work", "", _literal(brief["title"]), "",
-             _literal("Task status checked at " + view["captured_at"]), "", _literal(attribution)]
+             _literal("Task status checked at " + view["captured_at"]), "", _literal(SNAPSHOT_NOTE), "", _literal(attribution)]
     for notice in notice_texts(view):
         lines.extend(["", _literal(notice)])
     for title, content in ((_ROLES["context"][0], brief["context"]), (_ROLES["goal"][0], brief["goal"]),
@@ -538,7 +538,7 @@ def render(view, format):
         lines.extend(["", "## " + title, ""])
         lines.extend(f"- **{_literal(label)}:** {_literal(value)}" for label, value in rows)
     lines.extend(["", "## Your reply to the assistant", "", _literal(_handoff(view)),
-                  "", "## Supporting detail", "", _literal(SNAPSHOT_NOTE), "", "### Full saved goal", "", _literal(view["intent"]["goal"])])
+                  "", "## Supporting detail", "", "### Full saved goal", "", _literal(view["intent"]["goal"])])
     lines.extend(["", "### Briefing structure", ""])
     lines.extend(f"- **{title}:** {definition}" for title, definition in _ROLES.values())
     for title, rows in _sections(view):
