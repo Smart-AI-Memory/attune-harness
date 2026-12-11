@@ -1072,6 +1072,17 @@ with a wrong verdict and text flagged by the instruction scanner are omitted.
 Run it from a host hook to deliver its stdout to a new session. Installing
 Harness alone does not configure host hooks.
 
+If **`memory serve`** exits 0 with no output, read stderr before retrying.
+If no eligible memory fits the query, try a filename word. If a local root
+is unavailable, the entire digest is skipped, even when another root matches.
+
+To identify the missing root, run
+`attune-harness memory --config memory.json recall "inspection policy"`
+locally with your original query. The result can include private excerpts.
+Check `root_id` in `problems` even if `items` contains a match. A `partial`
+result is incomplete. Restore the configured folder, repeat the original
+**`memory serve`** command and verify the expected source and version.
+
 A configuration with a `redis` section continues using its selected Redis
 service and reports an unavailable service directly. See the operation-specific
 requirements below.
