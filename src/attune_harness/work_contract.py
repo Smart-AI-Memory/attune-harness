@@ -715,12 +715,14 @@ def check_work_fresh(record: dict) -> None:
         if current["content_sha256"] != request["legacy"]["content_sha256"]:
             raise ValueError("Imported plan changed; revise and reaccept")
     registry, config = load_task_registry(request["config"]["path"])
-    if (
-        registry != request["registry"]
-        or config != request["config"]
-        or _capture(request, Path(record["record_path"]).parent) != request["evidence"]
-    ):
+    if registry != request["registry"] or config != request["config"]:
         raise ValueError("Stale work evidence; revise before accepting")
+    captured = _capture(request, Path(record["record_path"]).parent)
+    if captured.keys() != request["evidence"].keys():
+        raise ValueError("Stale work evidence; revise before accepting")
+    for name, current_digest in captured.items():
+        if current_digest != request["evidence"][name]:
+            raise ValueError(f"Stale work evidence: {name!r} changed; revise before accepting")
     if request.get("effects"):
         from .repair import assert_snapshot
 
