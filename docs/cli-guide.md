@@ -293,12 +293,12 @@ are separate execution and inspection steps.
 ```sh
 # 1. Prepare the request.
 attune-harness init --for plan --goal "Repair addition" \
-  --project /path/to/repo --scope calc.py \
-  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py \
+  --project "/path/to/repo" --scope calc.py \
+  --interpreter "/path/to/venv/bin/python" --tests tests/test_calc.py \
   --task-dir ~/harness-tasks/starter-plan
 # 2. Preview and inspect the draft.
-attune-harness plan --request ~/harness-tasks/starter-plan.work.json --project /path/to/repo \
-  --config /path/to/examples/starter/participants.json \
+attune-harness plan --request ~/harness-tasks/starter-plan.work.json --project "/path/to/repo" \
+  --config "/path/to/examples/starter/participants.json" \
   --task-dir ~/harness-tasks/starter-plan
 # 3. Accept the current checkpoint after review.
 attune-harness plan --task-dir ~/harness-tasks/starter-plan --accept \
@@ -923,11 +923,11 @@ as printed, with the example participants in `examples/starter/`.
 
 <!-- journey: fix-starter -->
 ```sh
-attune-harness init --for fix --project /path/to/repo --scope calc.py \
-  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py
-attune-harness fix --goal "Repair addition" --project /path/to/repo \
-  --checkout /path/to/repo --scope calc.py --probe /path/to/repo/probe.json \
-  --config /path/to/examples/starter/participants.json \
+attune-harness init --for fix --project "/path/to/repo" --scope calc.py \
+  --interpreter "/path/to/venv/bin/python" --tests tests/test_calc.py
+attune-harness fix --goal "Repair addition" --project "/path/to/repo" \
+  --checkout "/path/to/repo" --scope calc.py --probe "/path/to/repo/probe.json" \
+  --config "/path/to/examples/starter/participants.json" \
   --worker lead --reviewer reviewer --review required \
   --criteria "The frozen probe passes without changing its oracle" \
   --task-dir ~/harness-tasks/starter-fix --accept --allow-external
