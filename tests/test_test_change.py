@@ -340,7 +340,12 @@ def test_pause_resume_reuses_completed_operation(project, tmp_path):
         f'from pathlib import Path\ndef test_count():\n    p=Path({str(marker)!r})\n    p.write_text(p.read_text()+"x" if p.exists() else "x")\n',
     )
     directory = accept(project, tmp_path)
-    assert outcome(execute_task(directory, max_operations=1)) == "paused"
+    paused = execute_task(directory, max_operations=1)
+    assert outcome(paused) == "paused"
+    shown = paused["presentation"]
+    assert shown["current_result"]["pytest"]["passed"] == 1
+    assert "pytest.json" in shown["markdown"]
+    assert "resume TASK_DIR" in shown["next_action"]
     assert marker.read_text() == "x"
     assert outcome(execute_task(directory)) == "passed"
     assert marker.read_text() == "x"
