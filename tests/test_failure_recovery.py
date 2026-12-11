@@ -7,6 +7,7 @@ import ast
 import importlib.util
 import json
 import os
+import stat
 from pathlib import Path
 import socket
 import sys
@@ -332,6 +333,22 @@ def test_bounded_collection_refuses_links_special_files_and_exhaustion(tmp_path,
         monkeypatch.setattr(bounds, "MAX_TREE", 3)
     with pytest.raises((OSError, ValueError)):
         bounds.capture(root)
+
+
+def test_observer_reports_open_file_facts_when_size_exceeds_limit(tmp_path):
+    app = source_app(tmp_path)
+    path = app / "src/report.py"
+    path.write_bytes(b"x" * bounds.MAX_FILE)
+    with recorder.Recorder(app, (tmp_path / "observer").resolve()) as observer:
+        assert observer.before["src/report.py"]["bytes"] == bounds.MAX_FILE
+        path.write_bytes(b"x" * (bounds.MAX_FILE + 1))
+        observer.sample()
+    report = recorder.read_report(observer.output)
+    gap = next(item for item in report["gaps"] if item["phase"] == "sample")
+    assert gap["path"] == "src/report.py" and gap["error"] == "ValueError"
+    assert f"mode={stat.filemode(path.stat().st_mode)}, links=1" in gap["reason"]
+    assert f"bytes={bounds.MAX_FILE + 1}, limit={bounds.MAX_FILE}" in gap["reason"]
+    assert not recorder.gaps_acknowledged(report)
 
 
 def test_observer_exhaustion_and_read_gaps_remain_incomplete(tmp_path):
