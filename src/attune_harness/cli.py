@@ -183,7 +183,7 @@ def dispatch(args, parser) -> int:
             print(notice, file=sys.stderr)
         try:
             if args.workspace:
-                if any((args.request, args.config, args.participant, args.session_dir, args.allow_provider)):
+                if any((args.request, args.config, args.participant is not None, args.session_dir, args.allow_provider)):
                     raise ValueError('Workspace mode cannot use retrieval profile arguments')
                 from .workspace_mcp import serve as serve_workspace
                 import tempfile
