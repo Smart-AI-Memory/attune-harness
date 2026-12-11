@@ -486,6 +486,13 @@ draft. Neither starts work. Saving answers is not approval; approval is not exec
 paid dispatch. Stale checkpoints, replaced forms and foreign-origin submissions
 refuse. A restart requires opening a fresh form; retained text is evidence only.
 
+To match a draft card to its saved directory, expand **View saved request**,
+then **Technical details**, and copy the **Task** ID. Run
+`attune-harness status /absolute/path/to/task` for a directory registered with
+`--task`. Compare the returned `task_id` with the card's ID. If they differ,
+check the next registered directory. For an accepted request, use **View
+accepted request** and check that the matching record shows `status: accepted`.
+
 A same-view reload can restore its current form when the listener, checkpoint,
 collector and browser ownership remain current. This requires usable session
 storage, navigation timing and an exclusive Web Lock. Saved answers are restored;
