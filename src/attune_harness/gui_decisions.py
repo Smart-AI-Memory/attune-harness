@@ -74,7 +74,7 @@ class Decisions:
 
     def inspect(self):
         result = []
-        for task in self.tasks:
+        for position, task in enumerate(self.tasks, start=1):
             try:
                 record = self._record(task)
                 item = {"task": task, "checkpoint": record["checkpoint_digest"],
@@ -82,7 +82,12 @@ class Decisions:
                         "status": record["status"], "heading": "Saved task", "available": False}
                 if record["task_profile"] == PROFILE:
                     item["saved_request"] = self._saved_request(record)
-                if record["task_profile"] == PROFILE and record["status"] == "accepted":
+                if record["task_profile"] != PROFILE:
+                    item["label"] = f"Task {position} in the launch command"
+                    item["note"] = ("Browser forms require a feature-work task. "
+                                    "Run attune-harness status with the directory from "
+                                    f"--task number {position}.")
+                elif record["status"] == "accepted":
                     item["heading"] = "Intent accepted"
                     item["note"] = "Intake and intent review are complete. No further intent form is needed; execution remains separate."
                     if not item["saved_request"]["fresh"]:

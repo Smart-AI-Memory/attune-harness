@@ -11,6 +11,7 @@ from attune_harness.task_contract import read_task
 from test_gui import request
 from test_gui_decisions import call, open_form, submission
 from test_work_contract import work
+from test_test_change import create, project  # noqa: F401
 
 
 def prepare(tmp_path):
@@ -222,3 +223,19 @@ def test_draft_effects_drift_keeps_every_saved_request_readable(work, tmp_path):
             thread.join(timeout=2)
     assert (path / 'record.json').read_bytes() == before
     assert (other / 'record.json').read_bytes() == other_before
+
+
+def test_mixed_forms_identify_the_unsupported_directory_without_exposing_it(project, tmp_path):
+    feature = prepare(tmp_path)
+    other, _ = create(project, tmp_path)
+    before = [(path / 'record.json').read_bytes() for path in (feature, other)]
+    with gui.CompanionServer([feature, other], edit=True) as server:
+        first, second = server.decisions.inspect()
+        assert first['available'] and not second['available']
+        assert second['label'] == 'Task 2 in the launch command'
+        assert 'attune-harness status' in second['note']
+        assert str(other) not in json.dumps(second)
+        with pytest.raises(ValueError, match='Only feature-work drafts'):
+            server.decisions.open(second['task'], second['checkpoint'])
+        assert not server.decisions.live
+    assert [(path / 'record.json').read_bytes() for path in (feature, other)] == before
