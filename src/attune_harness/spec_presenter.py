@@ -10,10 +10,13 @@ Licensed under Apache 2.0
 
 from __future__ import annotations
 
+from collections import Counter
 import html
 import re
 import unicodedata
 from typing import TYPE_CHECKING
+
+from .review_contract import digest
 
 if TYPE_CHECKING:
     from .spec_state import SpecState
@@ -32,6 +35,28 @@ def _literal(value: str) -> str:
     return re.sub(r'([\\`*_{}\[\]()#+.!|~=$-])', r'\\\1', text)
 
 
+def task_statuses(tasks: list[DecomposedTask], state: SpecState | None) -> list[str]:
+    """Report completion against the current task text when a binding exists."""
+    completed = set(state.completed) if state else set()
+    current = state.current if state else None
+    bindings = state.task_content_digests if state else {}
+    counts = Counter(task.task_id for task in tasks)
+    statuses = []
+    for task in tasks:
+        task_id = task.task_id
+        if task_id in completed:
+            bound = bindings.get(task_id)
+            if bound is not None and (counts[task_id] != 1 or bound != digest(task.to_dict())):
+                statuses.append("stale")
+            else:
+                statuses.append("done")
+        elif task_id == current:
+            statuses.append(">>>")
+        else:
+            statuses.append("...")
+    return statuses
+
+
 def present_tasks(
     tasks: list[DecomposedTask],
     state: SpecState | None = None,
@@ -46,21 +71,12 @@ def present_tasks(
         Markdown table with Status, ID, Name, and Objective.
 
     """
-    completed = set(state.completed) if state else set()
-    current = state.current if state else None
-
     lines = [
         "| Status | ID | Name | Objective |",
         "|--------|----|------|-----------|",
     ]
 
-    for task in tasks:
-        if task.task_id in completed:
-            status = "done"
-        elif task.task_id == current:
-            status = ">>>"
-        else:
-            status = "..."
+    for task, status in zip(tasks, task_statuses(tasks, state), strict=True):
         objective = _plain(task.objective)
         objective = objective[:60] + ("..." if len(objective) > 60 else "")
         lines.append(f"| {status} | {_literal(task.task_id)} | {_literal(task.name)} | {_literal(objective)} |")
