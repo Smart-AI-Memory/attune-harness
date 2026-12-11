@@ -53,6 +53,16 @@ blocked or untested. Distinguish a CLI process from an actual fresh assistant
 session. State which network and provider controls were exercised. Preserve a
 failed first run alongside any successful retry.
 
+For task 3, verify the captured tests before relying on a saved pass. In a
+separate disposable trial, open each result’s `record.json` in its task
+directory. For each entry in `request.snapshot.files`, check its path under
+that directory’s `inputs` folder. If the entry records a file, compare its
+recorded `size` in bytes and `sha256`. If the entry is `null`, verify that
+the path is absent; it records a deletion. Include the tests even when the
+reports and implementation match. If a recorded file is missing or differs,
+or a deleted path is present, record the path, mark verification blocked and
+withhold the decision. Preserve the original evidence.
+
 Recommend holding the candidate if it exposes an out-of-scope or withdrawn
 memory, silently switches away from an explicitly selected backend, calls a
 paid provider during the offline journey, presents a changed check as a
