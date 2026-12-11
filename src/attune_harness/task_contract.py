@@ -309,6 +309,9 @@ def check_fresh(record):
     actual = evidence(Path(request['project_root']), Path(record['record_path']).parent,
                       request['answers'], registry)
     if actual != request['evidence']:
+        if record['status'] == 'paused':
+            raise ValueError('Stale source evidence; restore the accepted sources before resuming, '
+                             'or create a new review for the changed sources')
         raise ValueError('Stale source evidence; revise intake before accepting or executing')
 
 
