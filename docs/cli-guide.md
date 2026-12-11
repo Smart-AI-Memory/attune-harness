@@ -231,7 +231,14 @@ Before you begin:
 
 - Use one [selected runtime](installation.md#select-python-for-module-and-fixture-examples)
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
-  use that environment.
+  use that environment. Run `python -m pytest --version` before creating the
+  request. The arithmetic demo can report `verified` even when pytest is missing.
+  If you see `No module named pytest`, stop before **`init`**. For a fresh
+  uv tool installation, add `--with pytest==9.1.1` after `uv tool install` in
+  the install command for your Harness version. To keep an existing installation
+  intact, use a [separate virtual environment](installation.md#install-with-pipx-or-a-virtual-environment)
+  and include `pytest==9.1.1` alongside Harness in the pip install command.
+  Activate the new environment and check the pytest version again.
 - Locate the tutorial registry before you create the first plan. In ChatGPT or
   Perplexity, use `assets/calculator/participants.json` from the installed
   Harness skill. In a matching source checkout, use
@@ -286,12 +293,12 @@ are separate execution and inspection steps.
 ```sh
 # 1. Prepare the request.
 attune-harness init --for plan --goal "Repair addition" \
-  --project /path/to/repo --scope calc.py \
-  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py \
+  --project "/path/to/repo" --scope calc.py \
+  --interpreter "/path/to/venv/bin/python" --tests tests/test_calc.py \
   --task-dir ~/harness-tasks/starter-plan
 # 2. Preview and inspect the draft.
-attune-harness plan --request ~/harness-tasks/starter-plan.work.json --project /path/to/repo \
-  --config /path/to/examples/starter/participants.json \
+attune-harness plan --request ~/harness-tasks/starter-plan.work.json --project "/path/to/repo" \
+  --config "/path/to/examples/starter/participants.json" \
   --task-dir ~/harness-tasks/starter-plan
 # 3. Accept the current checkpoint after review.
 attune-harness plan --task-dir ~/harness-tasks/starter-plan --accept \
@@ -305,10 +312,11 @@ attune-harness status ~/harness-tasks/starter-plan
 The starter request carries the goal, the scope and the named tests as its
 acceptance evidence. Add context and constraints to that file before the first
 **`plan --request`**. After preview, editing the input file does not change the
-saved draft: use **`plan --revise`** with a JSON corrections file and the displayed
-checkpoint to update the [work contract](specs/plan-build/work-contract.md), then
-inspect and accept the new draft and checkpoint. Writing a request accepts nothing;
-preview and `--accept` remain separate steps.
+saved draft. To [correct the calculator draft](#correct-the-calculator-draft),
+stop before step 3 and use **`plan --revise`** with the current checkpoint.
+Review the revised [work contract](specs/plan-build/work-contract.md) before
+deciding whether to accept it. Writing a request accepts nothing.
+Preview and `--accept` remain separate steps.
 
 | Step | Expected result | What to inspect before continuing |
 | --- | --- | --- |
@@ -317,6 +325,16 @@ preview and `--accept` remain separate steps.
 | Accept with **`plan --accept`** | `accepted`; acceptance receipt retained | Acceptance applies to this checkpoint. Changed requirements need a revised draft and acceptance. |
 | Start with **`build`** | `completed` when the work and checks finish | `--allow-external` permits the configured local command subprocesses in this example. It is a separate execution decision; it grants no paid-model permission. |
 | Inspect with **`status`** | Saved status and evidence | Confirm completion, file changes, protected check results and any blocking finding. A successful inspection exit alone does not establish successful work. |
+
+If preview reports `Not a regular input file` for the path after `--config`,
+check whether the task directory exists. If it doesn't, keep the original
+`.work.json` request. Leave the demo `participants.json` that **`init`** wrote
+in the calculator checkout unchanged. Keep the tutorial registry outside
+that checkout, correct its absolute path in step 2 and repeat only that step.
+Confirm the preview shows `draft` and review it before accepting.
+
+If the task directory already exists, inspect it with **`status`** before
+retrying. Replacing the demo file changes the checkout that **`init`** recorded.
 
 Read the saved result without dispatching more work:
 
@@ -334,6 +352,40 @@ operation needs the [recovery procedure](recovery-workflow.md). If source, tests
 or configuration changed after capture, resolve the reported mismatch before
 continuing. Do not reuse an old checkpoint or start a replacement task to bypass
 an unresolved operation.
+
+### Correct the calculator draft
+
+Run `attune-harness status ~/harness-tasks/starter-plan`. Check the task ID,
+revision and current intent. If the task is stale, follow its recovery guidance
+first. The original `.work.json` can be out of date. Copying its entire
+`intent` can clear constraints you added later.
+
+To change only the context, save this example as `corrections.json` outside
+the checkout. Include only the fields you want to change. A supplied list
+replaces that whole list, so keep any existing context you still need.
+
+```json
+{"intent": {"context": ["The calculator should add two integers."]}}
+```
+
+From the directory containing that file, replace `<current-checkpoint>` with
+the `checkpoint_digest` from the draft you just inspected.
+
+```sh
+attune-harness plan --task-dir ~/harness-tasks/starter-plan \
+  --revise corrections.json --checkpoint "<current-checkpoint>"
+```
+
+If Harness refuses the checkpoint, run **`status`** again. Check the task ID
+and review the intervening changes. To add context, copy the latest
+`intent.context` list into the same field in `corrections.json` and append
+your entry. Reusing the old list with a new checkpoint can undo another edit.
+If the changes conflict, stop and resolve them before retrying.
+
+After the correction, run **`status`** again. Check that the task ID matches,
+all intended context entries are present, and scope and constraints are unchanged.
+A revision grants no approval. If you decide to accept the revised draft in
+step 3, use its new checkpoint.
 
 ### Prepare your own work request
 
@@ -871,11 +923,11 @@ as printed, with the example participants in `examples/starter/`.
 
 <!-- journey: fix-starter -->
 ```sh
-attune-harness init --for fix --project /path/to/repo --scope calc.py \
-  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py
-attune-harness fix --goal "Repair addition" --project /path/to/repo \
-  --checkout /path/to/repo --scope calc.py --probe /path/to/repo/probe.json \
-  --config /path/to/examples/starter/participants.json \
+attune-harness init --for fix --project "/path/to/repo" --scope calc.py \
+  --interpreter "/path/to/venv/bin/python" --tests tests/test_calc.py
+attune-harness fix --goal "Repair addition" --project "/path/to/repo" \
+  --checkout "/path/to/repo" --scope calc.py --probe "/path/to/repo/probe.json" \
+  --config "/path/to/examples/starter/participants.json" \
   --worker lead --reviewer reviewer --review required \
   --criteria "The frozen probe passes without changing its oracle" \
   --task-dir ~/harness-tasks/starter-fix --accept --allow-external
