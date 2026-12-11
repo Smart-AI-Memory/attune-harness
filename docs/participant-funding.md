@@ -158,8 +158,15 @@ Completed turns replay retained results without a new model call.
 
 Pass the flag again when a later execution or resume has pending API calls.
 Saved approval evidence is historical, not a reusable grant. Completed calls
-replay their retained results without spending again. A refusal before dispatch
-stays prepared, records `not_started` and needs no uncertain-call reconciliation.
+replay their retained results without spending again.
+
+When a consultation lacks fresh API spending approval, **`source-review run`**
+and **`roundtable run`** report `refused` and save the run as `paused`. In an
+API-only consultation, the refused turn stays `pending` in the `prepared`
+phase. Its funding evidence records `dispatch_outcome: not_started`. If the
+pending batch includes both plan and API turns, the funding check stops the
+batch before it creates any new turn events or per-turn funding evidence.
+Neither refusal requires uncertain-call reconciliation.
 Timeouts or lost results after launch remain uncertain under the existing
 recovery rules. Missing usage never triggers an automatic retry.
 

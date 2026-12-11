@@ -42,14 +42,21 @@ def check_course(wheel, expected_digest, output):
     build_site(help_site)
     start = (help_site / "harness/help/get-started/index.html").read_text(encoding="utf-8")
     practice_section = start.split('<h2 id="set-up-the-practice-folder">', 1)[1].split('<h2 ', 1)[0]
-    setup, = code_blocks(practice_section)
+    # Only the Bash setup and version check run on this host.
+    setup, version_check = [
+        unescape(block) for block in re.findall(
+            r'<pre><code class="language-sh">(.*?)</code></pre>', practice_section, re.S
+        )
+    ]
     lesson_dir = COURSE / "02-build"
-    copies = {
-        copy["label"]: copy["text"]
+    commands = [
+        copy
         for section in load(lesson_dir / "lesson.json")["sections"]
         for copy in section.get("copies", [])
-    }
-    require(list(copies.values()) == code_blocks((lesson_dir / "read.html").read_text(encoding="utf-8")),
+    ]
+    copies = {copy["label"]: copy["text"] for copy in commands}
+    reading = code_blocks((lesson_dir / "read.html").read_text(encoding="utf-8"))
+    require([copy[key] for copy in commands for key in ("text", "powershell")] == reading,
             "Interactive copy commands differ from the reading view")
 
     bundle = output / "bundle"
@@ -84,13 +91,13 @@ def check_course(wheel, expected_digest, output):
         require(result.returncode in expected, f"{label} exited {result.returncode}; see {output}")
         return result.stdout
 
-    run("setup", setup)
+    run("setup", setup.rstrip() + " &&\n" + version_check)
     env.pop("UV_CONSTRAINT")
     env["UV_OFFLINE"] = "1"
-    activate = 'COURSE_WORK="$(pwd -P)"\n. .venv/bin/activate\n'
+    course_env = 'COURSE_WORK="$(pwd -P)"\nCOURSE_PYTHON="$COURSE_WORK/.venv/bin/python"\n'
     practice = bundle / "practice"
     project = practice / "project"
-    run("prepare", activate + copies["practice setup"])
+    run("prepare", course_env + copies["practice setup"])
     prepared = load(practice / "prepared.json")
     require(prepared["accepted"] is False and prepared["build_started"] is False
             and not (practice / "task").exists(), "Preparation created or accepted a saved task")
@@ -100,7 +107,7 @@ def check_course(wheel, expected_digest, output):
             all(seat["adapter"] == "command" and seat["tools"] == [] for seat in seats.values()),
             "Practice must protect seven inputs and use the two fixed local seats")
 
-    resume = activate + 'PRACTICE="$COURSE_WORK/practice"\n'
+    resume = course_env + 'PRACTICE="$COURSE_WORK/practice"\n'
     preview = json.loads(run("preview", resume + copies["plan preview"], expected=(0, 1)))
     checkpoint = preview["checkpoint_digest"]
     require(preview["status"] == "draft" and preview["questions"]["missing"] == []
@@ -129,7 +136,7 @@ def check_course(wheel, expected_digest, output):
     changed = subprocess.check_output(["git", "status", "--porcelain"], cwd=project, text=True)
     require(changed.splitlines() == [" M report.py"], f"Unexpected project changes: {changed!r}")
 
-    runtime = json.loads(run("runtime", activate + """python - <<'PY'
+    runtime = json.loads(run("runtime", course_env + '''"$COURSE_PYTHON" - <<'PY'
 import importlib.metadata as metadata
 import json
 import platform
@@ -137,7 +144,7 @@ harness = metadata.distribution("attune-harness")
 print(json.dumps({"harness": harness.version, "pytest": metadata.version("pytest"),
     "python": platform.python_version(), "source": json.loads(harness.read_text("direct_url.json"))}))
 PY
-"""))
+'''))
     require(runtime.pop("source")["url"] == wheel.as_uri() and runtime["harness"] == prepared["runtime"],
             "The practice environment did not use the selected wheel")
     return {
