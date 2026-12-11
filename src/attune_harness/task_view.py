@@ -604,6 +604,7 @@ def render_saved_tasks(entries, format):
         cards.append(f'<section class="task-card"><h2>{_escape(brief["title"])}</h2>'
                      f'<p>{_escape(brief["goal"])}</p><p><strong>Where you left off:</strong> {_escape(position)}</p>'
                      f'<p class="muted">{_escape(view["summary"])} · Revision {_escape(view["revision"])}</p>'
+                     f'<p><strong>Task directory:</strong> <code>{_escape(entry["directory"])}</code></p>'
                      f'<a href="#{key}" data-saved-target="{key}">Open briefing →</a></section>')
         bodies.append(f'<div class="saved-task" id="{key}"><nav><a href="#saved-tasks" data-saved-target="saved-tasks">← Saved tasks</a></nav>' +
                       _body(view, key) + '</div>')
