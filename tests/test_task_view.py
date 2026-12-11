@@ -533,6 +533,48 @@ def test_saved_tasks_navigation_is_bound_to_explicit_identities_and_read_only(wo
     assert files_under(work[0].parent) == before
 
 
+@pytest.mark.parametrize("options", [[], ["--format", "markdown"], ["--format", "html"]])
+def test_status_recovers_original_without_adopting_copy(work, capsys, options):
+    import shutil
+
+    record = contracts.make(work)
+    original = work[2]["directory"]
+    duplicate = original.parent / "duplicate"
+    shutil.copytree(original, duplicate)
+    moved = original.parent / "moved"
+    for path in (duplicate, moved):
+        if path == moved:
+            original.rename(moved)
+        before = files_under(original.parent)
+        assert main(["status", str(path), *options]) == 2
+        refusal = json.loads(capsys.readouterr().out)
+        assert "original task directory" in refusal["next_action"]
+        assert "without overwriting" in refusal["next_action"]
+        assert str(original) not in refusal["next_action"]
+        assert files_under(original.parent) == before
+        if path == moved:
+            moved.rename(original)
+        assert main(["status", str(original)]) == 0
+        assert json.loads(capsys.readouterr().out)["checkpoint_digest"] == record["checkpoint_digest"]
+
+
+def test_status_reused_directory_requires_identity_check(work, capsys):
+    first = contracts.make(work)
+    original = work[2]["directory"]
+    moved = original.rename(original.parent / "moved")
+    second = contracts.make(work)
+    before = files_under(original.parent)
+    assert main(["status", str(moved)]) == 2
+    action = json.loads(capsys.readouterr().out)["next_action"]
+    assert "task_id" in action and "Stop" in action
+    assert first["request"]["task_id"] not in action
+    assert main(["status", str(original)]) == 0
+    current = json.loads(capsys.readouterr().out)
+    assert current["task_id"] == second["request"]["task_id"]
+    assert current["task_id"] != first["request"]["task_id"]
+    assert files_under(original.parent) == before
+
+
 def test_saved_tasks_refuses_duplicate_paths_and_marks_copied_owner_unavailable(work):
     import shutil
     contracts.make(work)
