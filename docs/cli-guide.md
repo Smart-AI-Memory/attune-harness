@@ -293,12 +293,12 @@ are separate execution and inspection steps.
 ```sh
 # 1. Prepare the request.
 attune-harness init --for plan --goal "Repair addition" \
-  --project /path/to/repo --scope calc.py \
-  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py \
+  --project "/path/to/repo" --scope calc.py \
+  --interpreter "/path/to/venv/bin/python" --tests tests/test_calc.py \
   --task-dir ~/harness-tasks/starter-plan
 # 2. Preview and inspect the draft.
-attune-harness plan --request ~/harness-tasks/starter-plan.work.json --project /path/to/repo \
-  --config /path/to/examples/starter/participants.json \
+attune-harness plan --request ~/harness-tasks/starter-plan.work.json --project "/path/to/repo" \
+  --config "/path/to/examples/starter/participants.json" \
   --task-dir ~/harness-tasks/starter-plan
 # 3. Accept the current checkpoint after review.
 attune-harness plan --task-dir ~/harness-tasks/starter-plan --accept \
@@ -860,7 +860,16 @@ for installed software evidence and outstanding native-model qualification.
 
 Install `attune-harness`, which carries the forms grammar, and choose an interpreter with
 pytest. Supply a changed file or directory relative to Git HEAD. The first command
-saves a preview; accept its returned checkpoint to run the captured inputs:
+saves a preview. Keep its JSON output for review.
+
+**Before accepting a saved preview**, run `attune-harness status /path/outside/repo/test-task`.
+Compare `execution_evidence.request.digest` in the status JSON with the same field in
+your preview. A directory can hold a different request with the same goal. If the
+digests differ or you can't verify a match, stop and review the current request.
+
+Check that the status is still `draft` and that `checkpoint_digest` still matches
+the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
+the request and cannot authorize execution.
 
 <!-- journey: test-this-change -->
 ```sh
@@ -923,11 +932,11 @@ as printed, with the example participants in `examples/starter/`.
 
 <!-- journey: fix-starter -->
 ```sh
-attune-harness init --for fix --project /path/to/repo --scope calc.py \
-  --interpreter /path/to/venv/bin/python --tests tests/test_calc.py
-attune-harness fix --goal "Repair addition" --project /path/to/repo \
-  --checkout /path/to/repo --scope calc.py --probe /path/to/repo/probe.json \
-  --config /path/to/examples/starter/participants.json \
+attune-harness init --for fix --project "/path/to/repo" --scope calc.py \
+  --interpreter "/path/to/venv/bin/python" --tests tests/test_calc.py
+attune-harness fix --goal "Repair addition" --project "/path/to/repo" \
+  --checkout "/path/to/repo" --scope calc.py --probe "/path/to/repo/probe.json" \
+  --config "/path/to/examples/starter/participants.json" \
   --worker lead --reviewer reviewer --review required \
   --criteria "The frozen probe passes without changing its oracle" \
   --task-dir ~/harness-tasks/starter-fix --accept --allow-external
