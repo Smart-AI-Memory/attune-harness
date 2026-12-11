@@ -257,6 +257,11 @@ function renderDecision(shown){
  if(display.kind==='spec'){
   const summary=shown.summary;
   renderIntent(summary,panel);
+  if(summary.assignments?.length){
+   node('h3','Assigned participants',panel);
+   const list=node('ul',undefined,panel);
+   for(const {role,participant} of summary.assignments)node('li',role+': '+participant,list);
+  }
   if(summary.blocking_reasons?.length){
    const blocked=node('section',undefined,panel);blocked.className='approval-blockers';blocked.setAttribute('aria-label','Approval blocked');
    node('h3','Approval is blocked',blocked);const reasons=node('ul',undefined,blocked);for(const reason of summary.blocking_reasons)node('li',reason,reasons);
