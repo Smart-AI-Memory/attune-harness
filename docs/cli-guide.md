@@ -283,6 +283,30 @@ participants for real work: the default demo participants that **`init`** writes
 cannot build. On Windows, also check the
 [supported effects profile](supported-journeys.md#windows-capabilities-and-reliability).
 
+If you reopen a draft in a new terminal, check Python again before you
+accept. A draft can still say it's ready for review when a participant's
+Python is missing. For the tutorial's bare `python` command, check that
+`command -v python` (PowerShell: `Get-Command python`) points to the
+environment you selected. If you configured an absolute path instead,
+check that the file at that path still exists and is executable.
+
+The same path can point to a different program. If you suspect a change,
+don't run it or accept the draft. Compare the file's SHA-256 with a trusted
+value for that exact executable from setup. If it differs or you have no
+trusted value, restore the original environment before continuing.
+
+If the launcher or a participant can't find Python, stop. Restore the
+original environment and reopen the same task with **`status`** (step 5).
+Check the task ID and checkpoint against your preview. Don't run **`init`**
+again or accept a different checkpoint without reviewing the draft again.
+
+Once you trust the interpreter, check that it can still start pytest.
+Activate the environment you used in step 1 and confirm that `python`
+matches the **`--interpreter`** path you supplied. Run
+`python -m pytest --version`. If it fails, stop before accepting.
+Restore pytest in the original environment and repeat the check.
+A passing arithmetic demo doesn't check pytest.
+
 Run one command at a time. Stop after the preview and inspect `request.config.path`
 in the saved `record.json`. It should point to the tutorial registry you selected.
 When you approve the plan, copy its current `checkpoint_digest` into
