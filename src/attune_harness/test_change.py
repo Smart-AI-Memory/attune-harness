@@ -434,6 +434,12 @@ def present_test_task(task: dict) -> dict:
             "outcome": "interrupted",
             "detail": "Task cancelled; dispatched test effects remain unresolved. Cancellation did not roll them back. Inspect before accepting a new task.",
         }
+    elif current["outcome"] == "cancelled" and completed_event and artifacts_valid:
+        current = {
+            **copy.deepcopy(evidence_result),
+            "outcome": "cancelled",
+            "detail": "The test operation finished before cancellation. Its output is saved.",
+        }
     next_action = {
         "failed": "Investigate the failure against the intended behavior; do not weaken assertions.",
         "no_tests": "Analyze the test gap, then propose tests with an explicit write boundary.",
