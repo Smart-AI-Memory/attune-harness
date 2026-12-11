@@ -43,6 +43,8 @@ def configure_help(parser, commands):
     parser.usage = '%(prog)s [-h] [--help-all] COMMAND ...'
     parser.epilog = '\n\n'.join((
         tasks,
+        'To improve a workflow, run attune-harness improve --help.\n'
+        'Compare captured pytest results and record a decision without applying changes.',
         'AI tools and integration:\n'
         '  --help-all          Show operational tools and compatibility commands',
         hint,
