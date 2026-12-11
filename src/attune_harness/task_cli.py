@@ -289,12 +289,19 @@ def execute_control(args):
         return 0 if result['status'] == 'completed' else (1 if result['status'] in ('paused','cancelled') else 2)
     except Exception as exc:
         from .recovery import UnresolvedOperation
+        from .test_change import TestDirectoryMismatch
+        error_type = 'ValueError' if isinstance(exc, TestDirectoryMismatch) else type(exc).__name__
+        if args.command != 'status':
+            action = ('Inspect the task with attune-harness status before choosing an action; '
+                      'do not retry an uncertain operation blindly')
+        elif isinstance(exc, TestDirectoryMismatch):
+            action = ('Run attune-harness status on the original task directory. '
+                      'If you moved it, restore it to its original location first.')
+        else:
+            action = f'Check that {args.task_dir} is a Harness task directory holding its record.json'
         print(json.dumps({'status':'unresolved' if isinstance(exc,UnresolvedOperation) else 'failed',
-                          'error':{'type':type(exc).__name__,'detail':str(exc)},
-                          'next_action': (f'Check that {args.task_dir} is a Harness task directory holding its '
-                                          'record.json' if args.command == 'status' else
-                                          'Inspect the task with attune-harness status before choosing an action; '
-                                          'do not retry an uncertain operation blindly')}))
+                          'error':{'type':error_type,'detail':str(exc)},
+                          'next_action': action}))
         return 2
 
 
