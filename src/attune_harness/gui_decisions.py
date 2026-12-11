@@ -128,7 +128,7 @@ class Decisions:
         if checkpoint != record["checkpoint_digest"]:
             raise ValueError("Task changed; refresh before opening its decision")
         if not replace and task in self.live:
-            raise ValueError("A form is already open for this task; deliberately reopen to replace it")
+            raise ValueError("A form is already open for this task. Reopening replaces it.")
         # One live decision per task. A second tab invalidates the first even
         # if retaining an identical question form produces the same digest.
         self.live.pop(task, None)
