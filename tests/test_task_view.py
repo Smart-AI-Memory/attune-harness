@@ -693,6 +693,13 @@ def test_role_headings_and_definitions_agree_across_formats_and_have_unique_help
     assert "Full goal and briefing structure" in text
 
 
+def test_print_hides_reply_controls_and_role_help(work):
+    contracts.make(work)
+    text = task_view.render(task_view.inspect(work[2]["directory"]), "html")
+    print_css = text.split("@media print", 1)[1].split("</style>", 1)[0]
+    assert ".controls,.role-help,.role-tooltip{display:none}" in print_css
+
+
 def test_hostile_feedback_and_question_cannot_inject_controls_or_script(work):
     record = contracts.make(work)
     attack = '</textarea><SCRIPT>evil()</SCRIPT><img src=x onerror=evil>'
