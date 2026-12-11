@@ -502,10 +502,13 @@ def present_test_task(task: dict) -> dict:
             }
         )
     library = require_feature("attune-forms", "attune_forms", FORMS_VERSION, "review")
+    outcome_label = (
+        "Execution state unconfirmed" if task["status"] == "running" else current["outcome"]
+    )
     definition = {
         "id": "preview" if task["status"] == "draft" else "receipt",
         "title": request["goal"],
-        "summary": current["outcome"] + ": " + current["detail"],
+        "summary": outcome_label + ": " + current["detail"],
         "sections": [
             {
                 "heading": "Test scope and evidence",
