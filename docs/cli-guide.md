@@ -860,7 +860,16 @@ for installed software evidence and outstanding native-model qualification.
 
 Install `attune-harness`, which carries the forms grammar, and choose an interpreter with
 pytest. Supply a changed file or directory relative to Git HEAD. The first command
-saves a preview; accept its returned checkpoint to run the captured inputs:
+saves a preview. Keep its JSON output for review.
+
+**Before accepting a saved preview**, run `attune-harness status /path/outside/repo/test-task`.
+Compare `execution_evidence.request.digest` in the status JSON with the same field in
+your preview. A directory can hold a different request with the same goal. If the
+digests differ or you can't verify a match, stop and review the current request.
+
+Check that the status is still `draft` and that `checkpoint_digest` still matches
+the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
+the request and cannot authorize execution.
 
 <!-- journey: test-this-change -->
 ```sh
