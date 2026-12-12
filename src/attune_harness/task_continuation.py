@@ -20,7 +20,7 @@ def read_continuation(path, record):
     """Associate the declared revision with validated history, not with trust."""
     path = Path(path)
     raw = read_text(path, MAX_NOTE_BYTES)
-    note = parse_json(raw, MAX_NOTE_BYTES)
+    note = parse_json(raw.removeprefix("\ufeff"), MAX_NOTE_BYTES)
     fields(note, ("schema_version", "task_id", "revision", "recorded_at", "source",
                   "stopped_after", "progress", "next_step",
                   *(key for key in ("briefing", "design_review") if isinstance(note, dict) and key in note)))

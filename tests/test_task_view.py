@@ -78,6 +78,18 @@ def test_utc_z_continuation_timestamp_works_on_all_supported_python_versions(wor
     assert view["continuation"]["recorded_at"] == "2026-09-25T13:30:00Z"
 
 
+def test_utf8_bom_continuation_respects_file_byte_limit(work):
+    record = contracts.make(work)
+    path = continuation(work, record, stopped_after="Résumé")
+    raw = path.read_text(encoding="utf-8").encode("utf-8-sig")
+    path.write_bytes(raw.ljust(32768, b" "))
+    view = task_view.inspect(work[2]["directory"], continuation=path)
+    assert view["continuation"]["stopped_after"] == "Résumé"
+    path.write_bytes(path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="32768 bytes"):
+        task_view.inspect(work[2]["directory"], continuation=path)
+
+
 def test_retained_baseline_compares_changed_scope_and_decisions(work):
     work[2]["choices"] = [contracts.choice(None)]
     record = contracts.make(work)
