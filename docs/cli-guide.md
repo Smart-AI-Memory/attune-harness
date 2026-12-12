@@ -880,12 +880,12 @@ the request and cannot authorize execution.
 
 <!-- journey: test-this-change -->
 ```sh
-attune-harness test --project /path/to/repo --scope src/example.py \
-  --interpreter /path/to/venv/bin/python --task-dir /path/outside/repo/test-task
-attune-harness test --task-dir /path/outside/repo/test-task \
+attune-harness test --project "/path/to/repo" --scope src/example.py \
+  --interpreter "/path/to/venv/bin/python" --task-dir "/path/outside/repo/test-task"
+attune-harness test --task-dir "/path/outside/repo/test-task" \
   --checkpoint <preview-checkpoint> --accept
-attune-harness status /path/outside/repo/test-task
-attune-harness resume /path/outside/repo/test-task
+attune-harness status "/path/outside/repo/test-task"
+attune-harness resume "/path/outside/repo/test-task"
 ```
 
 The preview shows static import/name associations and an explicit broader fallback
