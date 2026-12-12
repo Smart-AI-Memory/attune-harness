@@ -486,6 +486,13 @@ draft. Neither starts work. Saving answers is not approval; approval is not exec
 paid dispatch. Stale checkpoints, replaced forms and foreign-origin submissions
 refuse. A restart requires opening a fresh form; retained text is evidence only.
 
+To match a draft card to its saved directory, expand **View saved request**,
+then **Technical details**, and copy the **Task** ID. Run
+`attune-harness status /absolute/path/to/task` for a directory registered with
+`--task`. Compare the returned `task_id` with the card's ID. If they differ,
+check the next registered directory. For an accepted request, use **View
+accepted request** and check that the matching record shows `status: accepted`.
+
 A same-view reload can restore its current form when the listener, checkpoint,
 collector and browser ownership remain current. This requires usable session
 storage, navigation timing and an exclusive Web Lock. Saved answers are restored;
@@ -860,7 +867,16 @@ for installed software evidence and outstanding native-model qualification.
 
 Install `attune-harness`, which carries the forms grammar, and choose an interpreter with
 pytest. Supply a changed file or directory relative to Git HEAD. The first command
-saves a preview; accept its returned checkpoint to run the captured inputs:
+saves a preview. Keep its JSON output for review.
+
+**Before accepting a saved preview**, run `attune-harness status /path/outside/repo/test-task`.
+Compare `execution_evidence.request.digest` in the status JSON with the same field in
+your preview. A directory can hold a different request with the same goal. If the
+digests differ or you can't verify a match, stop and review the current request.
+
+Check that the status is still `draft` and that `checkpoint_digest` still matches
+the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
+the request and cannot authorize execution.
 
 <!-- journey: test-this-change -->
 ```sh
@@ -1062,6 +1078,17 @@ matches and refusals leave stdout empty and explain why on stderr. Files
 with a wrong verdict and text flagged by the instruction scanner are omitted.
 Run it from a host hook to deliver its stdout to a new session. Installing
 Harness alone does not configure host hooks.
+
+If **`memory serve`** exits 0 with no output, read stderr before retrying.
+If no eligible memory fits the query, try a filename word. If a local root
+is unavailable, the entire digest is skipped, even when another root matches.
+
+To identify the missing root, run
+`attune-harness memory --config memory.json recall "inspection policy"`
+locally with your original query. The result can include private excerpts.
+Check `root_id` in `problems` even if `items` contains a match. A `partial`
+result is incomplete. Restore the configured folder, repeat the original
+**`memory serve`** command and verify the expected source and version.
 
 A configuration with a `redis` section continues using its selected Redis
 service and reports an unavailable service directly. See the operation-specific
