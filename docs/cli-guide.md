@@ -251,6 +251,10 @@ Before you begin:
 - In that scratch checkout, prepare the following two files and commit them.
   The existing addition function is deliberately wrong; the protected test
   defines the intended result.
+  If Git reports `Author identity unknown`, run
+  `git config --local user.name "Your Name"` and
+  `git config --local user.email "you@example.com"` from the practice checkout.
+  Use your Git identity, then retry the commit with the same staged files.
 
 `calc.py`:
 
