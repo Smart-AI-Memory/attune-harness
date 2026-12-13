@@ -36,6 +36,12 @@ def markdown(envelope: dict) -> str:
     if not lines:
         title = envelope.get('task_profile') or envelope.get('operation') or 'attune-harness'
         lines = [f'## {_literal(title)}', '', f'**Status:** {_literal(envelope.get("status", "unknown"))}']
+        request = envelope.get('request')
+        if envelope.get('status') == 'draft' and isinstance(request, dict) and request.get('repair'):
+            scope = request['repair']['scope']
+            lines += ['', '**Allowed repair files**', '', '    ' + json.dumps(scope['allowed'], ensure_ascii=False),
+                      '', '**Probe command (argument array)**', '', '    ' + json.dumps(scope['probe']['argv'], ensure_ascii=False),
+                      '', '**Probe executable SHA-256**', '', '    ' + scope['executable_sha256']]
         if envelope.get('summary'):
             lines += ['', _literal(envelope['summary'])]
         result = presentation.get('current_result') or envelope.get('current_result')
