@@ -239,7 +239,7 @@ or [build in reviewable steps](https://smartaimemory.com/harness/help/goals/#rev
 Each procedure supplies its setup, steps and expected result.
 
 For a complete local example, follow
-[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#complete-your-first-plan-and-build).
+[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/24a633f1db4d98d82b46ea519dd7517a0d3be137/docs/cli-guide.md#complete-your-first-plan-and-build).
 Prepare a small calculator change, inspect the scope and checks, accept the
 current plan, then start the build separately and read its saved evidence.
 The example uses local command participants and makes no model calls.
