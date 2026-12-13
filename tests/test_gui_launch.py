@@ -102,3 +102,18 @@ def test_invalid_task_emits_no_private_launch_record(task, capsys):
     with pytest.raises(ValueError):
         gui.main(['--task', task, '--launch-json'])
     assert capsys.readouterr().out == ''
+
+
+@pytest.mark.parametrize('flags', [[], ['--edit', '--launch-json']])
+def test_non_feature_task_offers_status_before_listening(tmp_path, monkeypatch, capsys, flags):
+    def forbidden(*args, **kwargs):
+        pytest.fail('An unsupported task must not open a listener or browser')
+
+    monkeypatch.setattr(gui.task_view, 'read_task', lambda directory: {'task_profile': 'pytest-change-v1'})
+    monkeypatch.setattr(gui.HTTPServer, '__init__', forbidden)
+    monkeypatch.setattr(gui.webbrowser, 'open', forbidden)
+    assert gui.main(['--task', str(tmp_path.resolve()), *flags]) == 2
+    output = capsys.readouterr()
+    assert output.out == ''
+    assert 'feature-work' in output.err and 'attune-harness status' in output.err
+    assert '--format' not in output.err
