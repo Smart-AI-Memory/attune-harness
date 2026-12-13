@@ -45,15 +45,20 @@ output before continuing. Compare the path on the `- attune-harness` line
 with the result of `command -v`. An older version can pass the same demo.
 
 If the paths differ or `command -v` prints nothing, use the full path on the
-`- attune-harness` line under `attune-harness v1.9.0`. Run the first line
-below, paste that path without quotes, and press Enter. Then run the second
-line. If the listed file is missing or isn't executable, check the install
-output before continuing.
+`- attune-harness` line under `attune-harness v1.9.0`. Run this command:
 
 ```sh
 IFS= read -r harness_executable
+```
+
+Paste the listed path without quotes and press Enter. Then run:
+
+```sh
 test -x "$harness_executable" && "$harness_executable"
 ```
+
+If the listed file is missing or isn't executable, check the install output
+before continuing.
 
 If the paths match or you use PowerShell, use the short command instead.
 
