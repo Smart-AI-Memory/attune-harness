@@ -44,11 +44,15 @@ Find `attune-harness v1.9.0` in the list. If it's missing, check the install
 output before continuing. Compare the path on the `- attune-harness` line
 with the result of `command -v`. An older version can pass the same demo.
 
-If the paths differ or `command -v` prints nothing, run the demo directly
-from uv's executable directory. This leaves your shell settings unchanged.
+If the paths differ or `command -v` prints nothing, use the full path on the
+`- attune-harness` line under `attune-harness v1.9.0`. Run the first line
+below, paste that path without quotes, and press Enter. Then run the second
+line. If the listed file is missing or isn't executable, check the install
+output before continuing.
 
 ```sh
-tool_bin=$(uv tool dir --bin) && "$tool_bin/attune-harness"
+IFS= read -r harness_executable
+test -x "$harness_executable" && "$harness_executable"
 ```
 
 If the paths match or you use PowerShell, use the short command instead.
