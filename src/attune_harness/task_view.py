@@ -26,11 +26,17 @@ EXTERNAL_NOTE = (
 )
 
 
+class UnsupportedSnapshotProfile(ValueError):
+    """The saved task cannot be presented as a feature-work snapshot."""
+
+
 def inspect(directory, *, continuation=None):
     """Read and validate one record, then project existing status without dispatch."""
     record = read_task(directory)
     if record["task_profile"] != "feature-work-v1":
-        raise ValueError("Human-readable snapshots require feature-work-v1; use --format json for this task")
+        raise UnsupportedSnapshotProfile(
+            "Human-readable snapshots require feature-work-v1; use --format json for this task"
+        )
     status = present(directory, inspect_only=True, _record=record)
     fields = (
         "task_id", "revision", "checkpoint_digest", "authority", "status", "phase",

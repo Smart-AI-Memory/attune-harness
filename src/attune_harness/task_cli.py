@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 from pathlib import Path
 import sys
 import time
@@ -11,6 +12,34 @@ from .review_contract import parse_json
 from .command_environment import annotate, notice_texts, selected_configurations
 from .task_contract import (accept_task, answer_names, check_fresh, create_task,
                             clear_template_cache, form_revision, read_task, task_template)
+
+def _terminal(stream):
+    try:
+        if stream is None or not stream.isatty():
+            return False
+    except (OSError, ValueError):
+        return False
+    if os.name != 'nt':
+        return True
+
+    # The Windows CRT reports character devices such as NUL as terminals.
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+
+    try:
+        handle = msvcrt.get_osfhandle(stream.fileno())
+    except (AttributeError, OSError, ValueError):
+        return False
+    mode = wintypes.DWORD()
+    return bool(ctypes.windll.kernel32.GetConsoleMode(
+        wintypes.HANDLE(handle), ctypes.byref(mode)))
+
+
+def interactive_intake():
+    """Prompt only when the user can both see and answer the questions."""
+    return _terminal(sys.stdout) and _terminal(sys.stdin)
+
 
 def present_task(directory, *, bypass=False):
     started = time.perf_counter_ns()
@@ -143,7 +172,7 @@ def execute_intake(args):
             presented = present_task(directory, bypass=args.bypass_intake_cache)
             response = presented['submission']
             response['permissions'] = {'external': args.allow_external, 'provider': args.allow_provider}
-            if sys.stdin.isatty() and not args.accept:
+            if not args.accept and interactive_intake():
                 print(presented['markdown'])
                 for notice in notice_texts(presented):
                     print(notice)
@@ -289,12 +318,19 @@ def execute_control(args):
         return 0 if result['status'] == 'completed' else (1 if result['status'] in ('paused','cancelled') else 2)
     except Exception as exc:
         from .recovery import UnresolvedOperation
+        from .task_view import UnsupportedSnapshotProfile
+        error_type = type(exc).__name__
+        if isinstance(exc, UnsupportedSnapshotProfile):
+            error_type = 'ValueError'
+            next_action = ('Inspect each saved directory separately with attune-harness status TASK_DIR '
+                           '--format json. Omit every --include-task option and its directory.')
+        elif args.command == 'status':
+            next_action = f'Check that {args.task_dir} is a Harness task directory holding its record.json'
+        else:
+            next_action = ('Inspect the task with attune-harness status before choosing an action; '
+                           'do not retry an uncertain operation blindly')
         print(json.dumps({'status':'unresolved' if isinstance(exc,UnresolvedOperation) else 'failed',
-                          'error':{'type':type(exc).__name__,'detail':str(exc)},
-                          'next_action': (f'Check that {args.task_dir} is a Harness task directory holding its '
-                                          'record.json' if args.command == 'status' else
-                                          'Inspect the task with attune-harness status before choosing an action; '
-                                          'do not retry an uncertain operation blindly')}))
+                          'error':{'type':error_type,'detail':str(exc)}, 'next_action':next_action}))
         return 2
 
 
