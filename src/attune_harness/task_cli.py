@@ -307,7 +307,10 @@ def execute_control(args):
                 print(render(result, args.format), end='')
             else:
                 from .human_output import document, markdown
-                print(markdown(result) if args.format == 'markdown' else document(result), end='')
+                opened_record = (args.task_dir.absolute() / 'record.json'
+                                 if result.get('operation') == 'review' else None)
+                renderer = markdown if args.format == 'markdown' else document
+                print(renderer(result, opened_record=opened_record), end='')
             return 0
         print_json_report(result)
         if args.command == 'status':

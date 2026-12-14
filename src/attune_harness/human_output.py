@@ -28,7 +28,7 @@ def _literal(value):
     return str(value).replace('\n', ' ').strip()
 
 
-def markdown(envelope: dict) -> str:
+def markdown(envelope: dict, *, opened_record=None) -> str:
     """One envelope as Markdown. It never prints nothing, and it never invents an outcome."""
     presentation = envelope.get('presentation') if isinstance(envelope.get('presentation'), dict) else {}
     text = presentation.get('markdown') or envelope.get('markdown')
@@ -51,17 +51,22 @@ def markdown(envelope: dict) -> str:
     if funding:
         lines += ['', '**Funding and usage:**', '', *[_literal(line) for line in funding]]
     record = envelope.get('record_path') or envelope.get('task_directory')
-    if record:
+    if opened_record is not None and str(opened_record) != str(record):
+        lines += ['', f'**Opened record:** {_literal(opened_record)}']
+        if record:
+            lines += ['', f'**Historical record path:** {_literal(record)}']
+    elif record:
         lines += ['', f'**Saved record:** {_literal(record)}']
     if envelope.get('next_action'):
         lines += ['', f'**Next:** {_literal(envelope["next_action"])}']
     return '\n'.join(lines) + '\n'
 
 
-def document(envelope: dict) -> str:
+def document(envelope: dict, *, opened_record=None) -> str:
     """The same text as a self-contained HTML page, for ``status --format html`` on any task."""
     from .task_view import _document
-    return _document(f'<pre>{html.escape(markdown(envelope))}</pre>', title='Task status')
+    body = html.escape(markdown(envelope, opened_record=opened_record))
+    return _document(f'<pre>{body}</pre>', title='Task status')
 
 
 def run(dispatch) -> int:
