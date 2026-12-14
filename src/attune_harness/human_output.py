@@ -41,6 +41,9 @@ def markdown(envelope: dict) -> str:
         result = presentation.get('current_result') or envelope.get('current_result')
         if isinstance(result, dict) and result.get('outcome'):
             lines += ['', f'**Outcome:** {_literal(result["outcome"])}: {_literal(result.get("detail", ""))}']
+    if (envelope.get('operation') == 'review' and envelope.get('status') == 'unresolved'
+            and envelope.get('persisted_status') == 'running' and envelope.get('inspection_note')):
+        lines += ['', _literal(envelope['inspection_note'])]
     error = envelope.get('error')
     for notice in notice_texts(envelope):
         lines += ['', notice]
