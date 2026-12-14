@@ -208,7 +208,9 @@ def execute(args):
             arguments = {key: getattr(args, key) for key in ('key', 'ttl', 'pattern', 'expected_version')
                          if getattr(args, key, None) is not None}
             if args.scratch_operation == 'stash':
-                raw = read_text(args.value_file, VALUE_LIMIT + 4096) if args.value_file is not None else args.value
+                raw = args.value
+                if args.value_file is not None:
+                    raw = read_text(args.value_file, VALUE_LIMIT + 4096).removeprefix('\ufeff')
                 arguments['value'] = parse_json(raw, VALUE_LIMIT + 4096)
             result = run(read_json(args.config), args.scratch_operation, arguments)
         else:
