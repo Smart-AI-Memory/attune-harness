@@ -987,8 +987,9 @@ attune-harness fix --goal "Repair addition" --project "/path/to/repo" \
 ```
 
 `fix` replaces explicitly listed existing UTF-8 files in an exclusively owned,
-bounded checkout with a local `.git` directory. Keep task state outside that
-checkout. Creation, deletion, renames, symlinks/hardlinks and linked Git worktrees
+bounded checkout with a local `.git` directory. Use the directory given by `--project`
+for `--checkout`, or place the checkout inside that project. Keep task state
+outside the checkout. Creation, deletion, renames, symlinks/hardlinks and linked Git worktrees
 are outside the repair profile. The POSIX checkout is bounded to 2,048 entries
 and 16 MiB, including protected metadata.
 
