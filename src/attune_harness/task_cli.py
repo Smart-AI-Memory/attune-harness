@@ -317,13 +317,29 @@ def execute_control(args):
             return exit_code(result)
         return 0 if result['status'] == 'completed' else (1 if result['status'] in ('paused','cancelled') else 2)
     except Exception as exc:
+        from .task_continuation import ContinuationInputError
+        if isinstance(exc, ContinuationInputError):
+            cause = exc.__cause__
+            print(json.dumps({'status': 'failed',
+                              'error': {'type': type(cause).__name__ if cause else type(exc).__name__,
+                                        'detail': str(exc)},
+                              'next_action': f'Check the continuation note {args.continuation} against the error detail, '
+                                             'or omit --continuation to inspect the saved task alone.'}))
+            return 2
         from .recovery import UnresolvedOperation
         from .task_view import UnsupportedSnapshotProfile
+        from .test_change import TestDirectoryMismatch
         error_type = type(exc).__name__
         if isinstance(exc, UnsupportedSnapshotProfile):
             error_type = 'ValueError'
             next_action = ('Inspect each saved directory separately with attune-harness status TASK_DIR '
                            '--format json. Omit every --include-task option and its directory.')
+        elif args.command == 'status' and isinstance(exc, TestDirectoryMismatch):
+            error_type = 'ValueError'
+            next_action = ('Run attune-harness status on the original task directory. '
+                           'If you moved it, restore it to its original location first.')
+        elif args.command == 'status' and getattr(exc, 'next_action', None):
+            next_action = exc.next_action
         elif args.command == 'status':
             next_action = f'Check that {args.task_dir} is a Harness task directory holding its record.json'
         else:

@@ -138,6 +138,10 @@ def create_test_task(
     return record
 
 
+class TestDirectoryMismatch(ValueError):
+    """The presented directory differs from the saved record location."""
+
+
 def validate_test_task(record: dict, directory: Path) -> dict:
     """Validate testing records separately from legacy assessment/repair formats."""
     fields(
@@ -163,11 +167,12 @@ def validate_test_task(record: dict, directory: Path) -> dict:
         record["operation"] != "task"
         or record["task_profile"] != PROFILE
         or record["recovery"] != {"profile": {"kind": "testing", "version": 1}}
-        or record["record_path"] != str(directory.absolute() / "record.json")
         or record["events"]
         or record["history"]
     ):
         raise ValueError("Invalid testing task identity/profile")
+    if record["record_path"] != str(directory.absolute() / "record.json"):
+        raise TestDirectoryMismatch("The testing record path does not match this task directory")
     if record["status"] not in (
         "draft",
         "accepted",

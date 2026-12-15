@@ -482,3 +482,30 @@ def test_changed_form_meaning_invalidates_a_bound_response(case, monkeypatch):
     with pytest.raises(ValueError, match='Stale'):
         accept_task(case[2], submitted)
     assert read_task(case[2])['status'] == 'draft'
+
+
+@pytest.mark.parametrize('move', [False, True])
+def test_assessment_status_recovers_original_directory(case, capsys, move):
+    saved = draft(case)
+    original = case[2]
+    other = original.with_name('relocated assessment')
+    before = (original / 'record.json').read_bytes()
+    if move:
+        original.rename(other)
+    else:
+        shutil.copytree(original, other)
+    assert main(['status', str(other)]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure['error']['type'] == 'ValueError'
+    action = failure['next_action']
+    assert 'restore' in action and 'without overwriting' in action
+    assert 'attune-harness status' in action and 'task_id' in action
+    assert str(original) not in action
+    assert (other / 'record.json').read_bytes() == before
+    if move:
+        other.rename(original)
+    assert main(['status', str(original)]) == 0
+    assert json.loads(capsys.readouterr().out)['request']['task_id'] == saved['request']['task_id']
+    assert (original / 'record.json').read_bytes() == before
+    assert main(['status', str(original.with_name('missing'))]) == 2
+    assert 'holding its record.json' in json.loads(capsys.readouterr().out)['next_action']
