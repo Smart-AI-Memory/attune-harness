@@ -121,6 +121,15 @@ def update(directory, checkpoint, *, candidate=None, decision=None, reason=None)
     with store.lease():
         record = inspect(directory)
         if checkpoint != record["checkpoint_digest"] or record["decision"] is not None:
+            if candidate is not None and record["decision"] is None:
+                reopen = "Run attune-harness improve show --cycle PATH with your original cycle folder."
+                if record["candidate"] is not None:
+                    raise ValueError(f"This proposal was already assessed. {reopen} Review the saved comparison.")
+                raise ValueError(
+                    f"The checkpoint does not match this proposal. {reopen} "
+                    "Check the folder, proposal and change. If they match and the status is proposed, "
+                    "use the top-level checkpoint_digest from that review for assessment."
+                )
             raise ValueError("Reopen the current undecided checkpoint")
         baseline = record["baseline"]
         if _measurement(Path(baseline["directory"]), record["change"]) != baseline:

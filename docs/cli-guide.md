@@ -845,6 +845,15 @@ reading status does not rerun checks, refresh source evidence or grant execution
 Non-layout control characters display as `\uXXXX`, and line endings display as
 line breaks. Saved text and the default JSON output are unchanged.
 
+When a review paused and you started a fresh review after editing the same
+document, inspect each task directory separately. For the paused task, run
+`attune-harness status PAUSED_TASK --format json`, replacing `PAUSED_TASK` with
+its saved directory. Read `request.task_id` and `request.evidence.document.sha256`
+to identify the task and the document bytes it accepted. The paused Markdown
+and HTML reports give the state and saved record path. In the completed report,
+compare **Saved assessment** and **Accepted document**, then use the finding’s
+location and evidence to inspect the changed line.
+
 Use the task directory returned by your completed review. For example, if it is
 `~/harness-tasks/review-task`:
 
@@ -1353,6 +1362,10 @@ release uses its own workflow.
      --proposal "Return the complete calculated value"
    ```
 
+   Keep the full cycle path from the top-level `directory` field in your
+   private project notes alongside the proposal. The nested directories
+   hold test evidence.
+
 3. Prepare the candidate in the same project and use `attune-harness test`
    again with a new task directory. Use the same interpreter, pytest settings,
    tests and other captured inputs. Keep both task directories. Assess the
@@ -1367,7 +1380,23 @@ release uses its own workflow.
    files. For the example above, one failing check followed by one passing
    check yields `fewer_failed_checks: 1` and
    `all_protected_checks_passed: true`. The cycle waits for your decision.
-4. Record `accept`, `revise` or `reject` with a reason and the checkpoint
+4. When you return, reopen the review with your saved cycle path. Replace
+   the example path with yours.
+
+   ```sh
+   attune-harness improve show --cycle /work/review-1
+   ```
+
+   If you lost the output, check the `--cycle` value in your original
+   **`improve propose`** command without running it again. For a relative
+   path, return to the folder where you ran that command first. The same
+   name in another folder can open a different review.
+
+   Check the full `directory`, `proposal`, and `change` against your intended
+   work. If you cannot confirm the folder or the review, stop before
+   recording a decision.
+
+5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
 
    ```sh
@@ -1377,9 +1406,8 @@ release uses its own workflow.
    ```
 
    Acceptance requires every protected check to pass on the candidate.
-   You can revise or reject a proposal before assessing a candidate. Use
-   `attune-harness improve show --cycle /work/review-1` to reopen the retained
-   record. To evaluate another proposal, use a fresh cycle directory and pass
+   You can revise or reject a proposal before assessing a candidate.
+   To evaluate another proposal, use a fresh cycle directory and pass
    `--previous /work/review-1` to **propose**.
 
 The measurement covers the selected pytest checks in the captured project.
