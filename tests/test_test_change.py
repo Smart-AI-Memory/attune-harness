@@ -72,6 +72,32 @@ def create(project, tmp_path, **kwargs):
     return directory, task
 
 
+def test_status_distinguishes_wrong_directory_from_bad_profile(project, tmp_path, capsys):
+    directory, task = create(project, tmp_path)
+    record = directory / "record.json"
+    original = record.read_bytes()
+    moved = directory.rename(tmp_path / "moved")
+    assert main(["status", str(moved)]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["error"]["type"] == "ValueError"
+    assert "original task directory" in result["next_action"]
+    assert str(directory) not in json.dumps(result)
+    assert (moved / "record.json").read_bytes() == original
+    moved.rename(directory)
+    assert main(["status", str(directory)]) == 0
+    assert json.loads(capsys.readouterr().out)["checkpoint_digest"] == task["checkpoint_digest"]
+
+    task["recovery"]["profile"]["kind"] = "invalid"
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(task)
+    assert main(["status", str(directory)]) == 2
+    assert "original task directory" not in json.loads(capsys.readouterr().out)["next_action"]
+    record.rename(directory / "held")
+    assert main(["status", str(directory)]) == 2
+    assert "record.json" in json.loads(capsys.readouterr().out)["next_action"]
+
+
 def accept(project, tmp_path, **kwargs):
     directory, task = create(project, tmp_path, **kwargs)
     test_change.accept_test_task(directory, task["checkpoint_digest"])
