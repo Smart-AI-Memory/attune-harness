@@ -60,6 +60,18 @@ def test_return_to_work_reopens_explicit_note_without_claiming_external_completi
     assert files_under(work[0].parent) == before
 
 
+def test_invalid_continuation_guidance_identifies_the_note(work, capsys):
+    record = contracts.make(work)
+    path = continuation(work, record)
+    path.write_text("{", encoding="utf-8")
+    assert main(["status", str(work[2]["directory"]), "--format", "html",
+                 "--continuation", str(path)]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure["error"]["type"] == "JSONDecodeError"
+    assert str(path) in failure["next_action"]
+    assert "--continuation" in failure["next_action"]
+
+
 def test_no_note_discloses_missing_context_and_does_not_invent_progress(work):
     contracts.make(work)
     view = task_view.inspect(work[2]["directory"])

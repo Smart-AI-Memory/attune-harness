@@ -16,7 +16,18 @@ def _list(value, name, limit):
     return value
 
 
+class ContinuationInputError(ValueError):
+    """Invalid explicitly supplied continuation note."""
+
+
 def read_continuation(path, record):
+    try:
+        return _read_continuation(Path(path), record)
+    except (ValueError, OSError, RecursionError) as exc:
+        raise ContinuationInputError(str(exc)) from exc
+
+
+def _read_continuation(path, record):
     """Associate the declared revision with validated history, not with trust."""
     path = Path(path)
     raw = read_text(path, MAX_NOTE_BYTES)

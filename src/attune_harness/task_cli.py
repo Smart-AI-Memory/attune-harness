@@ -317,6 +317,15 @@ def execute_control(args):
             return exit_code(result)
         return 0 if result['status'] == 'completed' else (1 if result['status'] in ('paused','cancelled') else 2)
     except Exception as exc:
+        from .task_continuation import ContinuationInputError
+        if isinstance(exc, ContinuationInputError):
+            cause = exc.__cause__
+            print(json.dumps({'status': 'failed',
+                              'error': {'type': type(cause).__name__ if cause else type(exc).__name__,
+                                        'detail': str(exc)},
+                              'next_action': f'Check the continuation note {args.continuation} against the error detail, '
+                                             'or omit --continuation to inspect the saved task alone.'}))
+            return 2
         from .recovery import UnresolvedOperation
         from .task_view import UnsupportedSnapshotProfile
         error_type = type(exc).__name__
