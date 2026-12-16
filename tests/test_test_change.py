@@ -171,6 +171,20 @@ def test_collection_only_is_not_passed_execution(project, tmp_path):
     assert result["execution"]["result"]["pytest"]["calls"] == 0
 
 
+@pytest.mark.parametrize(
+    ("targets", "selected"),
+    [
+        (None, ["test_root.py", "tests/test_logic.py"]),
+        (["test_root.py"], ["test_root.py"]),
+        (["tests"], ["tests/test_logic.py"]),
+    ],
+)
+def test_repository_root_discovery(project, tmp_path, targets, selected):
+    put(project, "test_root.py", "def test_root(): assert True")
+    _, preview = create(project, tmp_path, test_root=".", tests=targets)
+    assert preview["request"]["selection"]["selected"] == selected
+
+
 def test_empty_selection_cannot_discover_unrelated_tests(project, tmp_path):
     (project / "tests/test_logic.py").unlink()
     put(
@@ -366,7 +380,12 @@ def test_pause_resume_reuses_completed_operation(project, tmp_path):
         f'from pathlib import Path\ndef test_count():\n    p=Path({str(marker)!r})\n    p.write_text(p.read_text()+"x" if p.exists() else "x")\n',
     )
     directory = accept(project, tmp_path)
-    assert outcome(execute_task(directory, max_operations=1)) == "paused"
+    paused = execute_task(directory, max_operations=1)
+    assert outcome(paused) == "paused"
+    shown = paused["presentation"]
+    assert shown["current_result"]["pytest"]["passed"] == 1
+    assert "pytest.json" in shown["markdown"]
+    assert "resume TASK_DIR" in shown["next_action"]
     assert marker.read_text() == "x"
     assert outcome(execute_task(directory)) == "passed"
     assert marker.read_text() == "x"
@@ -387,6 +406,12 @@ def test_crash_after_dispatch_never_uses_read_only_retry(
         execute_task(directory)
     task = read_task(directory)
     assert task["execution"]["events"][0]["phase"] == "dispatching"
+    displayed = test_change.present_test_task(task)
+    assert displayed["status"] == "running"
+    assert outcome(displayed) == "interrupted"
+    assert displayed["presentation"]["definition"]["summary"].startswith(
+        "Execution state unconfirmed:"
+    )
     assert outcome(execute_task(directory)) == "interrupted"
     with pytest.raises(ValueError, match="may have effects"):
         control_task(directory, "reconcile", retry_read_only=True)
@@ -578,3 +603,64 @@ def test_cli_full_journey_and_nonzero_failure_exit(project, tmp_path, capsys):
     args[args.index(str(directory))] = str(tmp_path / "failure-task")
     assert main([*args, "--accept"]) == 1
     assert outcome(json.loads(capsys.readouterr().out)) == "failed"
+
+
+def test_parent_relative_interpreter_preserves_venv(project, tmp_path, monkeypatch):
+    from pathlib import Path
+
+    executable = Path(sys.executable)
+    monkeypatch.chdir(executable.parent)
+    directory = tmp_path / "parent-relative"
+    preview = test_change.create_test_task(
+        project, directory, scope=["src/demo/logic.py"],
+        interpreter=str(Path("..") / executable.parent.name / executable.name),
+    )
+    assert preview["request"]["runner"]["interpreter"] == str(executable)
+    test_change.accept_test_task(directory, preview["checkpoint_digest"])
+    assert outcome(execute_task(directory)) == "passed"
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX symlink traversal before ..")
+def test_parent_path_cannot_redirect_interpreter(project, tmp_path):
+    from pathlib import Path
+
+    target = tmp_path / "target"
+    (target / "child").mkdir(parents=True)
+    link = tmp_path / "link"
+    try:
+        link.symlink_to(target / "child", target_is_directory=True)
+        (target / "python").symlink_to(Path(sys.executable))
+    except (NotImplementedError, OSError):
+        pytest.skip("Directory or file symlinks unavailable")
+    with pytest.raises(ValueError, match="unambiguous"):
+        test_change.create_test_task(
+            project, tmp_path / "ambiguous", scope=["src/demo/logic.py"],
+            interpreter=str(link / ".." / "python"),
+        )
+
+@pytest.mark.parametrize("fails", [False, True])
+def test_cancel_after_pause_keeps_observed_tests(project, tmp_path, fails):
+    if fails:
+        put(project, "tests/test_logic.py", "def test_example():\n    assert False\n")
+    directory = accept(project, tmp_path)
+    assert outcome(execute_task(directory, max_operations=1)) == "paused"
+    cancelled = control_task(directory, "cancel", reason="stop after the test")
+    before = (directory / "record.json").read_bytes()
+    for task in (cancelled, inspect_task(directory), execute_task(directory)):
+        shown = task["presentation"]
+        assert task["status"] == outcome(task) == "cancelled"
+        assert "No completed execution receipt" not in shown["markdown"]
+        assert "pytest.json" in shown["markdown"]
+        assert shown["current_result"]["pytest"]["failed" if fails else "passed"] == 1
+        assert shown["next_action"] is None
+    assert (directory / "record.json").read_bytes() == before
+    put(project, "src/demo/logic.py", "changed = True\n")
+    assert outcome(inspect_task(directory)) == "blocked"
+
+
+def test_cancel_before_dispatch_has_no_observed_tests(project, tmp_path):
+    directory = accept(project, tmp_path)
+    cancelled = control_task(directory, "cancel", reason="stop before the test")
+    assert outcome(cancelled) == "cancelled"
+    assert "pytest" not in cancelled["presentation"]["current_result"]
+    assert "pytest.json" not in cancelled["presentation"]["markdown"]

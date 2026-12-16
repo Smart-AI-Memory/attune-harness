@@ -67,6 +67,17 @@ def create_test_task(
     if directory.resolve().is_relative_to(project) or directory.is_symlink():
         raise ValueError("Testing task directory must be outside the project")
     executable = Path(interpreter).absolute()
+    if ".." in executable.parts:
+        # Match the worker's absolute spelling without resolving a venv launcher
+        # to the base interpreter. A symlink before ".." can change the parent.
+        normalized = Path(os.path.normpath(executable))
+        if (
+            not executable.parent.is_dir()
+            or not normalized.parent.is_dir()
+            or not executable.parent.samefile(normalized.parent)
+        ):
+            raise ValueError("Provide an unambiguous interpreter path without '..'")
+        executable = normalized
     if not executable.is_file() or not os.access(executable, os.X_OK):
         raise ValueError("Provide an existing executable Python interpreter")
     if (
@@ -416,6 +427,12 @@ def present_test_task(task: dict) -> dict:
             validate_artifacts(Path(task["record_path"]).parent, evidence_result)
             artifacts_valid = True
         check_test_fresh(task)
+        if task["status"] == "paused" and completed_event and artifacts_valid:
+            current = {
+                **copy.deepcopy(evidence_result),
+                "outcome": "paused",
+                "detail": "The pytest operation result and its output are saved.",
+            }
     except (OSError, ValueError) as exc:
         current = {
             "outcome": "blocked",
@@ -439,6 +456,12 @@ def present_test_task(task: dict) -> dict:
             "outcome": "interrupted",
             "detail": "Task cancelled; dispatched test effects remain unresolved. Cancellation did not roll them back. Inspect before accepting a new task.",
         }
+    elif current["outcome"] == "cancelled" and completed_event and artifacts_valid:
+        current = {
+            **copy.deepcopy(evidence_result),
+            "outcome": "cancelled",
+            "detail": "The test operation finished before cancellation. Its output is saved.",
+        }
     next_action = {
         "failed": "Investigate the failure against the intended behavior; do not weaken assertions.",
         "no_tests": "Analyze the test gap, then propose tests with an explicit write boundary.",
@@ -449,6 +472,9 @@ def present_test_task(task: dict) -> dict:
             "execution; do not retry automatically."
         ),
     }.get(current["outcome"])
+
+    if current["outcome"] == "paused" and completed_event and artifacts_valid:
+        next_action = "Run attune-harness resume TASK_DIR to finalize the saved result without repeating the test."
 
     def listed(paths):
         value = ", ".join(paths[:5])
@@ -507,10 +533,13 @@ def present_test_task(task: dict) -> dict:
             }
         )
     library = require_feature("attune-forms", "attune_forms", FORMS_VERSION, "review")
+    outcome_label = (
+        "Execution state unconfirmed" if task["status"] == "running" else current["outcome"]
+    )
     definition = {
         "id": "preview" if task["status"] == "draft" else "receipt",
         "title": request["goal"],
-        "summary": current["outcome"] + ": " + current["detail"],
+        "summary": outcome_label + ": " + current["detail"],
         "sections": [
             {
                 "heading": "Test scope and evidence",

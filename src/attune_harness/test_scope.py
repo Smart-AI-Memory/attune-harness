@@ -161,13 +161,14 @@ def select(
         raise ValueError(
             "Explicit scope must contain a working-tree change against HEAD"
         )
-    test_root = relative_path(test_root)
+    # An empty prefix includes every candidate in the captured inventory.
+    discovery_prefix = "" if test_root == "." else relative_path(test_root) + "/"
     candidates = [
         p
         for p, info in snapshot["files"].items()
         if info
         and p.endswith(".py")
-        and p.startswith(test_root + "/")
+        and p.startswith(discovery_prefix)
         and (Path(p).name.startswith("test_") or Path(p).stem.endswith("_test"))
     ]
     modules = {
@@ -223,7 +224,7 @@ def select(
         selected_set = set()
         for target in tests:
             relative_path(target)
-            if target != test_root and not target.startswith(test_root + "/"):
+            if target != test_root and not target.startswith(discovery_prefix):
                 raise ValueError("Explicit tests must be under --test-root")
             if target in snapshot["files"] and target not in candidates:
                 raise ValueError(

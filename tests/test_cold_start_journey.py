@@ -271,8 +271,8 @@ def test_documented_checks_and_receipts(home):
 @pytest.fixture
 def tested_change(home):
     """The documented test journey's first two commands, run as written: preview, then accept."""
-    repo = git_repository(home / 'repo')  # the documented scope, src/example.py, is one of its changes
-    task = home / 'test-task'
+    repo = git_repository(home / 'changed project')  # the documented scope, src/example.py, is one of its changes
+    task = home / 'saved test task'
     table = {'/path/to/repo': str(repo), '/path/to/venv/bin/python': sys.executable,
              '/path/outside/repo/test-task': str(task)}
     preview, accept, *rest = doc_journeys.commands(doc_journeys.journeys()['test-this-change'])
