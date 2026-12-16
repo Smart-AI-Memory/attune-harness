@@ -563,7 +563,12 @@ def inspect_saved_tasks(directory, additional, *, continuation=None):
     if len(paths) > MAX_SAVED_TASKS:
         raise ValueError("Saved Tasks supports at most 20 explicitly supplied directories")
     if len({path.resolve() for path in paths}) != len(paths):
-        raise ValueError("Saved Tasks directories must be distinct")
+        error = ValueError("Saved Tasks directories must be distinct")
+        error.next_action = (
+            "Remove the repeated --include-task argument and retry. "
+            "Different paths to the same directory count as one task."
+        )
+        raise error
     entries, identities = [], set()
     for index, path in enumerate(paths):
         try:
