@@ -1385,8 +1385,8 @@ release uses its own workflow.
    implementation file relative to the project. For example, run:
 
    ```sh
-   attune-harness improve propose --cycle /work/review-1 \
-     --baseline /work/baseline-task --change src/demo/logic.py \
+   attune-harness improve propose --cycle "/work/review-1" \
+     --baseline "/work/baseline-task" --change src/demo/logic.py \
      --proposal "Return the complete calculated value"
    ```
 
@@ -1400,8 +1400,8 @@ release uses its own workflow.
    result with the checkpoint printed by **propose**:
 
    ```sh
-   attune-harness improve assess --cycle /work/review-1 \
-     --candidate /work/candidate-task --checkpoint PROPOSAL_CHECKPOINT
+   attune-harness improve assess --cycle "/work/review-1" \
+     --candidate "/work/candidate-task" --checkpoint PROPOSAL_CHECKPOINT
    ```
 
    Inspect the original and candidate failure counts and the selected test
@@ -1409,10 +1409,10 @@ release uses its own workflow.
    check yields `fewer_failed_checks: 1` and
    `all_protected_checks_passed: true`. The cycle waits for your decision.
 4. When you return, reopen the review with your saved cycle path. Replace
-   the example path with yours.
+   the example path with yours and keep the quotes around the path.
 
    ```sh
-   attune-harness improve show --cycle /work/review-1
+   attune-harness improve show --cycle "/work/review-1"
    ```
 
    If you lost the output, check the `--cycle` value in your original
@@ -1428,7 +1428,7 @@ release uses its own workflow.
    printed by **assess**:
 
    ```sh
-   attune-harness improve decide --cycle /work/review-1 \
+   attune-harness improve decide --cycle "/work/review-1" \
      --checkpoint ASSESSMENT_CHECKPOINT --outcome accept \
      --reason "The original calculation check now passes"
    ```
@@ -1436,7 +1436,7 @@ release uses its own workflow.
    Acceptance requires every protected check to pass on the candidate.
    You can revise or reject a proposal before assessing a candidate.
    To evaluate another proposal, use a fresh cycle directory and pass
-   `--previous /work/review-1` to **propose**.
+   `--previous "/work/review-1"` to **propose**.
 
 The measurement covers the selected pytest checks in the captured project.
 Keep the same local dependency environment for both runs. The retained file
