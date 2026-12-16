@@ -594,7 +594,8 @@ def render_saved_tasks(entries, format):
             view = entry["view"]
             key = "task-" + hashlib.sha256(view["task_id"].encode()).hexdigest()[:24]
             brief, _, _ = _briefing(view)
-            index.append(f'- [{_literal(brief["title"])}](#{key})')
+            label = f'{brief["title"]} — {view["status"]} · {view["task_id"]}'
+            index.append(f'- [{_literal(label)}](#{key})')
             tasks.extend([f'<a id="{key}"></a>', '[← Saved tasks](#saved-tasks)',
                           render(view, "markdown"), '[← Saved tasks](#saved-tasks)'])
         return "\n".join(index) + "\n\n" + "\n\n".join(tasks) + "\n"
@@ -610,6 +611,7 @@ def render_saved_tasks(entries, format):
         cards.append(f'<section class="task-card"><h2>{_escape(brief["title"])}</h2>'
                      f'<p>{_escape(brief["goal"])}</p><p><strong>Where you left off:</strong> {_escape(position)}</p>'
                      f'<p class="muted">{_escape(view["summary"])} · Revision {_escape(view["revision"])}</p>'
+                     f'<p><strong>Task directory:</strong> <code>{_escape(entry["directory"])}</code></p>'
                      f'<a href="#{key}" data-saved-target="{key}">Open briefing →</a></section>')
         bodies.append(f'<div class="saved-task" id="{key}"><nav><a href="#saved-tasks" data-saved-target="saved-tasks">← Saved tasks</a></nav>' +
                       _body(view, key) + '</div>')

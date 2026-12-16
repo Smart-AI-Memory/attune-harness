@@ -11,6 +11,7 @@ from attune_harness.task_contract import read_task
 from test_gui import request
 from test_gui_decisions import call, open_form, submission
 from test_work_contract import work
+from test_test_change import create, project  # noqa: F401
 
 
 def prepare(tmp_path):
@@ -113,7 +114,11 @@ def test_automatic_open_preserves_another_live_form_and_never_accepts(tmp_path):
             assert status == 200
             retained = (path / 'decision.json').read_bytes()
             status, refusal = call(server, '/decision/open', payload)
-            assert status == 409 and 'already open' in refusal
+            assert status == 409
+            assert refusal == (
+                'A form is already open for this task. Reopening replaces it. '
+                'Inspect saved state and reopen; do not replay a submission.'
+            )
             assert (path / 'decision.json').read_bytes() == retained
             assert (path / 'record.json').read_bytes() == before
             assert server.decisions.live[item['task']][0] == first['decision']
@@ -222,3 +227,39 @@ def test_draft_effects_drift_keeps_every_saved_request_readable(work, tmp_path):
             thread.join(timeout=2)
     assert (path / 'record.json').read_bytes() == before
     assert (other / 'record.json').read_bytes() == other_before
+
+
+def test_moved_second_task_recovers_only_after_restoring_original_directory(tmp_path):
+    first = prepare(tmp_path / 'first')
+    second = prepare(tmp_path / 'second')
+    before = [(path / 'record.json').read_bytes() for path in (first, second)]
+    with gui.CompanionServer([first, second], edit=True) as server:
+        original = server.decisions.inspect()
+        moved = second.rename(tmp_path / 'moved')
+        available, missing = server.decisions.inspect()
+        assert available == original[0]
+        assert not missing['available'] and missing['task'] == original[1]['task']
+        assert 'Restore the original task directory' in missing['note']
+        assert 'Refresh forms' in missing['note']
+        with pytest.raises(ValueError, match='Restore the original task directory'):
+            server.decisions.open(missing['task'], original[1]['checkpoint'])
+        assert not server.decisions.live and not second.exists()
+        moved.rename(second)
+        assert server.decisions.inspect() == original
+    assert [(path / 'record.json').read_bytes() for path in (first, second)] == before
+
+
+def test_mixed_forms_identify_the_unsupported_directory_without_exposing_it(project, tmp_path):
+    feature = prepare(tmp_path)
+    other, _ = create(project, tmp_path)
+    before = [(path / 'record.json').read_bytes() for path in (feature, other)]
+    with gui.CompanionServer([feature, other], edit=True) as server:
+        first, second = server.decisions.inspect()
+        assert first['available'] and not second['available']
+        assert second['label'] == 'Task 2 in the launch command'
+        assert 'attune-harness status' in second['note']
+        assert str(other) not in json.dumps(second)
+        with pytest.raises(ValueError, match='Only feature-work drafts'):
+            server.decisions.open(second['task'], second['checkpoint'])
+        assert not server.decisions.live
+    assert [(path / 'record.json').read_bytes() for path in (feature, other)] == before

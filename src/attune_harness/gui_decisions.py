@@ -7,7 +7,7 @@ process's live collectors can consume a browser response.
 import asyncio
 import secrets
 
-from .task_contract import read_task
+from .task_contract import PROFILE as ASSESSMENT_PROFILE, read_task
 from .work_accept import WorkAcceptance
 from .work_contract import PROFILE, check_work_fresh, missing_information
 from .work_decisions import require_current_decision, retain_questions
@@ -36,7 +36,10 @@ class Decisions:
             raise ValueError("Unknown registered task")
         path = self.tasks[task]
         if path.resolve() != path or not path.is_dir():
-            raise ValueError("Registered task moved; relaunch from its canonical path")
+            raise ValueError(
+                "The registered task directory is unavailable. "
+                "Restore the original task directory to its original location, then click Refresh forms."
+            )
         return read_task(path)
 
     @staticmethod
@@ -74,7 +77,7 @@ class Decisions:
 
     def inspect(self):
         result = []
-        for task in self.tasks:
+        for position, task in enumerate(self.tasks, start=1):
             try:
                 record = self._record(task)
                 item = {"task": task, "checkpoint": record["checkpoint_digest"],
@@ -82,7 +85,12 @@ class Decisions:
                         "status": record["status"], "heading": "Saved task", "available": False}
                 if record["task_profile"] == PROFILE:
                     item["saved_request"] = self._saved_request(record)
-                if record["task_profile"] == PROFILE and record["status"] == "accepted":
+                if record["task_profile"] != PROFILE:
+                    item["label"] = f"Task {position} in the launch command"
+                    item["note"] = ("Browser forms require a feature-work task. "
+                                    "Run attune-harness status with the directory from "
+                                    f"--task number {position}.")
+                elif record["status"] == "accepted":
                     item["heading"] = "Intent accepted"
                     item["note"] = "Intake and intent review are complete. No further intent form is needed; execution remains separate."
                     if not item["saved_request"]["fresh"]:
@@ -105,6 +113,10 @@ class Decisions:
                                               else "Review your answers, then choose whether to accept this intent.")
                     except (ValueError, OSError, UnresolvedOperation) as exc:
                         item["note"] = str(exc)
+                if (record["task_profile"] == ASSESSMENT_PROFILE
+                        and record["status"] in ("completed", "paused", "cancelled")):
+                    item["heading"] = f"{record['status'].capitalize()} assessment"
+                    item["label"] = f"Task ID: {record['request']['task_id']}"
                 item = annotate(item, selected_configurations(record))
             except (ValueError, OSError) as exc:
                 item = {"task": task, "label": "Unavailable saved task", "heading": "Saved task unavailable", "available": False,
@@ -128,7 +140,7 @@ class Decisions:
         if checkpoint != record["checkpoint_digest"]:
             raise ValueError("Task changed; refresh before opening its decision")
         if not replace and task in self.live:
-            raise ValueError("A form is already open for this task; deliberately reopen to replace it")
+            raise ValueError("A form is already open for this task. Reopening replaces it.")
         # One live decision per task. A second tab invalidates the first even
         # if retaining an identical question form produces the same digest.
         self.live.pop(task, None)
@@ -179,7 +191,7 @@ class Decisions:
         self._draft(record)
         live = self.live.get(task)
         if not live or (decision, checkpoint) != live[:2] or checkpoint != record["checkpoint_digest"]:
-            raise ValueError("Decision expired or changed; inspect and reopen it")
+            raise ValueError("Decision expired or changed.")
         # Submission attempts are single-use, including uncertain writes.
         # Never replay after a failed collection or a lost HTTP response.
         self.live.pop(task)
