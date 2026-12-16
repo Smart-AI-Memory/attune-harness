@@ -415,7 +415,9 @@ def test_documented_first_run(home):
     assert change == 'cd your-project'
     code, envelope, output = harness(split(init)[1:], repo)
     assert code == 0 and envelope['status'] == 'created', output
-    code, _, output = harness(split(doc_journeys.substitute(test, {'.venv/bin/python': sys.executable}))[1:], repo)
+    args = split(test)[1:]
+    args[args.index('.venv/bin/python')] = sys.executable
+    code, _, output = harness(args, repo)
     assert code == 1 and output.startswith('## Test this change'), output
     code, envelope, output = harness(split(review)[1:], repo)
     assert code == 1 and envelope['status'] == 'draft', output

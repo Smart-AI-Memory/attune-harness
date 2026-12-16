@@ -40,7 +40,7 @@ Check the version on historical guides before following their commands.
 if needed. If you already use Harness, [check the update in a separate
 environment](#upgrade-and-keep-a-rollback-path) before switching.
 On Windows, select x64 CPython 3.12 using the
-[installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+[installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/4a05da64388ff0a015da5155a0ed1e3803d59eb9/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 Native Windows ARM64 Python still needs separately built dependency wheels; see
 [the 1.8.1 results and limits](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/windows-arm64-validation-1.8.1.md).
 
@@ -55,7 +55,7 @@ for Redis or Voyage. Keep Harness and Attune AI in separate Python environments
 because they require different MCP SDK versions.
 
 To use pipx or a virtual environment, follow the
-[1.9.0 installation steps](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+[1.9.0 installation steps](https://github.com/Smart-AI-Memory/attune-harness/blob/4a05da64388ff0a015da5155a0ed1e3803d59eb9/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
 
 ### Check a local result
 
@@ -70,12 +70,21 @@ Find `attune-harness v1.9.0` in the list. If it's missing, check the install
 output before continuing. Compare the path on the `- attune-harness` line
 with the result of `command -v`. An older version can pass the same demo.
 
-If the paths differ or `command -v` prints nothing, run the demo directly
-from uv's executable directory. This leaves your shell settings unchanged.
+If the paths differ or `command -v` prints nothing, use the full path on the
+`- attune-harness` line under `attune-harness v1.9.0`. Run this command:
 
 ```sh
-tool_bin=$(uv tool dir --bin) && "$tool_bin/attune-harness"
+IFS= read -r harness_executable
 ```
+
+Paste the listed path without quotes and press Enter. Then run:
+
+```sh
+test -x "$harness_executable" && "$harness_executable"
+```
+
+If the listed file is missing or isn't executable, check the install output
+before continuing.
 
 If the paths match, use the short command instead.
 
@@ -239,7 +248,7 @@ or [build in reviewable steps](https://smartaimemory.com/harness/help/goals/#rev
 Each procedure supplies its setup, steps and expected result.
 
 For a complete local example, follow
-[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.9.0/docs/cli-guide.md#complete-your-first-plan-and-build).
+[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/24a633f1db4d98d82b46ea519dd7517a0d3be137/docs/cli-guide.md#complete-your-first-plan-and-build).
 Prepare a small calculator change, inspect the scope and checks, accept the
 current plan, then start the build separately and read its saved evidence.
 The example uses local command participants and makes no model calls.
