@@ -16,7 +16,10 @@ def check_suggestions(payload, *, repository, revision, handled_keys=(), max_att
     if not isinstance(payload,dict) or not isinstance(payload.get('check_runs'),list):
         raise ValueError('Expected a GitHub check_runs REST export')
     runs=payload['check_runs']
-    if type(payload.get('total_count')) is not int or payload['total_count']!=len(runs):
+    total_count = payload.get('total_count')
+    if type(total_count) is not int or total_count < 0:
+        raise ValueError('Expected total_count to be a nonnegative JSON integer')
+    if total_count != len(runs):
         raise ValueError('Incomplete or paginated export; collect all check runs first')
     results=[];seen=set()
     for run in runs:
