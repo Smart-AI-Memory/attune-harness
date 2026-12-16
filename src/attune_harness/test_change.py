@@ -489,7 +489,7 @@ def present_test_task(task: dict) -> dict:
             "value": listed(request["selection"]["changed_files"]),
         },
         {
-            "label": "Selected tests",
+            "label": "Selected test files",
             "value": str(len(request["selection"]["selected"])),
         },
         {
