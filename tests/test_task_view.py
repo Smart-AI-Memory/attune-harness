@@ -620,8 +620,10 @@ def test_saved_tasks_refuses_duplicate_paths_and_marks_copied_owner_unavailable(
     import shutil
     contracts.make(work)
     directory = work[2]["directory"]
-    with pytest.raises(ValueError, match="distinct"):
+    with pytest.raises(ValueError, match="distinct") as refusal:
         task_view.inspect_saved_tasks(directory, [directory / "."])
+    assert "Remove the repeated --include-task argument" in refusal.value.next_action
+    assert "Different paths" in refusal.value.next_action
     clone = directory.parent / "duplicate"
     shutil.copytree(directory, clone)
     entries = task_view.inspect_saved_tasks(directory, [clone])
