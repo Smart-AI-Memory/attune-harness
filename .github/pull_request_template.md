@@ -32,11 +32,14 @@
      the required check/review links. Distinguish pending, failed, skipped
      and unverified. A green CI label is not a merge decision.
 
-     State whether the actual diff is eligible for native auto-merge.
-     This is only for a named, approved, low-risk docs-only PR when GitHub
-     enforces every essential gate. Command, credential and permission
-     guidance needs human review as appropriate. Behavior changes require
-     independent review and Patrick’s merge decision, not native auto-merge.
+     State whether the diff touches `src/` and so needs a recorded review
+     that covers this head before it can enter the merge queue: a review of
+     this head, of a replacement with the same tree and merge base, or of an
+     earlier head plus the docs-only and test-only commits listed since.
+     Command, credential and permission guidance needs human review as
+     appropriate. Naming a PR for the queue is Patrick's merge decision;
+     green checks are not.
 
-     Recheck the exact head, target and gates before acting, then verify
-     any landing. If the target moves, recheck the next PR before merging. -->
+     Recheck the exact head and gates before adding the PR to the queue,
+     then verify the landing. A PR that is only behind its target needs no
+     update: the queue tests it against the target. -->

@@ -4,9 +4,12 @@ How coding agents work together in this repository beyond the rules in
 [AGENTS.md](../AGENTS.md). This file separates what applies today from what is
 only intended, so nobody reads an aspiration as a rule.
 
-## In force, as of 2026-09-21
+## In force, as of 2026-12-17
 
 - [AGENTS.md](../AGENTS.md) is the shared rule for every agent.
+- `main` merges through GitHub's merge queue. The queue runs Qualification on
+  `main` plus the entries ahead of each pull request and merges the commit it
+  tested. The first pull request to land that way was #412, on 2026-12-17.
 - Review is on the honour system. The author of a change does not review it,
   and a change that touches `src/` gets a review from a different model or from
   Patrick before it merges, recorded in the pull request.
@@ -15,6 +18,59 @@ only intended, so nobody reads an aspiration as a rule.
   one agent from another or from Patrick. Branch protection requires a pull
   request and zero approvals. Requiring one approval today would block every
   pull request, because GitHub does not let an account approve its own.
+
+## Planned option, proposed for trial: automatic Copilot code review
+
+Patrick is considering this. It is an intention, not a commitment. The settings
+are his to change, and no agent should change them.
+
+A repository ruleset can request a
+[Copilot code review](https://docs.github.com/en/copilot/concepts/agents/code-review)
+on every pull request, and optionally on every new push. The review comes from
+Copilot's own bot account, not from Patrick's.
+
+What it buys:
+
+- Every pull request gets an independent review whose author GitHub records.
+  An agent cannot write it or forge it.
+- With reviews of new pushes on, a commit added after a review gets its own
+  review automatically, which is the delta pass AGENTS.md requires today.
+
+What it does not settle:
+
+- Which model reviews is not disclosed, so "a different model" cannot be shown.
+  The rule would have to name Copilot code review as the reviewer, by identity.
+- Whether a Copilot approval counts toward required reviews here is untested.
+
+What it costs: each review uses AI credits, and every review of a new push uses
+them again. The organization's billing-source setting decides whether the pull
+request's author or the organization pays; with no saved choice, a licensed
+member's reviews bill the organization. The review's agentic steps also use
+GitHub Actions minutes. Adaptive effort picks Lite, Balanced or Max per pull
+request, up to the maximum allowed in settings; Max costs the most. Automatic
+Adaptive reviews dispatched from December 15 through December 31, 2026 (Pacific
+time) are
+[30% off](https://docs.github.com/en/site-policy/promotional-discount-terms/copilot-code-review-holiday-promotion-2026);
+from January 1, 2027 they bill at the regular rate. GitHub's built-in default
+effort becomes Adaptive on
+[January 14, 2027](https://github.blog/changelog/2026-12-15-copilot-code-review-max-adaptive-security-scans-and-holiday-discount/).
+Decide on the regular rate, not the discount.
+
+Order of operations:
+
+1. Enable automatic review with reviews of new pushes on, draft pull requests
+   off, and a capped maximum effort. Leave required approvals at 0.
+2. Over about ten pull requests that touch `src/`, compare Copilot's findings
+   with the different-model reviews recorded in the same pull requests.
+3. If the comparison holds up, an agent's queue gate can require a Copilot
+   review of the exact head before it queues a `src/` pull request. That is
+   still the honour system, but it checks evidence an agent cannot produce.
+4. Only then consider requiring one approval, and only after checking two
+   separate settings: that Copilot may submit approving reviews, and that
+   those approvals count toward merge requirements for the paths that matter.
+   Confirm both on a throwaway pull request before raising the requirement.
+   Admins are enforced and Patrick cannot approve his own pull requests, so a
+   pull request Copilot does not approve would wait for a new push.
 
 ## Planned option, not scheduled: separate identities and a required approval
 
