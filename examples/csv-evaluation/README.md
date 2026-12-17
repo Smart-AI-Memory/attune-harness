@@ -59,6 +59,13 @@ The output directory contains:
 - `manifest.json`: SHA-256 hashes for retained task files, the final application
   files and the receipt. It excludes itself and is not a digital signature.
 
+Reopen the saved task with **`status`** using its `task/` directory and the
+default JSON output. For a failed check, follow its `evidence.checks` entry's
+`pointer` into `task/record.json`. Read the pointed result's `stdout` as JSON
+to find the case ID and the failed keys under `checks`. A lower number of
+failed cases can still include a new privacy or filter failure. Keep the
+failed trial's receipt, and require every protected check to pass.
+
 The oracle freezes expected row IDs for six cases in each export scope. It checks
 filtering before pagination, row order, exact allowed columns/values, private-note
 exclusion, quoting, multiline Unicode, partial/empty pages and empty results.
