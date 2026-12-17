@@ -561,7 +561,12 @@ def inspect_saved_tasks(directory, additional, *, continuation=None):
     """Explicit directories only; no task discovery or side effects."""
     paths = [Path(directory), *map(Path, additional)]
     if len(paths) > MAX_SAVED_TASKS:
-        raise ValueError("Saved Tasks supports at most 20 explicitly supplied directories")
+        error = ValueError(f"Saved Tasks supports at most {MAX_SAVED_TASKS} explicitly supplied directories")
+        error.next_action = (
+            f"Use at most {MAX_SAVED_TASKS} directories per report, including the primary task. "
+            "Remove repeated --include-task arguments or split the tasks into smaller reports."
+        )
+        raise error
     if len({path.resolve() for path in paths}) != len(paths):
         error = ValueError("Saved Tasks directories must be distinct")
         error.next_action = (
