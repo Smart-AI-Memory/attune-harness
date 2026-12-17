@@ -1,23 +1,24 @@
 # Shepherd
 
-Say **“Queue #222”** (or the older **“Shepherd #222”**) to ask the agent to bring
-that pull request through the merge queue to a verified merge. Name several
-pull requests to queue them as one batch: **“Queue #222, #223, #224”**.
+Review the proposed heads and target in the agent's handoff. Say **“Queue #222”**
+to approve one pull request or **“Queue #222, #223, #224”** to approve a batch.
+Asking for a readiness check does not approve a merge.
 
-Naming the pull requests is the merge decision for that set, once. A pull request
-that touches `src/` enters the queue only with a recorded review that covers its
-head, as the [repository rules](../../AGENTS.md) define.
+Approval covers those exact heads once. A pull request that touches `src/`
+needs a recorded independent review. Automatic Copilot reviews are optional.
 
 - **Outcome:** each named PR is merged and verified, or a specific blocker is reported.
 - **Autonomy:** check the gates, add each PR to the merge queue in order, watch it
   and record the landing, without asking again for routine steps. The agent does
   not rebase, re-sign or rewrite commits, and does not update a branch only
   because it is behind `main`.
-- **Stop:** a conflict, a missing review, an unsigned commit, or a queue failure
-  that is not a named environment or known intermittent failure. A PR the queue
-  removes is added back at most once.
-- **Proof:** report each PR's queued head, merge commit and the run that tested it,
-  with the evidence in the PR.
+- **Stop:** a changed head, an unexpected target change, a conflict, a missing
+  review, an unresolved thread, an unsigned commit or a failed gate. Only a
+  documented environment failure or known unrelated intermittent test allows
+  one retry of the same head.
+- **Proof:** report each PR's queued head, successful queue run, signed merge
+  commit and matching tree. Check that the commit is on `main`, even if a
+  later PR has already landed.
 
 The [repository rules](../../AGENTS.md) define the gates. After an interruption,
 inspect the PR's queue state before continuing.

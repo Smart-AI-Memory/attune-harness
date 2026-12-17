@@ -179,14 +179,14 @@ The article explains the approach; it does not override this repository's rules.
   checks separately. Unknown is not a pass. Record any review required by the
   repository for that diff. Being behind the target is not a blocker: the
   merge queue tests the pull request against the target.
-- Keep three distinct facts: the checks passed, the PR is ready, and the PR is
-  in the merge queue. Show the repository's merge-queue setting separately
-  from the PR's queue state. Link to the setting for Patrick to inspect;
-  never change it from a PR decision.
-- A decision names the repository, PR, operation and exact head. Recheck that
-  binding and the gates immediately before acting; if the head or a required
-  gate changes, stop and show what changed. After a merge, verify the landing
-  commit.
+- Report checks, readiness, queue membership and native auto-merge separately.
+  Show the repository's auto-merge setting separately from the PR's enrolled
+  state. Link to the setting for Patrick to inspect; never change it from a
+  PR decision.
+- Record the repository, operation, ordered PRs, exact heads and current
+  `main` revision for Patrick's decision. Recheck them and the gates before
+  each enqueue. Stop if a head or required gate changes, or if `main` moves
+  other than by verified landings earlier in that approved batch.
 
 - `main` is the only place agents' work meets. Get there by pull request,
   through the merge queue.
@@ -196,8 +196,7 @@ The article explains the approach; it does not override this repository's rules.
   ahead of it, and merges the commit it tested. Never bypass it with an admin
   merge.
 - Do not update a branch only because it is behind `main`. The queue tests
-  the combination, and an update reruns the full matrix for nothing. Update a
-  branch only to resolve a conflict.
+  the combination without another push to the reviewed branch.
 - `main` requires signed commits. GitHub signs the squash commit it creates,
   so what lands on `main` is signed either way. Sign your branch commits if you
   can. If you cannot, say so in the pull request rather than assuming you are
@@ -228,30 +227,26 @@ The article explains the approach; it does not override this repository's rules.
   duplicate it leaves is cosmetic), or push again. Listening for `edited`
   would rerun the whole qualification on every title change, which is the
   wrong trade; the habit is cheaper.
-- Merging is Patrick's, with one delegation: **"Queue #A, #B, #C"**. The older
-  forms, "Shepherd #A" and "merge it when green", mean the same. Naming the
-  pull requests is his merge decision for exactly that set, once; a go for one
-  set is not a go for the next. The agent then does the rest without asking
-  again:
-  1. For each named pull request, read the current head and confirm: open, not
-     a draft, no conflicts, every commit signature verified, every check on
-     the head settled with none pending or failed, and, if it touches `src/`,
-     a recorded review that covers every change on the head under the review
-     rules above.
-  2. Add the pull requests to the merge queue in the order named. Do not
-     rebase, re-sign or rewrite a commit to get it there. A pull request that
-     needs any of that, or has a conflict, is reported and waits; a conflict
-     is never resolved inside the delegation (ratified after the 2026-09-22
-     retro, when a background chain rewrote the platform selection and the
-     changelog on its own).
-  3. Watch the queue, and record each merge commit as it lands.
-  4. If the queue removes a pull request, read the failure. Add it back once
-     only when the failure is confined to the environment or a known
-     intermittent test unrelated to the change; name the test and link the
-     run in the pull request. Report anything else, or a second failure, and
-     wait. A fix that changes `src/` or an assertion is never an environment
-     fix: it changes what the tests prove. If a later queued pull request
-     depends on the removed one, remove it too.
+- Merging is Patrick's. **"Queue #A, #B, #C"** approves the named PRs at
+  the heads in the handoff, once. A request to inspect or prepare them is
+  not approval. For one PR or a batch:
+  1. Confirm each PR is open, not a draft, targets `main` and has no
+     conflicts. Verify every commit signature. Wait for all checks to
+     settle with no failures and all required checks passing. Read review
+     findings, not just check results. Stop for unresolved threads, requested
+     changes or missing review evidence. An automated review is optional
+     and does not by itself prove a different model reviewed the change.
+  2. Enqueue independent PRs in the approved order. Pin each request to the
+     approved head with `expectedHeadOid`. If a PR depends on another, wait
+     for that landing and verify it first. Do not rebase, re-sign, rewrite
+     commits or resolve conflicts under this delegation.
+  3. Verify each landing against the successful merge group. Record the PR
+     head, group run, signed merge commit and matching tree.
+  4. If the queue removes a PR, stop and inspect the reason. Retry the same
+     head once only after rechecking the gates and documenting a confirmed
+     environment failure or a known intermittent test unrelated to the
+     change. Link the run in the PR. A code or assertion change is not a
+     retry. Report any other removal or a second failure and wait.
 - The queue builds each squash commit from the branch's commit messages and
   cannot edit it. The review lives in the pull request body, which the squash
   title links by number. Do not rewrite a reviewed commit only to cite its
@@ -261,12 +256,10 @@ The article explains the approach; it does not override this repository's rules.
   branch of an open pull request closes it. The repository deletes a head
   branch when its pull request merges. Local copies of squash-merged branches
   need `-D`, after comparing the tip to the merged head.
-- Nothing enforces the review rule. Every agent here acts through Patrick's
-  one GitHub account, so GitHub cannot tell author from reviewer, and
-  requiring an approval would block every pull request. It is on your honour. The enforced
-  alternative is recorded in
-  [the collaboration plan](docs/agent-collaboration-plan.md); it is planned,
-  not in force, and not yours to set up.
+- GitHub cannot distinguish agents using Patrick's account. The independent
+  review rule still relies on the recorded evidence. Separate identities in
+  [the collaboration plan](docs/agent-collaboration-plan.md) are a proposal,
+  not a setting for agents to change.
 - Workflows must run from `main`. Do not write a trigger that names your own
   branch, and do not freeze a gate to a branch's identity.
 
