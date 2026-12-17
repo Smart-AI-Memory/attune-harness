@@ -14,6 +14,8 @@ on:
   push:
     branches: [main, 'release/**']
   pull_request:
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions:
@@ -38,8 +40,8 @@ jobs:
   # merge. For the same reason this workflow has no `paths` filter:
   # `Qualification` must always report.
   #
-  # Only pull requests skip. Pushes and dispatches always qualify in full, so
-  # every commit on main has a real run. The release gate reads only those.
+  # Only pull requests skip. Merge groups qualify the combined queued commit
+  # in full. The release gate still reads only push and dispatch runs.
   changes:
     name: Classify change
     runs-on: ubuntu-latest
