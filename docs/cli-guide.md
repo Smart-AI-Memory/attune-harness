@@ -1443,3 +1443,16 @@ Keep the same local dependency environment for both runs. The retained file
 hashes identify bytes, and the CLI records the decision supplied by its caller.
 Independent review of the test design, reviewer identity, untracked external
 services and behavior outside those checks requires separate evidence.
+
+### Recover when a protected test changes
+
+Keep the original Test tasks and review. If a trusted test writes scratch
+files, use pytest’s `tmp_path` fixture to keep them outside the captured
+project. If you cannot explain a file in the capture, stop and inspect its
+source before rerunning.
+
+When you change a protected test or its runner settings, run
+[**Test**](#test-this-change) again on both the original and proposed
+implementations. Use the same revised test and interpreter for both runs,
+with a new task directory for each. Start a separate measured review with the
+fresh baseline and assess the fresh candidate before recording a decision.
