@@ -1453,6 +1453,7 @@ source before rerunning.
 
 When you change a protected test or its runner settings, run
 [**Test**](#test-this-change) again on both the original and proposed
-implementations. Use the same revised test and interpreter for both runs,
-with a new task directory for each. Start a separate measured review with the
-fresh baseline and assess the fresh candidate before recording a decision.
+implementations. Use the same revised test, interpreter, and runner settings
+for both runs, with a new task directory for each. Start a separate measured
+review with the fresh baseline and assess the fresh candidate before recording
+a decision.
