@@ -93,7 +93,14 @@ class OpenAIExchange:
             if result.failure or result.returncode != 0:
                 if result.failure in ('not_found', 'launch_failed', 'cancelled_before_start'):
                     receipt['dispatch_outcome'] = 'not_started'
-                raise NativeError('OpenAI request did not deliver a validated result',
+                detail = 'OpenAI request did not deliver a validated result'
+                if result.failure is None and result.returncode == 2:
+                    # The worker emits only these fixed markers. Never retain raw stderr.
+                    detail = {
+                        'openai_http_error': 'OpenAI returned an HTTP error. Dispatch and billing remain unconfirmed.',
+                        'openai_transport_error': 'The OpenAI worker reported a transport error. Dispatch and billing remain unconfirmed.',
+                    }.get(result.stderr, detail)
+                raise NativeError(detail,
                                   failure=result.failure or 'nonzero_exit',
                                   process_stopped=result.returncode is not None)
             value = _redact(_json(result.stdout.replace(key, '[redacted]')), key)

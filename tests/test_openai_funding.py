@@ -193,6 +193,36 @@ def test_missing_api_authority_retains_prepared_refusal_and_can_be_freshly_autho
     assert done['events'][0]['funding_history'][0]['api_authorized'] is False
 
 
+@pytest.mark.parametrize('stderr, detail', [
+    ('openai_http_error', 'OpenAI returned an HTTP error.'),
+    ('openai_transport_error', 'The OpenAI worker reported a transport error.'),
+    ('openai_http_error\nraw provider error ' + KEY, 'OpenAI request did not deliver a validated result'),
+])
+def test_worker_failure_keeps_only_fixed_diagnostic(tmp_path, api, monkeypatch, stderr, detail):
+    from attune_harness import openai_exchange
+
+    directory, prepared = prepare(tmp_path)
+    calls = []
+
+    def failed_worker(argv, raw, **kwargs):
+        calls.append(argv)
+        return ProcessResult(tuple(argv), 2, 'raw provider response ' + KEY, stderr)
+
+    monkeypatch.setattr(openai_exchange, 'invoke', failed_worker)
+    record = consultation.run(directory, prepared['contract_digest'], allow_external=True, allow_api_spend=True)
+    event = record['events'][0]
+    error = event['result']['error']
+    assert record['status'] == 'failed' and len(calls) == 1
+    assert error['failure'] == 'nonzero_exit' and error['detail'].startswith(detail)
+    assert event['funding']['dispatch_outcome'] == 'unknown'
+    path = directory / 'record.json'
+    saved_bytes = path.read_bytes()
+    observed = consultation.load(directory)['events'][0]
+    assert observed['result']['error'] == error and observed['funding']['dispatch_outcome'] == 'unknown'
+    assert path.read_bytes() == saved_bytes
+    assert KEY not in canonical(record) and b'raw provider' not in saved_bytes
+
+
 def test_roundtable_resume_requires_fresh_authority_for_remaining_calls(tmp_path, api):
     directory, prepared = prepare(tmp_path, second=True, rounds=2)
     first = consultation.run(directory, prepared['contract_digest'], allow_external=True,
