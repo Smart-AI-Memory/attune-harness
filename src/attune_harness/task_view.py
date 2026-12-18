@@ -597,7 +597,12 @@ def inspect_saved_tasks(directory, additional, *, continuation=None):
                 raise
             entries.append({"directory": str(path.resolve()), "error": str(exc)})
     if len(json.dumps(entries, ensure_ascii=False).encode()) > MAX_SAVED_TASK_BYTES:
-        raise ValueError("Saved Tasks exceeds the 2 MiB collection limit")
+        error = ValueError("Saved Tasks exceeds the 2 MiB collection limit")
+        error.next_action = (
+            "Use fewer --include-task arguments to split the tasks into smaller reports. "
+            "Save each report under a different filename."
+        )
+        raise error
     return entries
 
 
