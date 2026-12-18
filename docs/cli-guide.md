@@ -1425,6 +1425,14 @@ release uses its own workflow.
    work. If you cannot confirm the folder or the review, stop before
    recording a decision.
 
+   If `all_protected_checks_passed` is `false`, stop before recording
+   `accept`. A lower failure count can include a newly failing check.
+   Compare the failed test IDs in the two saved `stdout.txt` artifacts.
+   Resolve each artifact path from its `baseline.directory` or
+   `candidate.directory`, and check its byte count and SHA-256 against
+   the corresponding `artifacts` entry before relying on it. Keep both
+   captured Test directories unchanged.
+
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
 
