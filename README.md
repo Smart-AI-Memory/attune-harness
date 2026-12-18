@@ -252,6 +252,10 @@ For a complete local example, follow
 Prepare a small calculator change, inspect the scope and checks, accept the
 current plan, then start the build separately and read its saved evidence.
 The example uses local command participants and makes no model calls.
+When you select the trusted Python environment for the example, save the
+absolute interpreter path you use for `--interpreter` and its SHA-256 in your
+private project notes. Use that value if you need to verify the interpreter
+before continuing a saved draft.
 
 ### Preview a task from the command line
 
