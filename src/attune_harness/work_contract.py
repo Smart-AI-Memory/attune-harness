@@ -209,16 +209,20 @@ def _validate_tasks(tasks, scope):
         bounded_text(task["objective"], "task objective")
         for key in ("dependencies", "outputs", "checks"):
             _texts(task[key], key)
-        if (
-            task["id"] in seen
-            or set(task["dependencies"]) - seen
-            or not task["checks"]
-            or set(task["outputs"]) - set(scope)
-        ):
-            raise ValueError(
-                "Tasks need unique IDs, preceding dependencies, scoped outputs and checks"
-            )
-        seen.add(task["id"])
+        task_id = task["id"]
+        if task_id in seen:
+            raise ValueError(f"Duplicate task ID {task_id!r}")
+        for dependency in task["dependencies"]:
+            if dependency not in seen:
+                raise ValueError(
+                    f"Task {task_id!r} dependency {dependency!r} must name an earlier task"
+                )
+        if not task["checks"]:
+            raise ValueError(f"Task {task_id!r} needs at least one check")
+        for output in task["outputs"]:
+            if output not in scope:
+                raise ValueError(f"Task {task_id!r} output {output!r} is outside the intent scope")
+        seen.add(task_id)
 
 
 def _validate_request(request):
