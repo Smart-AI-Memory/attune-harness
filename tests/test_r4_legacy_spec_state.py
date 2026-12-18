@@ -780,3 +780,16 @@ def test_the_explicit_path_converts_exactly_as_the_implicit_one(work, tmp_path, 
     assert envelope_a["tasks"] == envelope_b["tasks"]
     assert sorted(envelope_a) == sorted(envelope_b)  # the envelope's keys do not change
     assert not (implicit / RECEIPTS).exists() and (explicit / RECEIPTS).is_file()
+
+
+def test_return_briefing_points_to_conversion_history_only_for_external_import(work, tmp_path, capsys):
+    inside = work[0] / EXTERNAL.name
+    shutil.copyfile(EXTERNAL, inside)
+    for name, plan, flags in (("implicit", inside, []), ("explicit", EXTERNAL, ["--allow-outside-project"])):
+        directory, (code, _) = imported(work, tmp_path, capsys, plan, *flags, name=name)
+        assert code == 0
+        assert main(["status", str(directory), "--format", "markdown"]) == 0
+        briefing = capsys.readouterr().out.replace("\\", "")
+        assert ("Conversion receipt location" in briefing) == bool(flags)
+        if flags:
+            assert RECEIPTS in briefing
