@@ -186,7 +186,7 @@ The article explains the approach; it does not override this repository's rules.
 - Record the repository, operation, ordered PRs, exact heads and current
   `main` revision for Patrick's decision. Recheck them and the gates before
   each enqueue. Stop if a head or required gate changes, or if `main` moves
-  other than by verified landings earlier in that approved batch.
+  other than by a verified landing in that approved order.
 
 - `main` is the only place agents' work meets. Get there by pull request,
   through the merge queue.
@@ -236,13 +236,26 @@ The article explains the approach; it does not override this repository's rules.
      findings, not just check results. Stop for unresolved threads, requested
      changes or missing review evidence. An automated review is optional
      and does not by itself prove a different model reviewed the change.
-  2. Enqueue independent PRs in the approved order. Pin each request to the
-     approved head with `expectedHeadOid`. If a PR depends on another, wait
-     for that landing and verify it first. Do not rebase, re-sign, rewrite
-     commits or resolve conflicts under this delegation.
-  3. Verify each landing against the successful merge group. Record the PR
-     head, group run, signed merge commit and matching tree.
-  4. If the queue removes a PR, stop and inspect the reason. Retry the same
+  2. Before starting, require an empty merge queue and the target revision
+     named in the decision. If another PR is in the queue, do not join it or
+     dequeue it; wait for an empty queue, then obtain a fresh decision if
+     `main` moved. Enqueue only the first approved PR, pinning its head with
+     `expectedHeadOid`. Confirm it is the sole queue entry. Never enqueue a
+     later PR while an earlier one is pending.
+  3. While a PR is queued, recheck its head, reviews, unresolved threads,
+     checks, queue entries and merge state. If a new requested-changes review,
+     unresolved thread, changed head, failed gate or unexpected queue entry
+     appears, immediately dequeue this batch's pending PR, confirm its removal
+     and stop. Do not dequeue another contributor's entry. A queue race can
+     complete a merge before a stop takes effect; if that happens, report the
+     unexpected landing and stop without advancing the batch.
+  4. Proceed only after the current PR has merged. Verify its signed merge
+     commit and successful merge-group run against the tested tree. Confirm
+     that it is on `main` and that the queue is empty; use that verified
+     landing as the next target. Recheck the next exact head and every gate,
+     then enqueue only that PR. Record each head, group run, signed landing
+     and matching tree.
+  5. If the queue removes a PR, stop and inspect the reason. Retry the same
      head once only after rechecking the gates and documenting a confirmed
      environment failure or a known intermittent test unrelated to the
      change. Link the run in the PR. A code or assertion change is not a

@@ -8,8 +8,13 @@ only intended, so nobody reads an aspiration as a rule.
 
 - [AGENTS.md](../AGENTS.md) is the shared rule for every agent.
 - Patrick approves the exact heads in a [queue handoff](journeys/shepherd.md).
-  GitHub runs Qualification on each pull request combined with `main` and
-  earlier queue entries. The agent verifies the resulting commits on `main`.
+  The agent queues one at a time, verifies its landing, then rechecks `main`
+  and the empty queue before proceeding. GitHub runs Qualification on the
+  pull request combined with `main`.
+- If another pull request is in the queue, wait; never add an approved entry
+  behind an unapproved one. While waiting, monitor review findings and queue
+  state; dequeue this batch's pending entry and stop if a blocker or unexpected
+  entry appears.
 - Review is on the honour system. The author of a change does not review it,
   and a change that touches `src/` gets a review from a different model or from
   Patrick before it merges, recorded in the pull request.

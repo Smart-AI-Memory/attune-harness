@@ -8,12 +8,15 @@ Approval covers those exact heads once. A pull request that touches `src/`
 needs a recorded independent review. Automatic Copilot reviews are optional.
 
 - **Outcome:** each named PR is merged and verified, or a specific blocker is reported.
-- **Autonomy:** check the gates, add each PR to the merge queue in order, watch it
-  and record the landing, without asking again for routine steps. The agent does
-  not rebase, re-sign or rewrite commits, and does not update a branch only
-  because it is behind `main`.
-- **Stop:** a changed head, an unexpected target change, a conflict, a missing
-  review, an unresolved thread, an unsigned commit or a failed gate. Only a
+- **Autonomy:** check the gates and queue one approved PR at a time. Recheck
+  reviews and queue contents while it waits. After its verified landing, check
+  the now-empty queue and new target before queueing the next approved PR.
+  Do not rebase, re-sign, rewrite commits or join another contributor's queue.
+- **Stop:** a nonempty queue before starting, a changed head or target, a
+  conflict, new review blockers, an unexpected queue entry, an unsigned commit
+  or a failed gate. If any appears while this batch is queued, dequeue this
+  batch's pending PR, confirm removal and stop. A queue race can merge before
+  removal takes effect; report that landing and do not advance. Only a
   documented environment failure or known unrelated intermittent test allows
   one retry of the same head.
 - **Proof:** report each PR's queued head, successful queue run, signed merge

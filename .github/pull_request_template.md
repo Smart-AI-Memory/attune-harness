@@ -39,6 +39,8 @@
      independent review and Patrick’s merge decision, not native auto-merge.
 
      For `src/`, record who reviewed the change, the reviewed SHA, findings
-     and any follow-up commits. Check outstanding review threads. Recheck
-     the approved head, target and gates before queueing. Record the queue
-     run and verify the landed tree. Being behind alone needs no push. -->
+     and any follow-up commits. Check outstanding review threads. Start only
+     with an empty merge queue, enqueue one approved PR at a time, and recheck
+     reviews while it waits. Dequeue this batch's pending entry and stop if
+     a blocker or unexpected entry appears. Verify each landing and the empty
+     queue before proceeding. Being behind alone needs no push. -->
