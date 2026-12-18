@@ -6,8 +6,10 @@ verb both ways on one fixture.
 """
 # qualify: platform
 
+import html
 import json
 import os
+from pathlib import Path
 import subprocess
 import sys
 
@@ -62,6 +64,39 @@ def test_markdown_without_text_renders_status_error_and_next_action():
                      'next_action': 'Run init'})
     assert text.splitlines() == ['## task-intake', '', '**Status:** failed', '',
                                  '**Refused (ValueError):** No participant registry', '', '**Next:** Run init']
+
+
+def test_legacy_review_status_names_the_record_it_opened(tmp_path, capsys, monkeypatch):
+    from attune_harness.review_store import checkpoint_digest
+
+    tmp_path = tmp_path.resolve()
+    fixture = Path(__file__).parent / 'fixtures/compat-1.0/files/review-completed/record.json'
+    legacy = json.loads(fixture.read_bytes())
+    opened_dir = tmp_path / 'copied review'
+    opened_dir.mkdir()
+    opened = opened_dir / 'record.json'
+    historical_dir = tmp_path / 'historical location'
+    historical_dir.mkdir()
+    historical = historical_dir / 'record.json'
+    legacy['record_path'] = str(historical)
+    other = dict(legacy, run_id='different-review')
+    other['checkpoint_digest'] = checkpoint_digest(other)
+    historical.write_text(json.dumps(other), encoding='utf-8')
+    legacy['checkpoint_digest'] = checkpoint_digest(legacy)
+    opened.write_text(json.dumps(legacy), encoding='utf-8')
+    frozen = opened.read_bytes(), historical.read_bytes()
+
+    monkeypatch.chdir(tmp_path)
+    argv = ['status', opened_dir.name]
+    assert main(argv) == 0
+    assert json.loads(capsys.readouterr().out) == legacy
+    for output_format in ('markdown', 'html'):
+        assert main([*argv, '--format', output_format]) == 0
+        rendered = html.unescape(capsys.readouterr().out)
+        assert f'**Opened record:** {opened}' in rendered
+        assert f'**Historical record path:** {historical}' in rendered
+        assert '**Saved record:**' not in rendered
+    assert (opened.read_bytes(), historical.read_bytes()) == frozen
 
 
 def test_plan_refusal_keeps_its_exit_code(tmp_path, capsys):
