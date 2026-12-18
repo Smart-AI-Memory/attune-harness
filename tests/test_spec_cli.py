@@ -1,5 +1,6 @@
 """Intake form and presentation seams have no legacy provider dependency."""
 # qualify: platform
+from html import unescape
 import io
 import json
 from pathlib import Path
@@ -40,6 +41,18 @@ def test_compose_collision_and_presenters(tmp_path,monkeypatch,capsys):
         assert expected in capsys.readouterr().out
     assert main(['spec','present','result','--plan',str(plan),'--task','1','--test-run',str(tmp_path/'absent')])==2
     assert not capsys.readouterr().out
+
+
+def test_redirected_cp1252_task_detail_preserves_path(tmp_path, monkeypatch):
+    plan = tmp_path / 'plan.md'
+    plan.write_text('<task id="1"><objective>résumé € / 東京</objective></task>', encoding='utf-8')
+    with io.TextIOWrapper(io.BytesIO(), encoding='cp1252', errors='strict') as stream:
+        monkeypatch.setattr('sys.stdout', stream)
+        assert main(['spec', 'present', 'task', '--plan', str(plan), '--task', '1']) == 0
+        stream.flush()
+        markdown = stream.buffer.getvalue().decode('cp1252')
+        assert 'résumé €' in markdown
+        assert '**Objective:** résumé € / 東京' in unescape(markdown)
 
 
 from test_connected_journey import journey  # noqa: F401

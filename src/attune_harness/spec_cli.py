@@ -63,7 +63,12 @@ def execute(args):
                 task = matches[0]
                 if args.view=='task':
                     if args.test_run: raise ValueError('--test-run is only valid with result')
-                    print(present.present_task_detail(task))
+                    detail = present.present_task_detail(task)
+                    try:
+                        print(detail)
+                    except UnicodeEncodeError:
+                        # CommonMark resolves numeric references to the original characters.
+                        print(detail.encode(sys.stdout.encoding, 'xmlcharrefreplace').decode(sys.stdout.encoding))
                 else:
                     if not args.test_run: raise ValueError('--test-run is required for result')
                     from .spec_handoff import bind_test_evidence
