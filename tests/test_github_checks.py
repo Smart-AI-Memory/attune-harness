@@ -33,3 +33,11 @@ def test_wrong_or_incomplete_exports_rejected(mutation):
     if mutation=='missing_app':p['check_runs'][0]['app']={}
     if mutation=='nonterminal_conclusion':p['check_runs'][0]['status']='queued'
     with pytest.raises(ValueError):check(p)
+
+
+@pytest.mark.parametrize('invalid_count', [True, 1.0, -1, None])
+def test_invalid_count_explains_the_required_type(invalid_count):
+    export = payload()
+    export['total_count'] = invalid_count
+    with pytest.raises(ValueError, match='nonnegative JSON integer'):
+        check(export)
