@@ -62,9 +62,12 @@ The output directory contains:
 Reopen the saved task with **`status`** using its `task/` directory and the
 default JSON output. For a failed check, follow its `evidence.checks` entry's
 `pointer` into `task/record.json`. Read the pointed result's `stdout` as JSON
-to find the case ID and the failed keys under `checks`. A lower number of
-failed cases can still include a new privacy or filter failure. Keep the
-failed trial's receipt, and require every protected check to pass.
+first. An import-time failure can produce a top-level `error` with no `cases`;
+inspect that error instead of looking for a case ID. If `cases` is present,
+find each failed case by its `case` ID and look for `false` values under
+`checks`. A lower number of failed cases can still include a new privacy or
+filter failure. Keep the failed trial's receipt, and require every protected
+check to pass.
 
 The oracle freezes expected row IDs for six cases in each export scope. It checks
 filtering before pagination, row order, exact allowed columns/values, private-note
