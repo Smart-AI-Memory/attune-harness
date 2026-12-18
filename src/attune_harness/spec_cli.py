@@ -54,7 +54,14 @@ def execute(args):
             state = read_state(content, str(args.plan))
             if args.view in ('tasks','progress'):
                 if args.task or args.test_run: raise ValueError('This view does not take --task or --test-run')
-                if args.view=='tasks': print(present.present_tasks(tasks,state))
+                if args.view == 'tasks':
+                    table = present.present_tasks(tasks, state)
+                    try:
+                        print(table)
+                    except UnicodeEncodeError:
+                        # Markdown readers render numeric references as the original text.
+                        encoding = sys.stdout.encoding
+                        print(table.encode(encoding, 'xmlcharrefreplace').decode(encoding))
                 else: print(present.format_progress_bar(len(state.completed) if state else 0,len(tasks)))
             else:
                 if not args.task: raise ValueError('--task is required for task/result')
