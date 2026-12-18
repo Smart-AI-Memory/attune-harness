@@ -974,6 +974,30 @@ and validates it before writing. It does not run the probe. The repair starts
 from a failing test and ends when the probe passes. This journey runs in CI
 as printed, with the example participants in `examples/starter/`.
 
+Run the two commands separately. The second command as printed accepts the
+repair and starts the local probe and example participants in the same
+invocation. It can change `calc.py`.
+
+To review the scope and frozen probe first, run the second command without
+`--accept` and `--allow-external`. The command saves a draft and exits 1 while
+it waits for acceptance. Read the preview and use
+`attune-harness status TASK_DIR` to reopen the same draft. Stop there if
+you're still deciding.
+
+If you decide to run that draft, copy the preview's `submission` object to a
+separate JSON file outside the checkout. Keep its answers and checkpoint.
+Set `accepted` and `permissions.external` to `true` for the local example.
+Keep `permissions.provider` set to `false`. Submit the response to the same
+task directory. This starts the repair.
+
+```sh
+attune-harness fix --task-dir ~/harness-tasks/starter-fix \
+  --task-response /path/to/response.json
+```
+
+Use `attune-harness status TASK_DIR` to inspect the saved result. Check the
+probe results and the change to `calc.py`.
+
 <!-- journey: fix-starter -->
 ```sh
 attune-harness init --for fix --project "/path/to/repo" --scope calc.py \
