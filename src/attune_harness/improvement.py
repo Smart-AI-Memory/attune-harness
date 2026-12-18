@@ -144,7 +144,7 @@ def update(directory, checkpoint, *, candidate=None, decision=None, reason=None)
                 raise ValueError("Use a distinct captured implementation from the same project")
             if measured["controls"] != baseline["controls"]:
                 runner = baseline_controls["runner"] | {"interpreter": controls["runner"]["interpreter"]}
-                if controls == baseline_controls | {"runner": runner}:
+                if measured["controls"] == digest(baseline_controls | {"runner": runner}):
                     raise ValueError(
                         "The Test interpreter path changed. Open the baseline Test with attune-harness status "
                         "and check its command interpreter. If that interpreter is still suitable, use it to "
