@@ -213,3 +213,19 @@ def test_artifact_publication_requires_real_project_plan(tmp_path, case):
         assert not result['success']
         assert scope.host.get(opened['workspace_id']).state.stage == 'creating'
     asyncio.run(run())
+
+
+def test_workspace_rejects_explicit_empty_participant(tmp_path, capsys, monkeypatch):
+    from attune_harness.cli import main
+
+    async def unexpected_start(*args, **kwargs):
+        pytest.fail("Mixed arguments must be rejected before workspace startup")
+
+    monkeypatch.setattr(m, "serve", unexpected_start)
+    state = tmp_path / "state"
+    assert main(["mcp-serve", "--workspace", "--participant", "",
+                 "--state-dir", str(state)]) == 2
+    streams = capsys.readouterr()
+    assert not streams.out
+    assert "Workspace mode cannot use retrieval profile arguments" in streams.err
+    assert not state.exists()
