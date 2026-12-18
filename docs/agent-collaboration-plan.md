@@ -4,17 +4,25 @@ How coding agents work together in this repository beyond the rules in
 [AGENTS.md](../AGENTS.md). This file separates what applies today from what is
 only intended, so nobody reads an aspiration as a rule.
 
-## In force, as of 2026-09-21
+## In force, as of 2026-12-17
 
 - [AGENTS.md](../AGENTS.md) is the shared rule for every agent.
+- Patrick approves the exact heads in a [queue handoff](journeys/shepherd.md).
+  The agent queues one at a time, verifies its landing, then rechecks `main`
+  and the empty queue before proceeding. GitHub runs Qualification on the
+  pull request combined with `main`.
+- If another pull request is in the queue, wait; never add an approved entry
+  behind an unapproved one. While waiting, monitor review findings and queue
+  state; dequeue this batch's pending entry and stop if a blocker or unexpected
+  entry appears.
 - Review is on the honour system. The author of a change does not review it,
   and a change that touches `src/` gets a review from a different model or from
   Patrick before it merges, recorded in the pull request.
-- Nothing enforces that. Every agent acts through Patrick's single GitHub
-  account, which is the repository's only collaborator, so GitHub cannot tell
-  one agent from another or from Patrick. Branch protection requires a pull
-  request and zero approvals. Requiring one approval today would block every
-  pull request, because GitHub does not let an account approve its own.
+- Agents share one GitHub account. Branch protection requires a pull request
+  and zero approvals. An account cannot approve its own pull requests.
+- The queue does not require automatic Copilot reviews. If a review appears,
+  check its findings against the change. A successful reviewer job does not
+  show that the findings were resolved or authorize a merge.
 
 ## Planned option, not scheduled: separate identities and a required approval
 

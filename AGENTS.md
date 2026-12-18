@@ -173,37 +173,37 @@ The article explains the approach; it does not override this repository's rules.
   own disposition and name every additional blocker. Preparing a repair does
   not authorize a branch update, a workflow dispatch, or a merge.
 - Before asking for a merge decision, read GitHub's current target branch and
-  the exact PR head. Confirm its state, conflicts and whether it is current
-  with the target; verify the full PR commit range when signatures are
-  required; and match required checks to the checked head and expected app
-  where pinned. Show pending, failed and skipped checks separately. Unknown
-  is not a pass. Record any review required by the repository for that diff.
-- Keep three distinct facts: the checks passed, the PR is ready, and
-  auto-merge is enabled. Show the repository's auto-merge setting separately
-  from the PR's enrolled state. Link to the setting for Patrick to inspect;
-  never change it from a PR decision.
-- A decision names the repository, PR, operation, exact head and target
-  revision. Recheck that binding and the gates immediately before acting;
-  if either revision or a required gate changes, stop and show what changed.
-  After a merge, verify the landing commit and recheck the next PR against
-  the new target.
+  the exact PR head. Confirm its state and conflicts; verify the full PR
+  commit range when signatures are required; and match required checks to the
+  checked head and expected app where pinned. Show pending, failed and skipped
+  checks separately. Unknown is not a pass. Record any review required by the
+  repository for that diff. Being behind the target is not a blocker: the
+  merge queue tests the pull request against the target.
+- Report checks, readiness, queue membership and native auto-merge separately.
+  Show the repository's auto-merge setting separately from the PR's enrolled
+  state. Link to the setting for Patrick to inspect; never change it from a
+  PR decision.
+- Record the repository, operation, ordered PRs, exact heads and current
+  `main` revision for Patrick's decision. Recheck them and the gates before
+  each enqueue. Stop if a head or required gate changes, or if `main` moves
+  other than by a verified landing in that approved order.
 
-- `main` is the only place agents' work meets. Get there by pull request.
-- Branch protection decides what merges: required checks, and the branch up to
-  date with `main`. Never bypass it with an admin merge. If a pull request is
-  behind, update the branch and wait for the checks to run again.
-- Because of that, every merge marks the other open pull requests behind.
-  Merge the code pull request first and the documentation-only ones after it,
-  one straight after another, so each pays for one short update rather than a
-  full matrix. A merge queue would do this automatically, but the workflows
-  would first have to run on `merge_group` events; that is not set up.
-  `scripts/merge_when_green.sh` is the gate as a script.
+- `main` is the only place agents' work meets. Get there by pull request,
+  through the merge queue.
+- Branch protection and the merge queue decide what merges. A pull request
+  enters the queue once its own required checks pass. The queue then runs
+  Qualification (on `merge_group` events) against `main` plus every entry
+  ahead of it, and merges the commit it tested. Never bypass it with an admin
+  merge.
+- Do not update a branch only because it is behind `main`. The queue tests
+  the combination without another push to the reviewed branch.
 - `main` requires signed commits. GitHub signs the squash commit it creates,
   so what lands on `main` is signed either way. Sign your branch commits if you
   can. If you cannot, say so in the pull request rather than assuming you are
   blocked.
-- Merge pinned to the commit the checks ran on, then confirm `main`'s tree
-  matches it.
+- After a pull request lands, confirm from the API that its merge commit is on
+  `main`, and record the queue run that tested it. Other queued pull requests
+  may have landed after it, so its merge commit need not be `main`'s tip.
 - The author of a change does not review it. Before merging anything that
   touches `src/`, get a review from a different model or from Patrick, and
   record in the pull request who reviewed it and what they found.
@@ -213,7 +213,11 @@ The article explains the approach; it does not override this repository's rules.
   suggestion; record that pass with the review. Test-only and docs-only
   commits after approval are listed in the body and need no second pass.
   (Ratified in the 2026-09-30 retro, after #194 merged a one-line `src/`
-  change made after its approval.)
+  change made after its approval.) A replacement head with the same tree and
+  the same merge base with `main`, such as a re-signed branch, changes
+  nothing the reviewer read: record both SHAs and do not ask for a second
+  pass. The same tree on a newer base is not covered, because it would undo
+  whatever landed on `main` in between.
 - Record the review in the body before the push that carries the fix
   commits. The `Classify change` gate reads the body once, from the event
   that started its run, and fails a `src/` pull request whose body still says
@@ -223,42 +227,52 @@ The article explains the approach; it does not override this repository's rules.
   duplicate it leaves is cosmetic), or push again. Listening for `edited`
   would rerun the whole qualification on every title change, which is the
   wrong trade; the habit is cheaper.
-- Merging is Patrick's, with one delegation. On his explicit go for a named
-  pull request ("merge it when green"), an agent may merge a pull request that
-  touches no file under `src/` or `tests/`, by squash, after every check has
-  settled: zero pending, and nothing failed. A go for one pull request is not
-  a go for the next. A pull request that touches `src/` waits for Patrick
-  whatever the checks say.
-- A second delegation, for a stack. When several reviewed pull requests wait
-  on each other, Patrick may say "shepherd #A, #B, #C" for that named set,
-  once. The agent then merges them in order, each only after its rebased head's
-  checks have settled green; rebases the next onto `main` with
-  `git rebase --onto origin/main <last commit of the merged one> <branch>`,
-  which replays only that pull request's own commits over the squash; re-signs;
-  and waits again. This is the one case an agent merges a change under `src/`,
-  and only because each already carries its recorded different-model review.
-  A failure stops the stack, with one exception: a failure confined to a
-  fixture or the environment (a file written in the wrong mode, a missing
-  extra, a path that differs on one platform) may be fixed, noted in the pull
-  request, and rerun. A changed assertion is never that exception, even
-  though it is a `tests/`-only diff: it changes what the tests prove, so it
-  waits like `src/`. The squash message of a shepherded merge cites the
-  review: who reviewed and the verdict. Anything under `src/` is reported
-  and waits. A rebase conflict stops the stack too, whatever file it is in:
-  the agent reports it and waits rather than resolving it in a job nobody
-  reviewed (ratified after the 2026-09-22 retro, when a background chain
-  rewrote the platform selection and the changelog on its own). Merged
-  branches are deleted as part of the shepherding, under the gate below.
+- Merging is Patrick's. **"Queue #A, #B, #C"** approves the named PRs at
+  the heads in the handoff, once. A request to inspect or prepare them is
+  not approval. For one PR or a batch:
+  1. Confirm each PR is open, not a draft, targets `main` and has no
+     conflicts. Verify every commit signature. Wait for all checks to
+     settle with no failures and all required checks passing. Read review
+     findings, not just check results. Stop for unresolved threads, requested
+     changes or missing review evidence. An automated review is optional
+     and does not by itself prove a different model reviewed the change.
+  2. Before starting, require an empty merge queue and the target revision
+     named in the decision. If another PR is in the queue, do not join it or
+     dequeue it; wait for an empty queue, then obtain a fresh decision if
+     `main` moved. Enqueue only the first approved PR, pinning its head with
+     `expectedHeadOid`. Confirm it is the sole queue entry. Never enqueue a
+     later PR while an earlier one is pending.
+  3. While a PR is queued, recheck its head, reviews, unresolved threads,
+     checks, queue entries and merge state. If a new requested-changes review,
+     unresolved thread, changed head, failed gate or unexpected queue entry
+     appears, immediately dequeue this batch's pending PR, confirm its removal
+     and stop. Do not dequeue another contributor's entry. A queue race can
+     complete a merge before a stop takes effect; if that happens, report the
+     unexpected landing and stop without advancing the batch.
+  4. Proceed only after the current PR has merged. Verify its signed merge
+     commit and successful merge-group run against the tested tree. Confirm
+     that it is on `main` and that the queue is empty; use that verified
+     landing as the next target. Recheck the next exact head and every gate,
+     then enqueue only that PR. Record each head, group run, signed landing
+     and matching tree.
+  5. If the queue removes a PR, stop and inspect the reason. Retry the same
+     head once only after rechecking the gates and documenting a confirmed
+     environment failure or a known intermittent test unrelated to the
+     change. Link the run in the PR. A code or assertion change is not a
+     retry. Report any other removal or a second failure and wait.
+- The queue builds each squash commit from the branch's commit messages and
+  cannot edit it. The review lives in the pull request body, which the squash
+  title links by number. Do not rewrite a reviewed commit only to cite its
+  review.
 - Delete a branch only after the API reports its pull request merged. A spoken
   "I merged it" can be an intention or a click that failed; deleting the head
-  branch of an open pull request closes it. Local copies of squash-merged
-  branches need `-D`, after comparing the tip to the merged head.
-- Nothing enforces that. Every agent here acts through Patrick's one GitHub
-  account, so GitHub cannot tell author from reviewer, and requiring an approval
-  would block every pull request. It is on your honour. The enforced
-  alternative is recorded in
-  [the collaboration plan](docs/agent-collaboration-plan.md); it is planned,
-  not in force, and not yours to set up.
+  branch of an open pull request closes it. The repository deletes a head
+  branch when its pull request merges. Local copies of squash-merged branches
+  need `-D`, after comparing the tip to the merged head.
+- GitHub cannot distinguish agents using Patrick's account. The independent
+  review rule still relies on the recorded evidence. Separate identities in
+  [the collaboration plan](docs/agent-collaboration-plan.md) are a proposal,
+  not a setting for agents to change.
 - Workflows must run from `main`. Do not write a trigger that names your own
   branch, and do not freeze a gate to a branch's identity.
 
@@ -273,7 +287,7 @@ need no approval. That is how work becomes visible, and nothing reaches `main`
 that way.
 
 - Merging to `main`, creating or moving a tag or a release, and dispatching a
-  workflow.
+  workflow. Adding a pull request to the merge queue is merging.
 - Pushing to a branch you did not create, and any force-push.
 - Publishing to PyPI or TestPyPI. A version number can never be reused.
 - Deleting a branch, tag, release, file or environment. Look at what it holds

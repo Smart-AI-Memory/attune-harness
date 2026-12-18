@@ -55,7 +55,7 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 - [Move from Attune AI to Harness](migration.md): Current migration decisions, separate environments and Windows limits; historical 1.0.0 guidance retained
 - [Writing and entered-text guide](writing-guide.md): Approved Google writing baseline, UI instructions, and user-entered text presentation
 
-- [Shepherd](journeys/shepherd.md): Outcome, autonomy, stop conditions and completion evidence
+- [Queue pull requests](journeys/shepherd.md): Approve exact heads, check stop conditions and verify each landing
 
 - [Graphical companion specification](specs/graphical-companion/README.md): Released browser forms boundary and broader future GUI development contract
 - [Graphical companion progress](specs/graphical-companion/progress.md): Historical increments and remaining forms/1.4.0 qualification gaps
