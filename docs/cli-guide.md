@@ -915,6 +915,12 @@ Check that the status is still `draft` and that `checkpoint_digest` still matche
 the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
 the request and cannot authorize execution.
 
+When you're ready to start the captured tests, run **`test`** with `--accept`.
+This records acceptance and starts the captured run in the same command. In
+a fresh terminal, run **`status`** and check `presentation.current_result`.
+If the task is completed, stop after inspecting the saved result. Use
+**`resume`** only for an unfinished task whose saved state permits continuation.
+
 <!-- journey: test-this-change -->
 ```sh
 attune-harness test --project "/path/to/repo" --scope src/example.py \
@@ -922,6 +928,7 @@ attune-harness test --project "/path/to/repo" --scope src/example.py \
 attune-harness test --task-dir "/path/outside/repo/test-task" \
   --checkpoint <preview-checkpoint> --accept
 attune-harness status "/path/outside/repo/test-task"
+# Only if the task is unfinished and its saved state permits continuation:
 attune-harness resume "/path/outside/repo/test-task"
 ```
 
@@ -1011,8 +1018,9 @@ attune-harness fix --goal "Repair addition" --project "/path/to/repo" \
 ```
 
 `fix` replaces explicitly listed existing UTF-8 files in an exclusively owned,
-bounded checkout with a local `.git` directory. Keep task state outside that
-checkout. Creation, deletion, renames, symlinks/hardlinks and linked Git worktrees
+bounded checkout with a local `.git` directory. Use the directory given by `--project`
+for `--checkout`, or place the checkout inside that project. Keep task state
+outside the checkout. Creation, deletion, renames, symlinks/hardlinks and linked Git worktrees
 are outside the repair profile. The POSIX checkout is bounded to 2,048 entries
 and 16 MiB, including protected metadata.
 
@@ -1409,8 +1417,8 @@ release uses its own workflow.
    implementation file relative to the project. For example, run:
 
    ```sh
-   attune-harness improve propose --cycle /work/review-1 \
-     --baseline /work/baseline-task --change src/demo/logic.py \
+   attune-harness improve propose --cycle "/work/review-1" \
+     --baseline "/work/baseline-task" --change src/demo/logic.py \
      --proposal "Return the complete calculated value"
    ```
 
@@ -1424,8 +1432,8 @@ release uses its own workflow.
    result with the checkpoint printed by **propose**:
 
    ```sh
-   attune-harness improve assess --cycle /work/review-1 \
-     --candidate /work/candidate-task --checkpoint PROPOSAL_CHECKPOINT
+   attune-harness improve assess --cycle "/work/review-1" \
+     --candidate "/work/candidate-task" --checkpoint PROPOSAL_CHECKPOINT
    ```
 
    Inspect the original and candidate failure counts and the selected test
@@ -1433,10 +1441,10 @@ release uses its own workflow.
    check yields `fewer_failed_checks: 1` and
    `all_protected_checks_passed: true`. The cycle waits for your decision.
 4. When you return, reopen the review with your saved cycle path. Replace
-   the example path with yours.
+   the example path with yours and keep the quotes around the path.
 
    ```sh
-   attune-harness improve show --cycle /work/review-1
+   attune-harness improve show --cycle "/work/review-1"
    ```
 
    If you lost the output, check the `--cycle` value in your original
@@ -1448,11 +1456,19 @@ release uses its own workflow.
    work. If you cannot confirm the folder or the review, stop before
    recording a decision.
 
+   If `all_protected_checks_passed` is `false`, stop before recording
+   `accept`. A lower failure count can include a newly failing check.
+   Compare the failed test IDs in the two saved `stdout.txt` artifacts.
+   Resolve each artifact path from its `baseline.directory` or
+   `candidate.directory`, and check its byte count and SHA-256 against
+   the corresponding `artifacts` entry before relying on it. Keep both
+   captured Test directories unchanged.
+
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
 
    ```sh
-   attune-harness improve decide --cycle /work/review-1 \
+   attune-harness improve decide --cycle "/work/review-1" \
      --checkpoint ASSESSMENT_CHECKPOINT --outcome accept \
      --reason "The original calculation check now passes"
    ```
@@ -1460,10 +1476,24 @@ release uses its own workflow.
    Acceptance requires every protected check to pass on the candidate.
    You can revise or reject a proposal before assessing a candidate.
    To evaluate another proposal, use a fresh cycle directory and pass
-   `--previous /work/review-1` to **propose**.
+   `--previous "/work/review-1"` to **propose**.
 
 The measurement covers the selected pytest checks in the captured project.
 Keep the same local dependency environment for both runs. The retained file
 hashes identify bytes, and the CLI records the decision supplied by its caller.
 Independent review of the test design, reviewer identity, untracked external
 services and behavior outside those checks requires separate evidence.
+
+### Recover when a protected test changes
+
+Keep the original Test tasks and review. If a trusted test writes scratch
+files, use pytest’s `tmp_path` fixture to keep them outside the captured
+project. If you cannot explain a file in the capture, stop and inspect its
+source before rerunning.
+
+When you change a protected test or its runner settings, run
+[**Test**](#test-this-change) again on both the original and proposed
+implementations. Use the same revised test, interpreter, and runner settings
+for both runs, with a new task directory for each. Start a separate measured
+review with the fresh baseline and assess the fresh candidate before recording
+a decision.
