@@ -1439,6 +1439,9 @@ release uses its own workflow.
    `candidate.directory`, and check its byte count and SHA-256 against
    the corresponding `artifacts` entry before relying on it. Keep both
    captured Test directories unchanged.
+   If the saved output omits failed test IDs, leave the decision pending.
+   [Capture both implementations again](#recover-when-a-protected-test-changes)
+   with the same pytest settings that show the short test summary.
 
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
