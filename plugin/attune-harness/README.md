@@ -42,3 +42,11 @@ old state without a content binding cannot be upgraded by saving it. An explicit
 authorized `clear_state` reset is required before redoing and reaccepting the task.
 The binding detects edits after acceptance persistence; it does not establish
 what ran before that save or supply the missing M3 execution authority.
+
+If you replaced the project directory and a fresh test passes, inspect the two
+records separately. Run `attune-harness spec present progress --plan <plan>`
+to see how many Spec tasks were approved. Run
+`attune-harness status <fresh-test-directory>` to see what the new test
+observed. The earlier approval still refers to its original test run.
+The workspace cannot attach the fresh run to that completed task while resume
+is unavailable. Keep the plan and both test directories for review.
