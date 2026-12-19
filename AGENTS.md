@@ -198,9 +198,12 @@ The article explains the approach; it does not override this repository's rules.
 - Do not update a branch only because it is behind `main`. The queue tests
   the combination without another push to the reviewed branch.
 - `main` requires signed commits. GitHub signs the squash commit it creates,
-  so what lands on `main` is signed either way. Sign your branch commits if you
-  can. If you cannot, say so in the pull request rather than assuming you are
-  blocked.
+  but it also verifies commits introduced by the pull request, including
+  commits on the head branch. An unsigned head commit can block a squash
+  merge. Require a verified signature on every commit before enqueue; if any
+  is unsigned, stop and get authorization to replace it with a signed commit.
+  See [GitHub's signed-commit rule](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets#require-signed-commits),
+  checked 2026-12-19.
 - After a pull request lands, confirm from the API that its merge commit is on
   `main`, and record the queue run that tested it. Other queued pull requests
   may have landed after it, so its merge commit need not be `main`'s tip.
