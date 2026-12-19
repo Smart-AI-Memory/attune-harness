@@ -1434,7 +1434,10 @@ release uses its own workflow.
    captured Test directories unchanged.
    If the saved output omits failed test IDs, leave the decision pending.
    [Capture both implementations again](#recover-when-a-protected-test-changes)
-   with the same pytest settings that show the short test summary.
+   with **Test**, passing `--pytest-arg=-oaddopts=` to clear repository
+   defaults such as `addopts = -rN`. Use the same explicit `--pytest-arg`
+   options, selected tests and interpreter for both captures, with a new
+   task directory for each; keep the original Test directories unchanged.
 
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
