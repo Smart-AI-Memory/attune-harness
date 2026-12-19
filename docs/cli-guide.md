@@ -915,6 +915,12 @@ Check that the status is still `draft` and that `checkpoint_digest` still matche
 the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
 the request and cannot authorize execution.
 
+When you're ready to start the captured tests, run **`test`** with `--accept`.
+This records acceptance and starts the captured run in the same command. In
+a fresh terminal, run **`status`** and check `presentation.current_result`.
+If the task is completed, stop after inspecting the saved result. Use
+**`resume`** only for an unfinished task whose saved state permits continuation.
+
 <!-- journey: test-this-change -->
 ```sh
 attune-harness test --project "/path/to/repo" --scope src/example.py \
@@ -922,6 +928,7 @@ attune-harness test --project "/path/to/repo" --scope src/example.py \
 attune-harness test --task-dir "/path/outside/repo/test-task" \
   --checkpoint <preview-checkpoint> --accept
 attune-harness status "/path/outside/repo/test-task"
+# Only if the task is unfinished and its saved state permits continuation:
 attune-harness resume "/path/outside/repo/test-task"
 ```
 
