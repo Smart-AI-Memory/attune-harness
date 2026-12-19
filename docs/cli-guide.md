@@ -915,6 +915,12 @@ Check that the status is still `draft` and that `checkpoint_digest` still matche
 the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
 the request and cannot authorize execution.
 
+When you're ready to start the captured tests, run **`test`** with `--accept`.
+This records acceptance and starts the captured run in the same command. In
+a fresh terminal, run **`status`** and check `presentation.current_result`.
+If the task is completed, stop after inspecting the saved result. Use
+**`resume`** only for an unfinished task whose saved state permits continuation.
+
 <!-- journey: test-this-change -->
 ```sh
 attune-harness test --project "/path/to/repo" --scope src/example.py \
@@ -922,6 +928,7 @@ attune-harness test --project "/path/to/repo" --scope src/example.py \
 attune-harness test --task-dir "/path/outside/repo/test-task" \
   --checkpoint <preview-checkpoint> --accept
 attune-harness status "/path/outside/repo/test-task"
+# Only if the task is unfinished and its saved state permits continuation:
 attune-harness resume "/path/outside/repo/test-task"
 ```
 
@@ -1425,6 +1432,14 @@ release uses its own workflow.
    work. If you cannot confirm the folder or the review, stop before
    recording a decision.
 
+   If `all_protected_checks_passed` is `false`, stop before recording
+   `accept`. A lower failure count can include a newly failing check.
+   Compare the failed test IDs in the two saved `stdout.txt` artifacts.
+   Resolve each artifact path from its `baseline.directory` or
+   `candidate.directory`, and check its byte count and SHA-256 against
+   the corresponding `artifacts` entry before relying on it. Keep both
+   captured Test directories unchanged.
+
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
 
@@ -1444,3 +1459,17 @@ Keep the same local dependency environment for both runs. The retained file
 hashes identify bytes, and the CLI records the decision supplied by its caller.
 Independent review of the test design, reviewer identity, untracked external
 services and behavior outside those checks requires separate evidence.
+
+### Recover when a protected test changes
+
+Keep the original Test tasks and review. If a trusted test writes scratch
+files, use pytest’s `tmp_path` fixture to keep them outside the captured
+project. If you cannot explain a file in the capture, stop and inspect its
+source before rerunning.
+
+When you change a protected test or its runner settings, run
+[**Test**](#test-this-change) again on both the original and proposed
+implementations. Use the same revised test, interpreter, and runner settings
+for both runs, with a new task directory for each. Start a separate measured
+review with the fresh baseline and assess the fresh candidate before recording
+a decision.
