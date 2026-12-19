@@ -87,8 +87,24 @@ Paste the listed path without quotes and press Enter. Then run:
 test -x "$harness_executable" && "$harness_executable"
 ```
 
-If the listed file is missing or isn't executable, check the install output
-before continuing.
+If the registered executable is missing, check the install output. If uv still
+lists the `attune-harness v1.9.0` installation, use the directory in parentheses
+on that entry's first line. In the same terminal, run:
+
+```sh
+IFS= read -r harness_tool_directory
+```
+
+Paste that directory without quotes and press Enter. Then run:
+
+```sh
+harness_executable="$harness_tool_directory/bin/attune-harness"
+test -x "$harness_executable" && "$harness_executable"
+```
+
+If the demo verifies the result, use that full executable path to inspect your
+saved task. If the file is missing or the demo fails, stop and check the
+installation before continuing.
 
 If the paths match, use the short command instead.
 
