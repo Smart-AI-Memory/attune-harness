@@ -72,7 +72,7 @@ def test_legacy_review_status_names_the_record_it_opened(tmp_path, capsys, monke
     tmp_path = tmp_path.resolve()
     fixture = Path(__file__).parent / 'fixtures/compat-1.0/files/review-completed/record.json'
     legacy = json.loads(fixture.read_bytes())
-    opened_dir = tmp_path / 'copied review'
+    opened_dir = tmp_path / 'copied `review`'
     opened_dir.mkdir()
     opened = opened_dir / 'record.json'
     historical_dir = tmp_path / 'historical location'
@@ -93,8 +93,10 @@ def test_legacy_review_status_names_the_record_it_opened(tmp_path, capsys, monke
     for output_format in ('markdown', 'html'):
         assert main([*argv, '--format', output_format]) == 0
         rendered = html.unescape(capsys.readouterr().out)
-        assert f'**Opened record:** {opened}' in rendered
-        assert f'**Historical record path:** {historical}' in rendered
+        expected_opened = f'`` {opened} ``' if output_format == 'markdown' else str(opened)
+        expected_historical = f'` {historical} `' if output_format == 'markdown' else str(historical)
+        assert f'**Opened record:** {expected_opened}' in rendered
+        assert f'**Historical record path:** {expected_historical}' in rendered
         assert '**Saved record:**' not in rendered
     assert (opened.read_bytes(), historical.read_bytes()) == frozen
 
