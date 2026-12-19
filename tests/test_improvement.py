@@ -16,9 +16,10 @@ SOURCE = "src/demo/logic.py"
 TEST = "tests/test_logic.py"
 
 
-def capture(project, directory, value, *, accept=True):
+def capture(project, directory, value, *, accept=True, timeout=60):
     put(project, SOURCE, f"# candidate implementation\ndef answer():\n    return {value}\n")
-    draft = create_test_task(project, directory, scope=[SOURCE], tests=[TEST], interpreter=sys.executable)
+    draft = create_test_task(project, directory, scope=[SOURCE], tests=[TEST], interpreter=sys.executable,
+                             timeout=timeout)
     if accept:
         accept_test_task(directory, draft["checkpoint_digest"])
         execute_task(directory)
@@ -85,6 +86,16 @@ def test_failed_candidate_leaves_human_options_open(project, tmp_path, outcome):
         improvement.update(cycle, viewed["checkpoint_digest"], decision="accept", reason="Reported fixed")
     completed = improvement.update(cycle, viewed["checkpoint_digest"], decision=outcome, reason="Still fails")
     assert completed["decision"]["outcome"] == outcome
+
+
+def test_explicit_timeout_is_not_an_interpreter_change(project, tmp_path):
+    baseline = capture(project, tmp_path / "baseline", 4)
+    cycle = tmp_path / "cycle"
+    opened = improvement.propose(cycle, baseline, [SOURCE], "Correct the calculation")
+    candidate = capture(project, tmp_path / "candidate", 42, timeout=60.0)
+    with pytest.raises(ValueError, match="protected inputs, test selection, or runner changed"):
+        improvement.update(cycle, opened["checkpoint_digest"], candidate=candidate)
+    assert improvement.inspect(cycle) == opened
 
 
 def test_changed_assertion_unexecuted_run_and_tampered_artifact_refused(project, tmp_path):

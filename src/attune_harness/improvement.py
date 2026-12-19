@@ -11,7 +11,7 @@ from .test_scope import check_copy, relative_path
 
 
 def _measurement(directory, change):
-    """Read retained task evidence, including the worker output and captured files."""
+    """Return verified saved evidence and the controls it summarizes."""
     directory = safe_storage(directory)
     task = read_task(directory, for_inspection=True)
     if task["task_profile"] != PROFILE or task["status"] != "completed":
@@ -62,7 +62,7 @@ def _measurement(directory, change):
             "selected_tests": selection["selected"], "captured_head": snapshot["head"],
             "implementation": {name: files[name]["sha256"] for name in change}, "observed": outcome,
             "collected": len(worker["collected"]), "passed": worker["passed"], "failed": worker["failed"],
-            "artifacts": artifacts}
+            "artifacts": artifacts}, controls
 
 
 def inspect(directory):
@@ -90,7 +90,7 @@ def propose(directory, baseline, change, proposal, previous=None):
     if not change or len(change) > 64 or len(set(change)) != len(change):
         raise ValueError("Name 1 to 64 distinct implementation files")
     changes = sorted(change)
-    evidence = _measurement(baseline, changes)
+    evidence, _ = _measurement(baseline, changes)
     if evidence["observed"] != "failed":
         raise ValueError("The baseline must include a failed pytest call")
     directory = safe_storage(directory)
@@ -132,16 +132,24 @@ def update(directory, checkpoint, *, candidate=None, decision=None, reason=None)
                 )
             raise ValueError("Reopen the current undecided checkpoint")
         baseline = record["baseline"]
-        if _measurement(Path(baseline["directory"]), record["change"]) != baseline:
+        verified_baseline, baseline_controls = _measurement(Path(baseline["directory"]), record["change"])
+        if verified_baseline != baseline:
             raise ValueError("Baseline evidence changed after the proposal")
         if candidate is not None:
             if record["candidate"] is not None:
                 raise ValueError("Decide this comparison before opening another cycle")
-            measured = _measurement(candidate, record["change"])
+            measured, controls = _measurement(candidate, record["change"])
             if (measured["task_id"] == baseline["task_id"] or measured["project"] != baseline["project"]
                     or measured["implementation"] == baseline["implementation"]):
                 raise ValueError("Use a distinct captured implementation from the same project")
             if measured["controls"] != baseline["controls"]:
+                runner = baseline_controls["runner"] | {"interpreter": controls["runner"]["interpreter"]}
+                if measured["controls"] == digest(baseline_controls | {"runner": runner}):
+                    raise ValueError(
+                        "The Test interpreter path changed. Open the baseline Test with attune-harness status "
+                        "and check its command interpreter. If that interpreter is still suitable, use it to "
+                        "capture the candidate in a new Test directory before retrying assessment."
+                    )
                 raise ValueError("The protected inputs, test selection, or runner changed")
             record["candidate"] = measured
             record["status"] = "awaiting_decision"
@@ -152,8 +160,10 @@ def update(directory, checkpoint, *, candidate=None, decision=None, reason=None)
                 raise ValueError("Choose accept, revise, or reject")
             bounded_text(reason, "decision reason")
             measured = record["candidate"]
-            if measured and _measurement(Path(measured["directory"]), record["change"]) != measured:
-                raise ValueError("Candidate evidence changed after assessment")
+            if measured:
+                verified_candidate, _ = _measurement(Path(measured["directory"]), record["change"])
+                if verified_candidate != measured:
+                    raise ValueError("Candidate evidence changed after assessment")
             if decision == "accept" and (not measured or measured["observed"] != "passed"):
                 raise ValueError("Acceptance requires the same protected tests to pass on the candidate")
             record["decision"] = {"outcome": decision, "reason": reason, "reviewed_checkpoint": checkpoint}
