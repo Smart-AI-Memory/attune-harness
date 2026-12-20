@@ -911,9 +911,12 @@ Compare `execution_evidence.request.digest` in the status JSON with the same fie
 your preview. A directory can hold a different request with the same goal. If the
 digests differ or you can't verify a match, stop and review the current request.
 
-Check that the status is still `draft` and that `checkpoint_digest` still matches
-the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
-the request and cannot authorize execution.
+Check that `status` and `presentation.current_result.outcome` both read `draft`
+and that `checkpoint_digest` still matches the preview. Status can exit 0 and
+report a saved draft while the current result is `blocked`. If the current
+result is missing or blocked, stop and read its detail and next action. Use the
+matching checkpoint for `--checkpoint` only after these checks. The request
+digest identifies the request and cannot authorize execution.
 
 When you're ready to start the captured tests, run **`test`** with `--accept`.
 This records acceptance and starts the captured run in the same command. In
