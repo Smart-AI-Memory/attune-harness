@@ -72,7 +72,7 @@ def prepare(destination):
            '-c', 'user.email=practice@example.invalid']
     subprocess.run([*git, 'add', '--force', '--', 'report.py', *protected], check=True, env=git_env)
     subprocess.run([*git, 'commit', '-qm', 'Prepare the offline reporting fixture\n\n'
-                    'Co-Authored-By: GPT-6 (Codex) <codex@openai.com>'], check=True, env=git_env)
+                    'Model-assisted-by: Example model (Example provider)'], check=True, env=git_env)
 
     subprocess.run([
         sys.executable, '-I', '-m', 'attune_harness', 'init', '--for', 'plan',
