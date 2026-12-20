@@ -989,8 +989,12 @@ To review the scope and frozen probe first, run the second command without
 `--accept` and `--allow-external`. Close its input and save its output outside
 the checkout, for example by appending
 `< /dev/null > ~/harness-tasks/starter-fix-preview.json`. With open terminal
-input, the command prompts for answers and acceptance instead. The command
-saves a draft and exits 1 while it waits for acceptance. Read the preview and use
+input, the command prompts for answers and acceptance instead. Answer `No` to
+keep the draft. Answering `Yes` accepts and immediately attempts execution;
+without `--allow-external`, the example command participants are refused and
+leave the task accepted without an execution record. With input closed, the
+command saves a draft and exits 1 while it waits for acceptance. Read the
+preview and use
 `attune-harness status TASK_DIR` to reopen the same draft. Stop there if
 you're still deciding.
 
