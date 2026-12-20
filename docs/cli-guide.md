@@ -986,8 +986,11 @@ repair and starts the local probe and example participants in the same
 invocation. It can change `calc.py`.
 
 To review the scope and frozen probe first, run the second command without
-`--accept` and `--allow-external`. The command saves a draft and exits 1 while
-it waits for acceptance. Read the preview and use
+`--accept` and `--allow-external`. Close its input and save its output outside
+the checkout, for example by appending
+`< /dev/null > ~/harness-tasks/starter-fix-preview.json`. With open terminal
+input, the command prompts for answers and acceptance instead. The command
+saves a draft and exits 1 while it waits for acceptance. Read the preview and use
 `attune-harness status TASK_DIR` to reopen the same draft. Stop there if
 you're still deciding.
 
