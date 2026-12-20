@@ -1439,6 +1439,12 @@ release uses its own workflow.
    `candidate.directory`, and check its byte count and SHA-256 against
    the corresponding `artifacts` entry before relying on it. Keep both
    captured Test directories unchanged.
+   If the saved output omits failed test IDs, leave the decision pending.
+   [Capture both implementations again](#recover-when-a-protected-test-changes)
+   with **Test**, passing `--pytest-arg=-oaddopts=` to clear repository
+   defaults such as `addopts = -rN`. Use the same explicit `--pytest-arg`
+   options, selected tests and interpreter for both captures, with a new
+   task directory for each; keep the original Test directories unchanged.
 
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
