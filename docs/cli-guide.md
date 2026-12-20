@@ -1440,11 +1440,14 @@ release uses its own workflow.
    the corresponding `artifacts` entry before relying on it. Keep both
    captured Test directories unchanged.
    If the saved output omits failed test IDs, leave the decision pending.
+   Identify the pytest option that hides the failed test IDs. In a disposable
+   checkout, change only that reporting option. For example, replace `-rN`
+   with `-rf` in `addopts`, keeping other options such as `-W error` in place.
+   Keep test selection, enforcement and the interpreter identical.
    [Capture both implementations again](#recover-when-a-protected-test-changes)
-   with **Test**, passing `--pytest-arg=-oaddopts=` to clear repository
-   defaults such as `addopts = -rN`. Use the same explicit `--pytest-arg`
-   options, selected tests and interpreter for both captures, with a new
-   task directory for each; keep the original Test directories unchanged.
+   with **Test**, using the same reporting change and a new task directory for
+   each. Keep the original Test directories and review. If you cannot confirm
+   that only reporting changed, leave the decision pending.
 
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
