@@ -158,13 +158,15 @@ The article explains the approach; it does not override this repository's rules.
   the evidence or what you did not verify.
 - `docs/handoffs/` and `docs/reflections/` are local session notes and are never
   published. Do not rely on another agent having read them.
-- End every commit message with a `Co-Authored-By:` trailer naming your model,
-  so it is always possible to tell whose work a commit is. `main` takes squash
-  merges built from the branch's commit messages, so the trailer has to be on
-  the commits; one in the pull request description alone is lost.
-- When you carry another agent's commits, by cherry-pick or by porting them,
-  add your own trailer to each and keep whatever names the original author.
-  Otherwise the squash records nobody.
+- End every commit message with a `Co-authored-by:` trailer naming each model
+  that materially contributed to that commit. Use one trailer when one model
+  contributed; include multiple only when multiple models contributed. Do not
+  add a generic team or tool account as an extra co-author, and never guess a
+  model name or attribution address. `main` takes squash merges built from the
+  branch's commit messages, so the trailer has to be on the commits; one in the
+  pull request description alone is lost.
+- When you carry another model's commit, preserve its accurate trailer and add
+  your own only if you materially contributed to the resulting commit.
 
 ## Integrate through `main`
 
