@@ -36,6 +36,9 @@ def markdown(envelope: dict, *, opened_record=None) -> str:
     if not lines:
         title = envelope.get('task_profile') or envelope.get('operation') or 'attune-harness'
         lines = [f'## {_literal(title)}', '', f'**Status:** {_literal(envelope.get("status", "unknown"))}']
+        request = envelope.get('request')
+        if title == 'assessment-intake-v1' and isinstance(request, dict) and request.get('task_id'):
+            lines += ['', f'**Task ID:** {_literal(request["task_id"])}']
         if envelope.get('summary'):
             lines += ['', _literal(envelope['summary'])]
         result = presentation.get('current_result') or envelope.get('current_result')

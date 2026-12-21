@@ -58,6 +58,18 @@ def test_markdown_prefers_the_envelopes_own_text():
     assert text == '## Test this change\n\nbody\n\n**Saved record:** /tmp/r.json\n'
 
 
+def test_assessment_fallback_identifies_the_task_in_both_formats():
+    from attune_harness.human_output import document
+
+    task_id = '1e2ff825-7855-42ef-8787-8ed40a6337a5'
+    for state in ('paused', 'cancelled'):
+        envelope = {'task_profile': 'assessment-intake-v1', 'status': state,
+                    'request': {'task_id': task_id}, 'record_path': '/tmp/run/record.json'}
+        for report in (markdown(envelope), document(envelope)):
+            assert f'**Task ID:** {task_id}' in report
+            assert f'**Status:** {state}' in report
+
+
 def test_markdown_without_text_renders_status_error_and_next_action():
     text = markdown({'status': 'failed', 'operation': 'task-intake',
                      'error': {'type': 'ValueError', 'detail': 'No participant registry'},
