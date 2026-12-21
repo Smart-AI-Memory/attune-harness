@@ -206,8 +206,37 @@ def test_incomplete_assessments_keep_existing_generic_presentation(case, capsys,
 def test_legacy_review_keeps_existing_generic_presentation(case, capsys, format):
     from attune_harness.review import review
     task = review(*case)
-    expected = markdown(task) if format == 'markdown' else document(task)
-    assert status(capsys, case[2], format) == expected
+    rendered = status(capsys, case[2], format)
+    if format == 'markdown':
+        assert rendered == markdown(task, opened_record=case[2] / 'record.json')
+        assert task['record_path'] in page(rendered, format).code
+    else:
+        assert rendered == document(task)
+
+
+@pytest.mark.parametrize('format', ['markdown', 'html'])
+def test_legacy_review_reports_unconfirmed_execution(case, capsys, format):
+    from attune_harness.review import review
+    from attune_harness.review_store import checkpoint_digest
+
+    saved = review(*case)
+    saved['status'] = 'running'
+    saved['checkpoint_digest'] = checkpoint_digest(saved)
+    path = case[2] / 'record.json'
+    path.write_text(json.dumps(saved), encoding='utf-8')
+    before = path.read_bytes()
+
+    assert main(['status', str(case[2]), '--format', 'json']) == 0
+    inspected = json.loads(capsys.readouterr().out)
+    assert inspected['status'] == 'unresolved'
+    assert inspected['persisted_status'] == 'running'
+    assert inspected['run_id'] == saved['run_id']
+    assert inspected['checkpoint_digest'] == saved['checkpoint_digest']
+    rendered = status(capsys, case[2], format)
+    assert '**Status:** unresolved' in rendered
+    assert 'inspect the owner before any new attempt' in rendered
+    assert 'No resume was performed.' in rendered
+    assert path.read_bytes() == before
 
 
 def test_status_uses_the_actual_cli_from_outside_the_checkout(case):
