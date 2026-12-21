@@ -14,6 +14,8 @@ on:
   push:
     branches: [main, 'release/**']
   pull_request:
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions:
@@ -38,8 +40,8 @@ jobs:
   # merge. For the same reason this workflow has no `paths` filter:
   # `Qualification` must always report.
   #
-  # Only pull requests skip. Pushes and dispatches always qualify in full, so
-  # every commit on main has a real run. The release gate reads only those.
+  # Only pull requests skip. Merge groups qualify the combined queued commit
+  # in full. The release gate still reads only push and dispatch runs.
   changes:
     name: Classify change
     runs-on: ubuntu-latest
@@ -143,7 +145,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: ${{ matrix.python }}
+          # The Linux 3.12 lane reads the exact patch from .python-version.
+          python-version: ${{ (runner.os != 'Linux' || matrix.python != '3.12') && matrix.python || '' }}
       - name: Create isolated Windows Python environment
         if: runner.os == 'Windows'
         shell: pwsh
@@ -204,7 +207,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
-          python-version: ${{ matrix.python }}
+          # The Linux 3.12 lane reads the exact patch from .python-version.
+          python-version: ${{ (runner.os != 'Linux' || matrix.python != '3.12') && matrix.python || '' }}
       - name: Create isolated Windows Python environment
         if: runner.os == 'Windows'
         shell: pwsh

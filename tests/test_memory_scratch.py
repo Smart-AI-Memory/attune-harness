@@ -1163,7 +1163,8 @@ def test_run_envelopes(tmp_path):
         run(config, "flush", {})
 
 
-def test_cli_scratch_verbs(tmp_path, capsys, monkeypatch):
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+def test_cli_scratch_verbs(tmp_path, capsys, monkeypatch, encoding):
     root = str((tmp_path / "root").resolve())
     Path(root).mkdir()
     config = tmp_path / "memory.json"
@@ -1175,7 +1176,7 @@ def test_cli_scratch_verbs(tmp_path, capsys, monkeypatch):
     out = json.loads(capsys.readouterr().out)
     assert out["status"] == "ok" and out["expires_at"] and out["version"] == 1 and out["format_version"] == 2
     value_file = tmp_path / "value.json"
-    value_file.write_text('["from", "file"]', encoding="utf-8")
+    value_file.write_text('["from", "file"]', encoding=encoding)
     assert memory_main([*base, "stash", "plan:list", "--value-file", str(value_file)]) == 0
     capsys.readouterr()
     assert memory_main([*base, "retrieve", "plan:list"]) == 0

@@ -251,10 +251,14 @@ def execute_control(args):
     try:
         continuation = getattr(args, 'continuation', None)
         included = getattr(args, 'include_task', [])
-        if included and getattr(args, 'format', 'json') == 'json':
-            raise ValueError('--include-task requires --format markdown or html; default JSON is unchanged')
-        if continuation is not None and getattr(args, 'format', 'json') == 'json':
-            raise ValueError('--continuation requires --format markdown or html; default JSON is unchanged')
+        if (included or continuation is not None) and getattr(args, 'format', 'json') == 'json':
+            option = '--include-task' if included else '--continuation'
+            omit = '--include-task and --continuation' if included and continuation is not None else option
+            detail = f'{option} requires --format markdown or html; default JSON is unchanged'
+            print(json.dumps({'status': 'failed', 'error': {'type': 'ValueError', 'detail': detail},
+                              'next_action': 'Use --format markdown or --format html, '
+                                             f'or omit {omit} for JSON status.'}))
+            return 2
         readable = args.command == 'status' and getattr(args, 'format', 'json') != 'json'
         if readable and not included:
             from .review_store import read_record
@@ -262,15 +266,24 @@ def execute_control(args):
             # status envelope below (first-run journey R5). A continuation note is feature-work only.
             feature = read_record(args.task_dir).get('task_profile') == 'feature-work-v1'
             if not feature and continuation is not None:
-                raise ValueError('--continuation applies to feature-work-v1 snapshots only')
+                print(json.dumps({'status': 'failed', 'error': {
+                    'type': 'ValueError', 'detail': '--continuation applies to feature-work-v1 snapshots only'},
+                    'next_action': 'Run status again without --continuation to view this task.'}))
+                return 2
             readable = feature
         if readable:
-            from .task_view import inspect, render, inspect_saved_tasks, render_saved_tasks
-            if included:
-                print(render_saved_tasks(inspect_saved_tasks(
-                    args.task_dir, included, continuation=continuation), args.format))
-            else:
-                print(render(inspect(args.task_dir, continuation=continuation), args.format))
+            from .task_view import SnapshotSizeError, inspect, render, inspect_saved_tasks, render_saved_tasks
+            try:
+                if included:
+                    print(render_saved_tasks(inspect_saved_tasks(
+                        args.task_dir, included, continuation=continuation), args.format))
+                else:
+                    print(render(inspect(args.task_dir, continuation=continuation), args.format))
+            except SnapshotSizeError as exc:
+                print(json.dumps({'status': 'failed', 'error': {'type': 'ValueError', 'detail': str(exc)},
+                                  'next_action': 'Inspect the primary task directory with --format json alone. '
+                                                 'Omit --include-task and --continuation.'}))
+                return 2
             return 0
         if (args.command == 'reconcile-task' and args.stop_observation is not None
                 and not args.retry_native):
@@ -307,7 +320,10 @@ def execute_control(args):
                 print(render(result, args.format), end='')
             else:
                 from .human_output import document, markdown
-                print(markdown(result) if args.format == 'markdown' else document(result), end='')
+                opened_record = (args.task_dir.absolute() / 'record.json'
+                                 if result.get('operation') == 'review' else None)
+                renderer = markdown if args.format == 'markdown' else document
+                print(renderer(result, opened_record=opened_record), end='')
             return 0
         print_json_report(result)
         if args.command == 'status':

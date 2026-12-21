@@ -58,6 +58,10 @@ def inspect(directory, *, continuation=None):
             for run in status["execution_evidence"]["runs"]
         ],
     )
+    legacy = record["request"].get("legacy")
+    if legacy and not Path(legacy["path"]).is_relative_to(view["project_root"]):
+        from .work_accept import RECEIPTS
+        view["import_receipt_path"] = str(Path(view["record_path"]).with_name(RECEIPTS))
     phase = "build" if "build" in record else "planning"
     for index, advice in enumerate(status["advisory"]):
         # Optional control results can contain full output; retain a reference instead.
@@ -73,9 +77,13 @@ def inspect(directory, *, continuation=None):
     return view
 
 
+class SnapshotSizeError(ValueError):
+    """The readable projection exceeds its size limit."""
+
+
 def _check_size(view):
     if len(json.dumps(view, ensure_ascii=False, allow_nan=False).encode("utf-8")) > MAX_VIEW_BYTES:
-        raise ValueError("Task snapshot exceeds the 512 KiB view limit; use --format json to inspect the full status")
+        raise SnapshotSizeError("Task snapshot exceeds the 512 KiB view limit; use --format json to inspect the full status")
 
 
 def _sections(view):
@@ -91,6 +99,8 @@ def _sections(view):
         ("Status", view["status"]), ("Phase", view["phase"]),
         ("Authority", view["authority"]), ("Blocking", "yes" if view["blocking"] else "no"),
     ]
+    if "import_receipt_path" in view:
+        yield "Plan import history", [("Conversion receipt location", view["import_receipt_path"])]
     if view["continuation"] is not None:
         yield "Continuation source", [("File", view["continuation"]["path"]),
                                       ("SHA-256", view["continuation"]["sha256"]),
@@ -276,7 +286,7 @@ textarea[readonly]{background:var(--wash);min-height:150px}.controls{display:fle
 .role-help{display:inline-flex;align-items:center;justify-content:center;flex:none;width:44px;min-height:44px;padding:0;border:0;background:transparent;color:var(--accent);font-size:17px}
 .role-tooltip{position:absolute;z-index:2;top:100%;left:0;width:26rem;max-width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);box-shadow:0 4px 14px #0002;font:400 14px/1.5 system-ui,sans-serif}
 [hidden]{display:none!important}
-@media print{.saved-task,#saved-tasks{display:block!important}.controls{display:none}}
+@media print{.saved-task,#saved-tasks{display:block!important}.controls,.role-help,.role-tooltip{display:none}}
 """
 _REPLY_SCRIPT = """
 'use strict';
@@ -523,7 +533,7 @@ def render(view, format):
         return _document(_body(view, "task"))
     brief, attribution, position = _briefing(view)
     lines = ["# Return to work", "", _literal(brief["title"]), "",
-             _literal("Task status checked at " + view["captured_at"]), "", _literal(attribution)]
+             _literal("Task status checked at " + view["captured_at"]), "", _literal(SNAPSHOT_NOTE), "", _literal(attribution)]
     for notice in notice_texts(view):
         lines.extend(["", _literal(notice)])
     for title, content in ((_ROLES["context"][0], brief["context"]), (_ROLES["goal"][0], brief["goal"]),
@@ -544,7 +554,7 @@ def render(view, format):
         lines.extend(["", "## " + title, ""])
         lines.extend(f"- **{_literal(label)}:** {_literal(value)}" for label, value in rows)
     lines.extend(["", "## Your reply to the assistant", "", _literal(_handoff(view)),
-                  "", "## Supporting detail", "", _literal(SNAPSHOT_NOTE), "", "### Full saved goal", "", _literal(view["intent"]["goal"])])
+                  "", "## Supporting detail", "", "### Full saved goal", "", _literal(view["intent"]["goal"])])
     lines.extend(["", "### Briefing structure", ""])
     lines.extend(f"- **{title}:** {definition}" for title, definition in _ROLES.values())
     for title, rows in _sections(view):

@@ -10,6 +10,10 @@ what needs your review and uses Harness to carry out the steps you authorize.
 Harness keeps a **receipt**: the output, check results and any errors from a run.
 You can inspect what happened and use that record when you continue later.
 
+Patrick Roebuck develops Attune Harness with AI models from OpenAI, Anthropic,
+and Google. Commit trailers identify the model or models that contributed to
+each commit.
+
 Use the installation commands below once [PyPI lists Harness 1.9.0](https://pypi.org/project/attune-harness/1.9.0/).
 The [1.8.1 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/installation.md) covers the preceding release.
 
@@ -56,6 +60,10 @@ because they require different MCP SDK versions.
 
 To use pipx or a virtual environment, follow the
 [1.9.0 installation steps](https://github.com/Smart-AI-Memory/attune-harness/blob/4a05da64388ff0a015da5155a0ed1e3803d59eb9/docs/installation.md#install-190-with-pipx-or-a-virtual-environment).
+
+### Develop from a source checkout
+
+Use the CPython 3.12 patch in `.python-version`. From the repository root, run `uv venv --seed` to create a development environment and `uv run --no-sync python --version` to check the interpreter. Use a separate environment for the native plan adapter, which requires its original macOS arm64 CPython 3.12.2 runtime and pinned dependencies.
 
 ### Check a local result
 
@@ -248,10 +256,14 @@ or [build in reviewable steps](https://smartaimemory.com/harness/help/goals/#rev
 Each procedure supplies its setup, steps and expected result.
 
 For a complete local example, follow
-[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/24a633f1db4d98d82b46ea519dd7517a0d3be137/docs/cli-guide.md#complete-your-first-plan-and-build).
+[your first plan and build](https://github.com/Smart-AI-Memory/attune-harness/blob/c1a70c586749034ef236a163d68914a50f80dcf9/docs/cli-guide.md#complete-your-first-plan-and-build).
 Prepare a small calculator change, inspect the scope and checks, accept the
 current plan, then start the build separately and read its saved evidence.
 The example uses local command participants and makes no model calls.
+When you select the trusted Python environment for the example, save the
+absolute interpreter path you use for `--interpreter` and its SHA-256 in your
+private project notes. Use that value if you need to verify the interpreter
+before continuing a saved draft.
 
 ### Preview a task from the command line
 

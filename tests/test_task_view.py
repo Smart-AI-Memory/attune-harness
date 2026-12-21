@@ -90,6 +90,18 @@ def test_utc_z_continuation_timestamp_works_on_all_supported_python_versions(wor
     assert view["continuation"]["recorded_at"] == "2026-09-25T13:30:00Z"
 
 
+def test_utf8_bom_continuation_respects_file_byte_limit(work):
+    record = contracts.make(work)
+    path = continuation(work, record, stopped_after="Résumé")
+    raw = path.read_text(encoding="utf-8").encode("utf-8-sig")
+    path.write_bytes(raw.ljust(32768, b" "))
+    view = task_view.inspect(work[2]["directory"], continuation=path)
+    assert view["continuation"]["stopped_after"] == "Résumé"
+    path.write_bytes(path.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="32768 bytes"):
+        task_view.inspect(work[2]["directory"], continuation=path)
+
+
 def test_retained_baseline_compares_changed_scope_and_decisions(work):
     work[2]["choices"] = [contracts.choice(None)]
     record = contracts.make(work)
@@ -262,6 +274,8 @@ def test_draft_snapshot_reads_once_and_never_writes_or_dispatches(work, monkeypa
         assert "Snapshot" in text
         assert "External artifacts" in text
         assert "does not refresh" in text
+        if fmt == "markdown":
+            assert text.index("does not refresh") < text.index("## Current position")
         assert "Export every finding" in text
     assert files_under(work[0].parent) == before
 
@@ -645,6 +659,18 @@ def test_saved_tasks_additional_failure_is_visible_and_does_not_hide_valid_work(
         task_view.inspect_saved_tasks(missing, [work[2]["directory"]])
 
 
+def test_oversized_snapshot_recommends_json_on_the_same_task(work, capsys, monkeypatch):
+    record = contracts.make(work)
+    directory = str(work[2]["directory"])
+    monkeypatch.setattr(task_view, "MAX_VIEW_BYTES", 1)
+    assert main(["status", directory, "--format", "html"]) == 2
+    error = json.loads(capsys.readouterr().out)
+    assert error["error"]["type"] == "ValueError"
+    assert "--format json" in error["next_action"]
+    assert main(["status", directory, "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["task_id"] == record["request"]["task_id"]
+
+
 def test_saved_tasks_enforces_collection_bounds_and_json_compatibility(work, capsys, monkeypatch):
     contracts.make(work)
     directory = work[2]["directory"]
@@ -657,6 +683,25 @@ def test_saved_tasks_enforces_collection_bounds_and_json_compatibility(work, cap
         task_view.inspect_saved_tasks(directory, [])
     assert main(["status", str(directory), "--include-task", str(directory.parent / "second")]) == 2
     assert "--include-task requires" in json.loads(capsys.readouterr().out)["error"]["detail"]
+
+
+@pytest.mark.parametrize("output", [[], ["--format", "json"]])
+@pytest.mark.parametrize("options", [
+    ["--include-task", "second"],
+    ["--continuation", "note.json"],
+    ["--include-task", "second", "--continuation", "note.json"],
+])
+def test_json_status_explains_readable_only_options(work, capsys, output, options):
+    contracts.make(work)
+    assert main(["status", str(work[2]["directory"]), *output, *options]) == 2
+    failure = json.loads(capsys.readouterr().out)
+    assert failure["status"] == "failed"
+    assert failure["error"]["type"] == "ValueError"
+    assert failure["error"]["detail"].startswith(options[0] + " requires")
+    action = failure["next_action"]
+    assert "--format markdown" in action and "--format html" in action
+    assert all(option in action for option in options[::2])
+    assert "record.json" not in action
 
 
 def test_hostile_briefing_and_handoff_stay_literal(work):
@@ -776,6 +821,13 @@ def test_role_headings_and_definitions_agree_across_formats_and_have_unique_help
         assert definition in "".join(page.text)
     assert "<details><summary>Full saved goal" not in text
     assert "Full goal and briefing structure" in text
+
+
+def test_print_hides_reply_controls_and_role_help(work):
+    contracts.make(work)
+    text = task_view.render(task_view.inspect(work[2]["directory"]), "html")
+    print_css = text.split("@media print", 1)[1].split("</style>", 1)[0]
+    assert ".controls,.role-help,.role-tooltip{display:none}" in print_css
 
 
 def test_hostile_feedback_and_question_cannot_inject_controls_or_script(work):

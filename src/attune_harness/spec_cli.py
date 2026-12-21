@@ -54,7 +54,14 @@ def execute(args):
             state = read_state(content, str(args.plan))
             if args.view in ('tasks','progress'):
                 if args.task or args.test_run: raise ValueError('This view does not take --task or --test-run')
-                if args.view=='tasks': print(present.present_tasks(tasks,state))
+                if args.view == 'tasks':
+                    table = present.present_tasks(tasks, state)
+                    try:
+                        print(table)
+                    except UnicodeEncodeError:
+                        # Markdown readers render numeric references as the original text.
+                        encoding = sys.stdout.encoding
+                        print(table.encode(encoding, 'xmlcharrefreplace').decode(encoding))
                 else: print(present.format_progress_bar(len(state.completed) if state else 0,len(tasks)))
             else:
                 if not args.task: raise ValueError('--task is required for task/result')
@@ -63,7 +70,12 @@ def execute(args):
                 task = matches[0]
                 if args.view=='task':
                     if args.test_run: raise ValueError('--test-run is only valid with result')
-                    print(present.present_task_detail(task))
+                    detail = present.present_task_detail(task)
+                    try:
+                        print(detail)
+                    except UnicodeEncodeError:
+                        # CommonMark resolves numeric references to the original characters.
+                        print(detail.encode(sys.stdout.encoding, 'xmlcharrefreplace').decode(sys.stdout.encoding))
                 else:
                     if not args.test_run: raise ValueError('--test-run is required for result')
                     from .spec_handoff import bind_test_evidence

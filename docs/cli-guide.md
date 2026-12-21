@@ -2,7 +2,7 @@
 
 Full usage for the `attune-harness` commands: arguments, exit codes, supported
 profiles and recovery controls. The [README](../README.md) gives the short version.
-Updated on December 4, 2026.
+Updated on December 20, 2026.
 
 ## Installation
 
@@ -480,13 +480,39 @@ project, or behind a symlink, is refused as before. The sequence with its
 envelope, its receipt and its refusals is
 [the R4 journey](journeys/r4-legacy-spec-state.md).
 
-To return to a saved feature-work task, export a read-only overview:
+### Save a status report safely
+
+Redirecting `status` straight to a file with `>` clears the file before
+Harness checks the task. To keep the last report if inspection fails,
+paste this function once in your Bash session. It waits for a successful
+inspection before opening the destination for writing.
 
 ```bash
-attune-harness status ~/harness-tasks/my-work --format markdown > task-status.md
-attune-harness status ~/harness-tasks/my-work --format html > task-status.html
-attune-harness status ~/harness-tasks/my-work --format html --continuation pause.json > return-to-work.html
+save_harness_report() (
+  local destination="$1" output rc
+  shift
+  output=$(attune-harness status "$@") || {
+    rc=$?
+    printf '%s\n' "$output" >&2
+    exit "$rc"
+  }
+  printf '%s\n' "$output" > "$destination"
+)
 ```
+
+Choose a private folder and a dedicated report filename. Replace the task
+path with yours. Use the last example only if you saved a continuation
+note for this task.
+
+```bash
+save_harness_report task-status.md ~/harness-tasks/my-work --format markdown
+save_harness_report task-status.html ~/harness-tasks/my-work --format html
+save_harness_report return-to-work.html ~/harness-tasks/my-work --format html --continuation pause.json
+```
+
+If inspection fails, the previous file still describes the earlier check.
+Correct the path or choose the matching note and repeat the command.
+Reopen the HTML and check the capture time before acting.
 
 The overview leads with the goal, next useful step, stopping point, reported
 progress, changes and open decisions. The HTML's expandable supporting details
@@ -882,12 +908,12 @@ and HTML reports give the state and saved record path. In the completed report,
 compare **Saved assessment** and **Accepted document**, then use the finding’s
 location and evidence to inspect the changed line.
 
-Use the task directory returned by your completed review. For example, if it is
-`~/harness-tasks/review-task`:
+Use the task directory returned by your completed review. To save the HTML,
+first define the [Bash function](#save-a-status-report-safely) in this shell.
 
 ```sh
 attune-harness status ~/harness-tasks/review-task --format markdown
-attune-harness status ~/harness-tasks/review-task --format html > assessment.html
+save_harness_report assessment.html ~/harness-tasks/review-task --format html
 ```
 
 Expect **Assessment evidence**, a **Document check verdict** and separately
@@ -911,9 +937,18 @@ Compare `execution_evidence.request.digest` in the status JSON with the same fie
 your preview. A directory can hold a different request with the same goal. If the
 digests differ or you can't verify a match, stop and review the current request.
 
-Check that the status is still `draft` and that `checkpoint_digest` still matches
-the preview. Use that checkpoint for `--checkpoint`. The request digest identifies
-the request and cannot authorize execution.
+Check that `status` and `presentation.current_result.outcome` both read `draft`
+and that `checkpoint_digest` still matches the preview. Status can exit 0 and
+report a saved draft while the current result is `blocked`. If the current
+result is missing or blocked, stop and read its detail and next action. Use the
+matching checkpoint for `--checkpoint` only after these checks. The request
+digest identifies the request and cannot authorize execution.
+
+When you're ready to start the captured tests, run **`test`** with `--accept`.
+This records acceptance and starts the captured run in the same command. In
+a fresh terminal, run **`status`** and check `presentation.current_result`.
+If the task is completed, stop after inspecting the saved result. Use
+**`resume`** only for an unfinished task whose saved state permits continuation.
 
 <!-- journey: test-this-change -->
 ```sh
@@ -922,6 +957,7 @@ attune-harness test --project "/path/to/repo" --scope src/example.py \
 attune-harness test --task-dir "/path/outside/repo/test-task" \
   --checkpoint <preview-checkpoint> --accept
 attune-harness status "/path/outside/repo/test-task"
+# Only if the task is unfinished and its saved state permits continuation:
 attune-harness resume "/path/outside/repo/test-task"
 ```
 
@@ -974,6 +1010,37 @@ and validates it before writing. It does not run the probe. The repair starts
 from a failing test and ends when the probe passes. This journey runs in CI
 as printed, with the example participants in `examples/starter/`.
 
+Run the two commands separately. The second command as printed accepts the
+repair and starts the local probe and example participants in the same
+invocation. It can change `calc.py`.
+
+To review the scope and frozen probe first, run the second command without
+`--accept` and `--allow-external`. Close its input and save its output outside
+the checkout, for example by appending
+`< /dev/null > ~/harness-tasks/starter-fix-preview.json`. With open terminal
+input, the command prompts for answers and acceptance instead. Answer `No` to
+keep the draft. Answering `Yes` accepts and immediately attempts execution;
+without `--allow-external`, the example command participants are refused and
+leave the task accepted without an execution record. With input closed, the
+command saves a draft and exits 1 while it waits for acceptance. Read the
+preview and use
+`attune-harness status TASK_DIR` to reopen the same draft. Stop there if
+you're still deciding.
+
+If you decide to run that draft, copy the preview's `submission` object to a
+separate JSON file outside the checkout. Keep its answers and checkpoint.
+Set `accepted` and `permissions.external` to `true` for the local example.
+Keep `permissions.provider` set to `false`. Submit the response to the same
+task directory. This starts the repair.
+
+```sh
+attune-harness fix --task-dir ~/harness-tasks/starter-fix \
+  --task-response /path/to/response.json
+```
+
+Use `attune-harness status TASK_DIR` to inspect the saved result. Check the
+probe results and the change to `calc.py`.
+
 <!-- journey: fix-starter -->
 ```sh
 attune-harness init --for fix --project "/path/to/repo" --scope calc.py \
@@ -987,8 +1054,9 @@ attune-harness fix --goal "Repair addition" --project "/path/to/repo" \
 ```
 
 `fix` replaces explicitly listed existing UTF-8 files in an exclusively owned,
-bounded checkout with a local `.git` directory. Keep task state outside that
-checkout. Creation, deletion, renames, symlinks/hardlinks and linked Git worktrees
+bounded checkout with a local `.git` directory. Use the directory given by `--project`
+for `--checkout`, or place the checkout inside that project. Keep task state
+outside the checkout. Creation, deletion, renames, symlinks/hardlinks and linked Git worktrees
 are outside the repair profile. The POSIX checkout is bounded to 2,048 entries
 and 16 MiB, including protected metadata.
 
@@ -1304,10 +1372,13 @@ See the [navigation design](design-navigation.md) for the discovery policy.
 
 ### Saved Tasks and briefing replies
 
-Supply task directories explicitly to produce one navigable HTML file:
+Define the [Bash function](#save-a-status-report-safely) in this shell.
+Supply task directories explicitly to produce one navigable HTML file.
+If you need to keep a complete list, choose a new filename each time.
+An unavailable additional task still produces a successful report.
 
-```sh
-attune-harness status ~/harness-tasks/my-work --include-task ~/harness-tasks/other-work --format html > saved-tasks.html
+```bash
+save_harness_report saved-tasks.html ~/harness-tasks/my-work --include-task ~/harness-tasks/other-work --format html
 ```
 
 Re-run the same command to refresh that file. Open it to choose a task; each
@@ -1385,8 +1456,8 @@ release uses its own workflow.
    implementation file relative to the project. For example, run:
 
    ```sh
-   attune-harness improve propose --cycle /work/review-1 \
-     --baseline /work/baseline-task --change src/demo/logic.py \
+   attune-harness improve propose --cycle "/work/review-1" \
+     --baseline "/work/baseline-task" --change src/demo/logic.py \
      --proposal "Return the complete calculated value"
    ```
 
@@ -1400,8 +1471,8 @@ release uses its own workflow.
    result with the checkpoint printed by **propose**:
 
    ```sh
-   attune-harness improve assess --cycle /work/review-1 \
-     --candidate /work/candidate-task --checkpoint PROPOSAL_CHECKPOINT
+   attune-harness improve assess --cycle "/work/review-1" \
+     --candidate "/work/candidate-task" --checkpoint PROPOSAL_CHECKPOINT
    ```
 
    Inspect the original and candidate failure counts and the selected test
@@ -1409,10 +1480,10 @@ release uses its own workflow.
    check yields `fewer_failed_checks: 1` and
    `all_protected_checks_passed: true`. The cycle waits for your decision.
 4. When you return, reopen the review with your saved cycle path. Replace
-   the example path with yours.
+   the example path with yours and keep the quotes around the path.
 
    ```sh
-   attune-harness improve show --cycle /work/review-1
+   attune-harness improve show --cycle "/work/review-1"
    ```
 
    If you lost the output, check the `--cycle` value in your original
@@ -1424,11 +1495,28 @@ release uses its own workflow.
    work. If you cannot confirm the folder or the review, stop before
    recording a decision.
 
+   If `all_protected_checks_passed` is `false`, stop before recording
+   `accept`. A lower failure count can include a newly failing check.
+   Compare the failed test IDs in the two saved `stdout.txt` artifacts.
+   Resolve each artifact path from its `baseline.directory` or
+   `candidate.directory`, and check its byte count and SHA-256 against
+   the corresponding `artifacts` entry before relying on it. Keep both
+   captured Test directories unchanged.
+   If the saved output omits failed test IDs, leave the decision pending.
+   Identify the pytest option that hides failed test IDs. In a disposable
+   checkout, change only that reporting option. For example, replace `-rN`
+   with `-rf` in `addopts`, keeping other options such as `-W error` in place.
+   Keep test selection, enforcement and the interpreter identical.
+   [Capture both implementations again](#recover-when-a-protected-test-changes)
+   with **`test`**, using the same reporting change and a new task directory
+   for each. Keep the original Test directories and review. If you cannot
+   confirm that only reporting changed, leave the decision pending.
+
 5. Record `accept`, `revise` or `reject` with a reason and the checkpoint
    printed by **assess**:
 
    ```sh
-   attune-harness improve decide --cycle /work/review-1 \
+   attune-harness improve decide --cycle "/work/review-1" \
      --checkpoint ASSESSMENT_CHECKPOINT --outcome accept \
      --reason "The original calculation check now passes"
    ```
@@ -1436,10 +1524,24 @@ release uses its own workflow.
    Acceptance requires every protected check to pass on the candidate.
    You can revise or reject a proposal before assessing a candidate.
    To evaluate another proposal, use a fresh cycle directory and pass
-   `--previous /work/review-1` to **propose**.
+   `--previous "/work/review-1"` to **propose**.
 
 The measurement covers the selected pytest checks in the captured project.
 Keep the same local dependency environment for both runs. The retained file
 hashes identify bytes, and the CLI records the decision supplied by its caller.
 Independent review of the test design, reviewer identity, untracked external
 services and behavior outside those checks requires separate evidence.
+
+### Recover when a protected test changes
+
+Keep the original Test tasks and review. If a trusted test writes scratch
+files, use pytest’s `tmp_path` fixture to keep them outside the captured
+project. If you cannot explain a file in the capture, stop and inspect its
+source before rerunning.
+
+When you change a protected test or its runner settings, run
+[**Test**](#test-this-change) again on both the original and proposed
+implementations. Use the same revised test, interpreter, and runner settings
+for both runs, with a new task directory for each. Start a separate measured
+review with the fresh baseline and assess the fresh candidate before recording
+a decision.
