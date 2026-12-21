@@ -31,7 +31,7 @@ class Decisions:
         self.live.clear()
         self.loop.close()
 
-    def _record(self, task):
+    def _record(self, task, *, for_inspection=False):
         if not isinstance(task, str) or task not in self.tasks:
             raise ValueError("Unknown registered task")
         path = self.tasks[task]
@@ -40,7 +40,7 @@ class Decisions:
                 "The registered task directory is unavailable. "
                 "Restore the original task directory to its original location, then click Refresh forms."
             )
-        return read_task(path)
+        return read_task(path, for_inspection=for_inspection)
 
     @staticmethod
     def _draft(record):
@@ -79,7 +79,7 @@ class Decisions:
         result = []
         for position, task in enumerate(self.tasks, start=1):
             try:
-                record = self._record(task)
+                record = self._record(task, for_inspection=True)
                 item = {"task": task, "checkpoint": record["checkpoint_digest"],
                         "label": record.get("request", {}).get("intent", {}).get("goal") or "Unfinished draft",
                         "status": record["status"], "heading": "Saved task", "available": False}
