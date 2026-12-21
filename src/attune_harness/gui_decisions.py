@@ -8,6 +8,7 @@ import asyncio
 import secrets
 
 from .task_contract import PROFILE as ASSESSMENT_PROFILE, read_task
+from .task_policies import assessment_inspection
 from .work_accept import WorkAcceptance
 from .work_contract import PROFILE, check_work_fresh, missing_information
 from .work_decisions import require_current_decision, retain_questions
@@ -114,8 +115,12 @@ class Decisions:
                     except (ValueError, OSError, UnresolvedOperation) as exc:
                         item["note"] = str(exc)
                 if (record["task_profile"] == ASSESSMENT_PROFILE
-                        and record["status"] in ("completed", "paused", "cancelled")):
-                    item["heading"] = f"{record['status'].capitalize()} assessment"
+                        and record["status"] in ("completed", "paused", "cancelled", "running")):
+                    view = assessment_inspection(record)
+                    item["status"] = view["status"]
+                    item["heading"] = f"{view['status'].capitalize()} assessment"
+                    if view.get("inspection_note"):
+                        item["note"] = f"{view['inspection_note']} {item['note']}"
                     item["label"] = f"Task ID: {record['request']['task_id']}"
                 item = annotate(item, selected_configurations(record))
             except (ValueError, OSError) as exc:
