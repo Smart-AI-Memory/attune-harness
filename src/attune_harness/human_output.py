@@ -57,6 +57,11 @@ def markdown(envelope: dict, *, opened_record=None) -> str:
             lines += ['', f'**Historical record path:** {_literal(record)}']
     elif record:
         lines += ['', f'**Saved record:** {_literal(record)}']
+    if (envelope.get('task_profile') == 'assessment-intake-v1'
+            and envelope.get('status') == 'unresolved'
+            and envelope.get('persisted_status') == 'running'
+            and envelope.get('inspection_note')):
+        lines += ['', _literal(envelope['inspection_note'])]
     if envelope.get('next_action'):
         lines += ['', f'**Next:** {_literal(envelope["next_action"])}']
     return '\n'.join(lines) + '\n'
