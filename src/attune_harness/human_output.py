@@ -12,6 +12,7 @@ import contextlib
 import html
 import io
 import json
+import re
 import sys
 
 from .command_environment import notice_texts
@@ -28,7 +29,14 @@ def _literal(value):
     return str(value).replace('\n', ' ').strip()
 
 
-def markdown(envelope: dict, *, opened_record=None) -> str:
+def _record_code(value):
+    path = _literal(value)
+    # A fence longer than any backtick run keeps the complete path literal.
+    fence = '`' * (1 + max(map(len, re.findall(r'`+', path)), default=0))
+    return f'{fence} {path} {fence}'
+
+
+def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> str:
     """One envelope as Markdown. It never prints nothing, and it never invents an outcome."""
     presentation = envelope.get('presentation') if isinstance(envelope.get('presentation'), dict) else {}
     text = presentation.get('markdown') or envelope.get('markdown')
@@ -36,11 +44,20 @@ def markdown(envelope: dict, *, opened_record=None) -> str:
     if not lines:
         title = envelope.get('task_profile') or envelope.get('operation') or 'attune-harness'
         lines = [f'## {_literal(title)}', '', f'**Status:** {_literal(envelope.get("status", "unknown"))}']
+        request = envelope.get('request')
+        if envelope.get('status') == 'draft' and isinstance(request, dict) and request.get('repair'):
+            scope = request['repair']['scope']
+            lines += ['', '**Allowed repair files**', '', '    ' + json.dumps(scope['allowed'], ensure_ascii=False),
+                      '', '**Probe command (argument array)**', '', '    ' + json.dumps(scope['probe']['argv'], ensure_ascii=False),
+                      '', '**Probe executable SHA-256**', '', '    ' + scope['executable_sha256']]
         if envelope.get('summary'):
             lines += ['', _literal(envelope['summary'])]
         result = presentation.get('current_result') or envelope.get('current_result')
         if isinstance(result, dict) and result.get('outcome'):
             lines += ['', f'**Outcome:** {_literal(result["outcome"])}: {_literal(result.get("detail", ""))}']
+    if (envelope.get('operation') == 'review' and envelope.get('status') == 'unresolved'
+            and envelope.get('persisted_status') == 'running' and envelope.get('inspection_note')):
+        lines += ['', _literal(envelope['inspection_note'])]
     error = envelope.get('error')
     for notice in notice_texts(envelope):
         lines += ['', notice]
@@ -51,12 +68,13 @@ def markdown(envelope: dict, *, opened_record=None) -> str:
     if funding:
         lines += ['', '**Funding and usage:**', '', *[_literal(line) for line in funding]]
     record = envelope.get('record_path') or envelope.get('task_directory')
+    record_text = _record_code if opened_record is not None and record_code_spans else _literal
     if opened_record is not None and str(opened_record) != str(record):
-        lines += ['', f'**Opened record:** {_literal(opened_record)}']
+        lines += ['', f'**Opened record:** {record_text(opened_record)}']
         if record:
-            lines += ['', f'**Historical record path:** {_literal(record)}']
+            lines += ['', f'**Historical record path:** {record_text(record)}']
     elif record:
-        lines += ['', f'**Saved record:** {_literal(record)}']
+        lines += ['', f'**Saved record:** {record_text(record)}']
     if envelope.get('next_action'):
         lines += ['', f'**Next:** {_literal(envelope["next_action"])}']
     return '\n'.join(lines) + '\n'
@@ -65,7 +83,7 @@ def markdown(envelope: dict, *, opened_record=None) -> str:
 def document(envelope: dict, *, opened_record=None) -> str:
     """The same text as a self-contained HTML page, for ``status --format html`` on any task."""
     from .task_view import _document
-    body = html.escape(markdown(envelope, opened_record=opened_record))
+    body = html.escape(markdown(envelope, opened_record=opened_record, record_code_spans=False))
     return _document(f'<pre>{body}</pre>', title='Task status')
 
 

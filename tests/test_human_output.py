@@ -66,13 +66,43 @@ def test_markdown_without_text_renders_status_error_and_next_action():
                                  '**Refused (ValueError):** No participant registry', '', '**Next:** Run init']
 
 
+def test_saved_repair_draft_shows_frozen_scope_in_markdown(tmp_path, capsys):
+    from attune_harness.task_contract import create_repair_task
+
+    checkout = tmp_path / 'checkout'
+    checkout.mkdir()
+    (checkout / '.git').mkdir()
+    (checkout / 'source.py').write_text('value = 1\n', encoding='utf-8')
+    (checkout / 'probe.py').write_text('raise AssertionError\n', encoding='utf-8')
+    registry = tmp_path / 'participants.json'
+    registry.write_text(json.dumps({'schema_version': 1, 'participants': {
+        'worker': {'adapter': 'deterministic', 'tools': [], 'max_turns': 1, 'max_tool_calls': 0}
+    }}), encoding='utf-8')
+    environment = {'PYTHONDONTWRITEBYTECODE': '1', 'PYTHONNOUSERSITE': '1'}
+    if os.name == 'nt':
+        environment['SystemRoot'] = os.environ['SystemRoot']
+    probe = {'argv': [sys.executable, 'probe.py', 'one argument'], 'cwd': '.', 'timeout': 10,
+             'max_output_bytes': 4096, 'environment': environment, 'oracle_paths': ['probe.py']}
+    directory = tmp_path / 'draft'
+    draft = create_repair_task(tmp_path, registry, goal='Correct the value', checkout=checkout,
+                               allowed=['source.py'], probe=probe, worker='worker', review='none',
+                               criteria='Pass the frozen probe', directory=directory)
+    before = (directory / 'record.json').read_bytes()
+    assert main(['status', str(directory), '--format', 'markdown']) == 0
+    text = capsys.readouterr().out
+    assert '**Allowed repair files**\n\n    ["source.py"]' in text
+    assert '**Probe command (argument array)**\n\n    ' + json.dumps(probe['argv'], ensure_ascii=False) in text
+    assert '**Probe executable SHA-256**\n\n    ' + draft['request']['repair']['scope']['executable_sha256'] in text
+    assert (directory / 'record.json').read_bytes() == before
+
+
 def test_legacy_review_status_names_the_record_it_opened(tmp_path, capsys, monkeypatch):
     from attune_harness.review_store import checkpoint_digest
 
     tmp_path = tmp_path.resolve()
     fixture = Path(__file__).parent / 'fixtures/compat-1.0/files/review-completed/record.json'
     legacy = json.loads(fixture.read_bytes())
-    opened_dir = tmp_path / 'copied review'
+    opened_dir = tmp_path / 'copied `review`'
     opened_dir.mkdir()
     opened = opened_dir / 'record.json'
     historical_dir = tmp_path / 'historical location'
@@ -93,8 +123,10 @@ def test_legacy_review_status_names_the_record_it_opened(tmp_path, capsys, monke
     for output_format in ('markdown', 'html'):
         assert main([*argv, '--format', output_format]) == 0
         rendered = html.unescape(capsys.readouterr().out)
-        assert f'**Opened record:** {opened}' in rendered
-        assert f'**Historical record path:** {historical}' in rendered
+        expected_opened = f'`` {opened} ``' if output_format == 'markdown' else str(opened)
+        expected_historical = f'` {historical} `' if output_format == 'markdown' else str(historical)
+        assert f'**Opened record:** {expected_opened}' in rendered
+        assert f'**Historical record path:** {expected_historical}' in rendered
         assert '**Saved record:**' not in rendered
     assert (opened.read_bytes(), historical.read_bytes()) == frozen
 
