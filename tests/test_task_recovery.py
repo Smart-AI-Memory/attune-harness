@@ -271,6 +271,9 @@ def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, ca
     assert shown['status'] == ('unresolved' if state == 'running' else state)
     if state == 'running':
         assert shown['persisted_status'] == 'running'
+        for report_format in ('markdown', 'html'):
+            assert main(['status', str(case[2]), '--format', report_format]) == 0
+            assert shown['inspection_note'] in capsys.readouterr().out
     assert shown['request'] == task['request']
     assert shown['acceptance'] == task['acceptance']
     assert shown['bindings'] == task['bindings']
