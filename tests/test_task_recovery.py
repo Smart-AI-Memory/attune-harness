@@ -322,6 +322,9 @@ def assert_legacy_inspection_only(directory, task, capsys, monkeypatch):
     assert shown['status'] == ('unresolved' if state == 'running' else state)
     if state == 'running':
         assert shown['persisted_status'] == 'running'
+        for report_format in ('markdown', 'html'):
+            assert main(['status', str(directory), '--format', report_format]) == 0
+            assert shown['inspection_note'] in capsys.readouterr().out
     assert shown['request'] == task['request']
     assert shown['acceptance'] == task['acceptance']
     assert shown['bindings'] == task['bindings']

@@ -58,7 +58,8 @@ def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> s
         result = presentation.get('current_result') or envelope.get('current_result')
         if isinstance(result, dict) and result.get('outcome'):
             lines += ['', f'**Outcome:** {_literal(result["outcome"])}: {_literal(result.get("detail", ""))}']
-    if (envelope.get('operation') == 'review' and envelope.get('status') == 'unresolved'
+    if ((envelope.get('operation') == 'review' or envelope.get('task_profile') == 'assessment-intake-v1')
+            and envelope.get('status') == 'unresolved'
             and envelope.get('persisted_status') == 'running' and envelope.get('inspection_note')):
         lines += ['', _literal(envelope['inspection_note'])]
     error = envelope.get('error')
