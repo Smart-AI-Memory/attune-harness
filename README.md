@@ -10,6 +10,10 @@ what needs your review and uses Harness to carry out the steps you authorize.
 Harness keeps a **receipt**: the output, check results and any errors from a run.
 You can inspect what happened and use that record when you continue later.
 
+Patrick Roebuck develops Attune Harness with AI models from OpenAI, Anthropic,
+and Google. Commit trailers identify the model or models that contributed to
+each commit.
+
 Use the installation commands below once [PyPI lists Harness 1.9.0](https://pypi.org/project/attune-harness/1.9.0/).
 The [1.8.1 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/b63b1b4d6990d115d376ae75b1f107e7fec16505/docs/installation.md) covers the preceding release.
 
@@ -272,6 +276,10 @@ For a complete local example, follow
 Prepare a small calculator change, inspect the scope and checks, accept the
 current plan, then start the build separately and read its saved evidence.
 The example uses local command participants and makes no model calls.
+When you select the trusted Python environment for the example, save the
+absolute interpreter path you use for `--interpreter` and its SHA-256 in your
+private project notes. Use that value if you need to verify the interpreter
+before continuing a saved draft.
 
 ### Preview a task from the command line
 

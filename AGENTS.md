@@ -158,13 +158,16 @@ The article explains the approach; it does not override this repository's rules.
   the evidence or what you did not verify.
 - `docs/handoffs/` and `docs/reflections/` are local session notes and are never
   published. Do not rely on another agent having read them.
-- End every commit message with a `Co-Authored-By:` trailer naming your model,
-  so it is always possible to tell whose work a commit is. `main` takes squash
-  merges built from the branch's commit messages, so the trailer has to be on
-  the commits; one in the pull request description alone is lost.
-- When you carry another agent's commits, by cherry-pick or by porting them,
-  add your own trailer to each and keep whatever names the original author.
-  Otherwise the squash records nobody.
+- End each AI-assisted commit message with one attribution trailer per model
+  that materially contributed. Use `Co-authored-by: Model <email>` for GitHub
+  co-author attribution only when the provider or integration documents that
+  address for the contribution. Otherwise, use
+  `Model-assisted-by: Model (Provider)` to record credit in Git history without
+  assigning a GitHub co-author. Do not guess model names or addresses, use a
+  maintainer's address for a model, or add a separate team or tool credit. Put
+  attribution on the commits so it survives squash merging.
+- When you carry another model's commit, preserve its accurate trailer and add
+  your own only if you materially contributed to the resulting commit.
 
 ## Integrate through `main`
 
