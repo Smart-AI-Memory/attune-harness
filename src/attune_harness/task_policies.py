@@ -191,10 +191,14 @@ def inspect_task(directory):
     if task.get('task_profile') == 'pytest-change-v1':
         from .test_change import present_test_task
         return present_test_task(task)
+    return assessment_inspection(task)
+
+
+def assessment_inspection(task):
+    """Present validated evidence without claiming that its saved owner is still active."""
     if task['status'] == 'running':
-        task['persisted_status'] = 'running'
-        task['status'] = 'unresolved'
-        task['inspection_note'] = 'Owner may still be running; no dispatch or retry was performed.'
+        return {**task, 'persisted_status': 'running', 'status': 'unresolved',
+                'inspection_note': 'Owner may still be running; no dispatch or retry was performed.'}
     return task
 
 
