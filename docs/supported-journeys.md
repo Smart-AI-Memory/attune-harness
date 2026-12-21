@@ -100,6 +100,19 @@ remain unfinished.
 Windows includes native implementations for captured testing, file-memory reads,
 saved memory and task storage, and experimental native-memory transport.
 
+You can inspect a saved Test task directly in PowerShell. Replace the example
+path with the task directory, not the project directory:
+
+```powershell
+attune-harness status 'C:\Harness Tasks\test-change' --format markdown
+```
+
+Use `--format html` for HTML. Open a Test task on its own, without
+`--include-task` or `--continuation`. Inspection doesn't rerun the tests.
+If starting pytest takes longer than 60 seconds, set `--timeout 300` when
+creating a new **`test`** preview. Don't retry an interrupted run until you've
+checked the saved task and confirmed that its processes stopped.
+
 Version 1.8.1 also preserves literal paths in prepared PowerShell commands,
 including paths with spaces and trailing backslashes in Windows PowerShell 5.1.
 Use the decoded command value from JSON output. See the
