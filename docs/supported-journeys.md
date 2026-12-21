@@ -8,6 +8,11 @@ and result inspection. If you need to install Harness first, use the
 [installation guide](installation.md). For other goals, choose a workflow below
 or use the [Help goals guide](https://smartaimemory.com/harness/help/goals/).
 
+To improve a workflow with a **2.0 preview**, run `--help-all` using
+the preview executable you verified at installation. If the catalog lists
+`improve`, [review a measured improvement](cli-guide.md#review-a-measured-improvement).
+Otherwise, stop here.
+
 Harness 1.8.1 requires Python 3.12 or later. Check its
 [publication status](release-readiness-1.8.1.md) and your installed command
 help before following a procedure. The
