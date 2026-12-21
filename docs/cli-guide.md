@@ -229,6 +229,10 @@ To try those steps without a model call, use the local calculator example below.
 
 Before you begin:
 
+- Run `git --version` in the shell you’ll use for practice before creating any
+  files. If the shell can’t find Git, open a terminal with Git on its PATH or
+  [install Git](https://git-scm.com/install). Run `git --version` again, then
+  continue with the same practice directory.
 - Use one [selected runtime](installation.md#select-python-for-module-and-fixture-examples)
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
   use that environment. Run `python -m pytest --version` before creating the
