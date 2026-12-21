@@ -164,6 +164,27 @@ def test_a_continuation_note_stays_feature_work_only(tmp_path, capsys, fmt):
     assert 'Test this change' in capsys.readouterr().out
 
 
+@POSIX_ONLY
+@pytest.mark.parametrize('fmt', ['markdown', 'html'])
+def test_saved_test_opens_alone_after_collection_refusal(tmp_path, capsys, fmt):
+    repo = repository(tmp_path / 'repo')
+    task = tmp_path / 'task'
+    assert main(['test', '--project', str(repo), '--scope', 'calc.py', '--interpreter', sys.executable,
+                 '--task-dir', str(task)]) == 1
+    capsys.readouterr()
+    before = (task / 'record.json').read_bytes()
+    single = ['status', str(task), '--format', fmt]
+    assert main([*single, '--include-task', str(tmp_path / 'other')]) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal['error']['type'] == 'ValueError'
+    assert 'Saved Tasks' in refusal['error']['detail']
+    assert 'Omit every --include-task' in refusal['next_action']
+    assert 'omit --continuation' in refusal['next_action']
+    assert main(single) == 0
+    assert 'Test this change' in capsys.readouterr().out
+    assert (task / 'record.json').read_bytes() == before
+
+
 def test_interactive_intake_is_refused_in_markdown(tmp_path, capsys, monkeypatch):
     monkeypatch.setattr('attune_harness.task_cli.interactive_intake', lambda: True)
     with pytest.raises(SystemExit) as error:
