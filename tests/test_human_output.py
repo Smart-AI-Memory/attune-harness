@@ -18,7 +18,7 @@ import pytest
 from attune_harness.cli import main
 from attune_harness.human_output import VERBS, markdown
 
-POSIX_ONLY = pytest.mark.skipif(os.name != 'posix', reason='the test verb qualifies the POSIX execution profile only')
+NATIVE_TEST = pytest.mark.skipif(os.name not in ('posix', 'nt'), reason='Testing requires a native execution profile')
 
 
 def both(capsys, argv):
@@ -151,15 +151,19 @@ def test_build_refusal_keeps_its_exit_code(tmp_path, capsys):
     assert code == rendered == 2 and envelope['status'] == 'failed' and '**Refused' in text
 
 
-@POSIX_ONLY
+@NATIVE_TEST
 def test_test_preview_accept_and_status_in_markdown(tmp_path, capsys):
     repo = repository(tmp_path / 'repo')
     base = ['test', '--project', str(repo), '--scope', 'calc.py', '--interpreter', sys.executable]
+    if os.name == 'nt':
+        # Cold pytest startup alone can exceed the default minute on Windows.
+        base.extend(['--timeout', '300'])
     code = main([*base, '--task-dir', str(tmp_path / 'json-task')])
     envelope = json.loads(capsys.readouterr().out)
     rendered = main([*base, '--task-dir', str(tmp_path / 'md-task'), '--format', 'markdown'])
     text = capsys.readouterr().out
-    assert code == rendered == 1 and envelope['status'] == 'draft'
+    assert code == 1 and envelope['status'] == 'draft', envelope
+    assert rendered == 1, text
     assert text.startswith('## Test this change') and '**Saved record:**' in text
     checkpoint = json.loads((tmp_path / 'md-task' / 'record.json').read_text(encoding='utf-8'))['checkpoint_digest']
     assert main(['test', '--task-dir', str(tmp_path / 'md-task'), '--checkpoint', checkpoint, '--accept',
@@ -176,7 +180,7 @@ def test_test_preview_accept_and_status_in_markdown(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out)['status'] == 'completed'
 
 
-@POSIX_ONLY
+@NATIVE_TEST
 @pytest.mark.parametrize('fmt', ['markdown', 'html'])
 def test_a_continuation_note_stays_feature_work_only(tmp_path, capsys, fmt):
     repo = repository(tmp_path / 'repo')
@@ -196,7 +200,7 @@ def test_a_continuation_note_stays_feature_work_only(tmp_path, capsys, fmt):
     assert 'Test this change' in capsys.readouterr().out
 
 
-@POSIX_ONLY
+@NATIVE_TEST
 @pytest.mark.parametrize('fmt', ['markdown', 'html'])
 def test_saved_test_opens_alone_after_collection_refusal(tmp_path, capsys, fmt):
     repo = repository(tmp_path / 'repo')
