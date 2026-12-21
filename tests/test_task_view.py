@@ -469,6 +469,11 @@ def test_collection_refusal_distinguishes_saved_assessment_from_missing_record(w
         error = json.loads(capsys.readouterr().out)
         assert error["error"]["type"] == "ValueError"
         assert expected in error["next_action"]
+        if primary == directory:
+            assert "Saved Tasks" in error["error"]["detail"]
+            assert "omit --continuation" in error["next_action"]
+            assert main(["status", str(primary), "--format", "markdown"]) == 0
+            assert capsys.readouterr().out.startswith("## assessment-intake-v1")
     assert not missing.exists()
 
 
@@ -681,6 +686,11 @@ def test_saved_tasks_enforces_collection_bounds_and_json_compatibility(work, cap
     monkeypatch.setattr(task_view, "MAX_SAVED_TASK_BYTES", 10)
     with pytest.raises(ValueError, match="2 MiB"):
         task_view.inspect_saved_tasks(directory, [])
+    assert main(["status", str(directory), "--include-task", str(directory.parent / "second"),
+                 "--format", "html"]) == 2
+    error = json.loads(capsys.readouterr().out)
+    assert "2 MiB" in error["error"]["detail"]
+    assert "fewer --include-task arguments" in error["next_action"]
     assert main(["status", str(directory), "--include-task", str(directory.parent / "second")]) == 2
     assert "--include-task requires" in json.loads(capsys.readouterr().out)["error"]["detail"]
 
