@@ -354,6 +354,12 @@ Preview and `--accept` remain separate steps.
 | Start with **`build`** | `completed` when the work and checks finish | `--allow-external` permits the configured local command subprocesses in this example. It is a separate execution decision; it grants no paid-model permission. |
 | Inspect with **`status`** | Saved status and evidence | Confirm completion, file changes, protected check results and any blocking finding. A successful inspection exit alone does not establish successful work. |
 
+If **`init`** reports `File exists` for `~/harness-tasks`, check whether that
+path is a file. Keep the file and choose a new task directory outside your
+calculator checkout, such as `~/calculator-tasks/starter-plan`. Repeat step 1
+with the new `--task-dir`. Use the returned `.work.json` path in step 2 and the
+new task directory in the remaining steps.
+
 If preview reports `Not a regular input file` for the path after `--config`,
 check whether the task directory exists. If it doesn't, keep the original
 `.work.json` request. Leave the demo `participants.json` that **`init`** wrote
