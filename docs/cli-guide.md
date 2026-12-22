@@ -361,9 +361,11 @@ Preview and `--accept` remain separate steps.
 If **`init`** reports `File exists` or `WinError 183` for `~/harness-tasks`,
 check whether that path is a file. If it is, keep the file and choose a new
 task directory outside your calculator checkout, such as
-`~/calculator-tasks/starter-plan`. Repeat step 1
-with the new `--task-dir`. Use the returned `.work.json` path in step 2 and the
-new task directory in the remaining steps.
+`~/calculator-tasks/starter-plan`. Repeat step 1 with the new `--task-dir`.
+In step 2, use the returned `.work.json` path for `--request`. Replace
+`~/harness-tasks/starter-plan` with your new task directory in every
+calculator command from step 2 onward, including **`status`** and the
+[draft correction commands](#correct-the-calculator-draft).
 
 If preview reports `Not a regular input file` for the path after `--config`,
 check whether the task directory exists. If it doesn't, keep the original
