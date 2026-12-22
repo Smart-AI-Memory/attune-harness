@@ -354,9 +354,8 @@ def execute_control(args):
             error_type = 'ValueError'
             next_action = ('Run attune-harness status on the original task directory. '
                            'If you moved it, restore it to its original location first.')
-        elif args.command == 'status' and getattr(exc, 'task_storage_symlink', False):
-            next_action = ('Find the original task directory in your saved receipt. '
-                           'Confirm the path, then run attune-harness status on that directory.')
+        elif args.command == 'status' and getattr(exc, 'status_next_action', None):
+            next_action = exc.status_next_action
         elif args.command == 'status' and getattr(exc, 'next_action', None):
             next_action = exc.next_action
         elif args.command == 'status':

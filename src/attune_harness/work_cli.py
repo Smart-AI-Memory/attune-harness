@@ -780,4 +780,6 @@ def execute_control(args):
         print_json_report(result)
         return 0 if args.command == "status" else exit_code(result)
     except Exception as exc:
+        if args.command == "status" and getattr(exc, "status_next_action", None):
+            exc.next_action = exc.status_next_action
         return _error(exc, args.task_dir)
