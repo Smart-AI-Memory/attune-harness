@@ -78,7 +78,14 @@ def profile_defaults(path, project_root, plan, registry):
 
 def safe_storage(directory):
     directory = Path(directory).absolute()
-    refuse_symlinked('Task storage', directory)
+    try:
+        refuse_symlinked('Task storage', directory)
+    except ValueError as error:
+        error.status_next_action = (
+            'Find the original task directory in your saved receipt. '
+            'Confirm the path, then run attune-harness status on that directory.'
+        )
+        raise
     if any(p in ('.git', '.hg', '.svn') for p in directory.parts):
         raise ValueError('Task storage cannot use repository metadata')
     return directory.resolve()

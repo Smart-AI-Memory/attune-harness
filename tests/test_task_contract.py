@@ -431,6 +431,26 @@ def test_symlink_task_storage_is_rejected(case):
     assert not (real / 'task').exists()
 
 
+def test_only_status_suggests_a_saved_receipt_for_symlink_refusal(case, capsys, monkeypatch):
+    draft(case)
+    saved = case[2]
+    new = saved.with_name('new-task')
+    is_symlink = Path.is_symlink
+    monkeypatch.setattr(Path, 'is_symlink', lambda path: path in (new, saved) or is_symlink(path))
+    assert main(['review', '--goal', 'Check guide', '--intake-only', '--project', str(case[0].parent),
+                 '--config', str(case[1]), '--task-dir', str(new)]) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert 'cannot traverse a symlink' in refusal['error']['detail']
+    assert 'If a task directory was created' in refusal['next_action']
+    assert 'saved receipt' not in refusal['next_action']
+    assert not new.exists()
+
+    assert main(['status', str(saved), '--format', 'markdown']) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal['error']['type'] == 'ValueError'
+    assert 'original task directory in your saved receipt' in refusal['next_action']
+
+
 def test_symlink_refusal_names_the_link_and_the_path_to_use(tmp_path):
     real = tmp_path / 'real'; real.mkdir()
     alias = tmp_path / 'alias'

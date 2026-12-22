@@ -460,6 +460,35 @@ def test_symlink_parent_rejected_before_creating_task(project, tmp_path):
     assert not (target / "task").exists()
 
 
+@pytest.mark.parametrize("component", ["directory", "parent"])
+def test_status_refuses_task_shortcut_and_points_to_original(project, tmp_path, capsys, component):
+    directory, task = create(project, tmp_path)
+    record = directory / "record.json"
+    saved = record.read_bytes()
+    link = tmp_path / "shortcut"
+    target = directory if component == "directory" else directory.parent
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip("Creating symlinks requires Windows privileges")
+        raise
+    shortcut = link if component == "directory" else link / directory.name
+
+    assert main(["status", str(shortcut)]) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["status"] == "failed"
+    assert refusal["error"]["type"] == "ValueError"
+    assert "cannot traverse a symlink" in refusal["error"]["detail"]
+    assert "original task directory in your saved receipt" in refusal["next_action"]
+    assert str(shortcut) not in refusal["next_action"]
+    assert "checkpoint_digest" not in refusal
+
+    assert main(["status", str(directory)]) == 0
+    assert json.loads(capsys.readouterr().out)["checkpoint_digest"] == task["checkpoint_digest"]
+    assert record.read_bytes() == saved
+
+
 def test_change_scope_distinguishes_clean_files_and_staged_deletions(project, tmp_path):
     put(project, "src/demo/clean.py", "value = 1\n")
     subprocess.run(["git", "-C", str(project), "add", "."], check=True)
