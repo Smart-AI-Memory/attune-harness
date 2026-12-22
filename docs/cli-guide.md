@@ -448,7 +448,9 @@ build, review and status journey in `scripts/check_installed.py` (`FREEZE` and
 
 A task directory may not sit behind a symlink. That rules out `/tmp` on macOS,
 which links to `/private/tmp`; the refusal names the link and the resolved path
-to use instead.
+to use instead. If **`status`** refuses a symlink to a saved task, confirm the
+original task directory in your saved receipt. Run `attune-harness status TASK_DIR`
+with that directory instead of the symlink.
 
 ### Resolve unmapped legacy task context
 

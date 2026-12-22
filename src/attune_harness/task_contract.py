@@ -78,7 +78,11 @@ def profile_defaults(path, project_root, plan, registry):
 
 def safe_storage(directory):
     directory = Path(directory).absolute()
-    refuse_symlinked('Task storage', directory)
+    try:
+        refuse_symlinked('Task storage', directory)
+    except ValueError as error:
+        error.task_storage_symlink = True
+        raise
     if any(p in ('.git', '.hg', '.svn') for p in directory.parts):
         raise ValueError('Task storage cannot use repository metadata')
     return directory.resolve()
