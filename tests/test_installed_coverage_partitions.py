@@ -324,27 +324,37 @@ def test_zero_exits_cannot_hide_incomplete_or_contradictory_evidence(completed_e
 @pytest.mark.parametrize('corruption', ['wrong-import', 'editable', 'altered', 'altered-asset'])
 def test_each_child_refuses_wrong_editable_or_altered_wheel(fixture_project, tmp_path, monkeypatch, index, corruption):
     fixture = fixture_project
-    wrong = tmp_path / 'wrong/attune_harness'
-    wrong.mkdir(parents=True); (wrong / '__init__.py').write_text('VALUE = 2\n')
-    action = {
-        'wrong-import': 'sys.path.insert(0, ' + repr(str(wrong.parent)) + ')',
-        'editable': ('import importlib.metadata as m\nreal=m.distribution\n'
-                     'class Changed:\n def __init__(self,d): self.d=d\n'
-                     ' def __getattr__(self,n): return getattr(self.d,n)\n'
-                     ' def read_text(self,n): return \'{"dir_info":{"editable":true}}\' if n=="direct_url.json" else self.d.read_text(n)\n'
-                     'm.distribution=lambda n: Changed(real(n)) if n=="attune-harness" else real(n)'),
-        'altered': 'Path(' + repr(str(fixture['package'] / 'worker.py')) + ').write_text("VALUE = 9\\n")',
-        'altered-asset': 'Path(' + repr(str(fixture['package'] / 'data.txt')) + ').write_bytes(b"CHANGED asset")',
-    }[corruption]
-    conftest = 'import os,sys\nfrom pathlib import Path\nif Path(os.environ.get("HARNESS_QUALIFICATION_OUTPUT", "")).name == ' + repr(f'shard-{index}') + ':\n'
-    conftest += '\n'.join(' ' + line for line in action.splitlines()) + '\n'
+    package = fixture['package']
+    original = {name: (package / name).read_bytes() for name in ('worker.py', 'data.txt')}
+    # Keep the private install under sys.prefix, but off the sibling's import path.
+    # A sibling that sees the corruption can stop the selected child before it records refusal.
+    private = fixture['python'].parent.parent / 'private-site'
+    altered = shutil.copytree(package, private / package.name)
+    if corruption == 'wrong-import':
+        reason = 'imported source is not the installed artifact'
+    else:
+        metadata = shutil.copytree(fixture['metadata'], private / fixture['metadata'].name)
+        if corruption == 'editable':
+            (metadata / 'direct_url.json').write_text('{"dir_info":{"editable":true}}')
+            reason = 'editable installs are refused'
+        elif corruption == 'altered':
+            (altered / 'worker.py').write_bytes(b'VALUE = 9\n')
+            reason = 'Installed package source differs from the wheel RECORD: worker.py'
+        else:
+            (altered / 'data.txt').write_bytes(b'CHANGED asset')
+            reason = 'Installed file differs from the wheel RECORD: attune_harness/data.txt'
+    conftest = ('import os, sys\nfrom pathlib import Path\n'
+                f'if Path(os.environ["HARNESS_QUALIFICATION_OUTPUT"]).name == "shard-{index}":\n'
+                f'    sys.path.insert(0, {str(private)!r})\n')
     (fixture['tests'] / 'conftest.py').write_text(conftest)
     output = tmp_path / 'refused'
     result, _ = execute(fixture, output, monkeypatch)
     assert result.returncode != 0
     path = output / f'shard-{index}/installed-identity.json'
     assert json.loads(path.read_text())['status'] == 'refused'
+    assert reason in (path.parent / 'stderr.txt').read_bytes().decode('utf-8', errors='replace')
     assert json.loads((output / 'installed-suite.json').read_text())['status'] == 'failed'
+    assert {name: (package / name).read_bytes() for name in original} == original
 
 
 @pytest.mark.parametrize('phase', ['setup', 'teardown'])
