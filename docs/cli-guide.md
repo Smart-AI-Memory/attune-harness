@@ -229,6 +229,10 @@ To try those steps without a model call, use the local calculator example below.
 
 Before you begin:
 
+- Run `git --version` in the shell you’ll use for practice before creating any
+  files. If the shell can’t find Git, open a terminal with Git on its PATH or
+  [install Git](https://git-scm.com/install). Run `git --version` again, then
+  continue with the same practice directory.
 - Use one [selected runtime](installation.md#select-python-for-module-and-fixture-examples)
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
   use that environment. Run `python -m pytest --version` before creating the
@@ -353,6 +357,15 @@ Preview and `--accept` remain separate steps.
 | Accept with **`plan --accept`** | `accepted`; acceptance receipt retained | Acceptance applies to this checkpoint. Changed requirements need a revised draft and acceptance. |
 | Start with **`build`** | `completed` when the work and checks finish | `--allow-external` permits the configured local command subprocesses in this example. It is a separate execution decision; it grants no paid-model permission. |
 | Inspect with **`status`** | Saved status and evidence | Confirm completion, file changes, protected check results and any blocking finding. A successful inspection exit alone does not establish successful work. |
+
+If **`init`** reports `File exists` or `WinError 183` for `~/harness-tasks`,
+check whether that path is a file. If it is, keep the file and choose a new
+task directory outside your calculator checkout, such as
+`~/calculator-tasks/starter-plan`. Repeat step 1 with the new `--task-dir`.
+In step 2, use the returned `.work.json` path for `--request`. Replace
+`~/harness-tasks/starter-plan` with your new task directory in every
+calculator command from step 2 onward, including **`status`** and the
+[draft correction commands](#correct-the-calculator-draft).
 
 If preview reports `Not a regular input file` for the path after `--config`,
 check whether the task directory exists. If it doesn't, keep the original

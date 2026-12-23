@@ -57,8 +57,10 @@ Paste the listed path without quotes and press Enter. Then run:
 test -x "$harness_executable" && "$harness_executable"
 ```
 
-If the listed file is missing or isn't executable, check the install output
-before continuing.
+If the listed file is missing or isn't executable, check the install output.
+If uv still lists `attune-harness v1.9.0`, follow the README steps to
+[run the demo from the tool's own directory](https://github.com/Smart-AI-Memory/attune-harness/blob/f9748f3410d9d6155db41b9be29da58a8d2c6ec7/README.md#check-a-local-result).
+Continue with that executable only after the demo reports `"status": "verified"`.
 
 If the paths match or you use PowerShell, use the short command instead.
 
