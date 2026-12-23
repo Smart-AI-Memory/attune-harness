@@ -119,6 +119,26 @@ def test_call_exception_is_measured_and_setup_failure_is_refused(project, tmp_pa
         improvement.propose(tmp_path / "unmeasured", setup, [SOURCE], "Investigate the result")
 
 
+def test_skipped_candidate_names_the_incomplete_checks(project, tmp_path, capsys):
+    put(project, TEST, 'import pytest\nfrom demo.logic import answer\n\n'
+                       'def test_answer():\n    assert answer() in (42, 43)\n\n'
+                       'def test_exact():\n    if answer() == 43:\n'
+                       '        pytest.skip("value unavailable")\n    assert answer() == 42\n')
+    baseline = capture(project, tmp_path / "baseline", 4)
+    cycle = tmp_path / "cycle"
+    opened = command(capsys, "propose", "--cycle", cycle, "--baseline", baseline,
+                     "--change", SOURCE, "--proposal", "Return the complete value")
+    candidate = capture(project, tmp_path / "incomplete", 43)
+    report = json.loads((candidate / "pytest.json").read_bytes())
+    assert (report["passed"], report["failed"], report["skipped"], report["calls"]) == (1, 0, 1, 2)
+
+    error = command(capsys, "assess", "--cycle", cycle, "--candidate", candidate,
+                    "--checkpoint", opened["checkpoint_digest"], code=2)
+    assert "1 skipped, 0 deselected" in error["detail"]
+    assert "capture the Test again in a fresh task directory" in error["detail"]
+    assert command(capsys, "show", "--cycle", cycle) == opened
+
+
 def test_show_points_back_to_the_proposal_without_creating_a_cycle(tmp_path, capsys):
     folder = tmp_path / "project"
     folder.mkdir()
