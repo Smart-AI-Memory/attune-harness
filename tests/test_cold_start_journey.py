@@ -358,6 +358,31 @@ def test_plan_without_a_registry_names_init(home):
     assert 'attune-harness init' in (envelope.get('next_action') or ''), output
 
 
+@pytest.mark.parametrize('command', ['plan', 'review'])
+def test_malformed_registry_names_the_input(home, command):
+    config = home / 'practice participants.json'
+    broken_json = b'{"schema_version": 1, "participants":'
+    config.write_bytes(broken_json)
+    task = home.parent / 'malformed-registry-task'
+    if command == 'plan':
+        request = home / 'request.json'
+        request.write_text(json.dumps({'intent': {'goal': 'Repair addition'}}), encoding='utf-8')
+        args = ['--request', str(request), '--project', '.']
+    else:
+        (home / 'guide.md').write_text('# Guide\n', encoding='utf-8')
+        args = ['--goal', 'Check the guide', '--document', 'guide.md']
+
+    code, envelope, output = harness(
+        [command, *args, '--task-dir', str(task), '--config', str(config)], home
+    )
+
+    assert code == 2 and envelope['error']['type'] == 'JSONDecodeError', output
+    assert str(config.resolve()) in envelope['error']['detail'], output
+    assert 'line 1 column' in envelope['error']['detail'], output
+    assert config.read_bytes() == broken_json
+    assert not task.exists()
+
+
 # First-run journey T4: a path refusal says how the path was read.
 
 def test_path_refusal_explains_resolution(home):
