@@ -109,7 +109,12 @@ def test_non_feature_task_offers_status_before_listening(tmp_path, monkeypatch, 
     def forbidden(*args, **kwargs):
         pytest.fail('An unsupported task must not open a listener or browser')
 
-    monkeypatch.setattr(gui.task_view, 'read_task', lambda directory: {'task_profile': 'pytest-change-v1'})
+    def inspect_non_feature(directory, *, for_inspection):
+        assert directory == tmp_path.resolve()
+        assert for_inspection is True
+        return {'task_profile': 'pytest-change-v1'}
+
+    monkeypatch.setattr(gui.task_view, 'read_task', inspect_non_feature)
     monkeypatch.setattr(gui.HTTPServer, '__init__', forbidden)
     monkeypatch.setattr(gui.webbrowser, 'open', forbidden)
     assert gui.main(['--task', str(tmp_path.resolve()), *flags]) == 2
