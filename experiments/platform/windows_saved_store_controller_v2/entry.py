@@ -5,7 +5,7 @@ from types import ModuleType
 
 ENTRY_COUNT = 56
 INPUT_PATH = 'experiments/platform/windows_saved_store_controller_v2/inputs.json'
-INPUT_SHA = '3666a46efe60a8d90a4aa50891cc47da86264e25bf93d28d1dbfa2d600119e5f'
+INPUT_SHA = '5712992b98221e8827cb3affb8e170797f80b74ece3f9ef59cee35a9cf61bb82'
 BASE_PATH = 'experiments/platform/windows_saved_store_ack_gate_v1.py'
 BASE_SHA = '5322b81ab10bf83634685a245b535d6e1d06ff1682a941101f10116564450651'
 

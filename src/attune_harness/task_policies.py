@@ -154,9 +154,15 @@ def validate_execution(task, *, for_inspection=False):
     expected_profile = engine_profile(request['registry'])
     saved_profile = execution['recovery']['profile']
     profile_matches = saved_profile == expected_profile
-    # This upgrade preserves old evidence, not authority to resume or replay it.
-    if for_inspection is True and expected_profile.get('verify') == '0.6.1':
-        profile_matches = profile_matches or saved_profile == {**expected_profile, 'verify': '0.6.0'}
+    # Inspect only the dependency pairs earlier releases used, never resume or replay them.
+    if not profile_matches and for_inspection is True and expected_profile.get('verify') == '0.6.1':
+        if expected_profile.get('rag') == '1.2.2':
+            profile_matches = saved_profile in (
+                {**expected_profile, 'rag': '1.2.0'},
+                {**expected_profile, 'rag': '1.2.0', 'verify': '0.6.0'},
+            )
+        elif 'rag' not in expected_profile:
+            profile_matches = saved_profile == {**expected_profile, 'verify': '0.6.0'}
     if (execution['operation'] != ('fix' if 'repair' in request else 'review') or execution['schema_version'] != 1 or
             execution['status'] != task['status'] or execution['run_id'] != request['task_id'] or
             execution['requirement_revision'] != digest(request) or

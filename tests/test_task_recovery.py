@@ -227,7 +227,7 @@ def test_refused_turn_retry_is_limited_to_one(case):
         control_task(case[2], 'reconcile', event_id=event['event_id'], retry_refused=True)
 
 
-def legacy_verify_task(case, state):
+def legacy_verify_task(case, state, *, verify='0.6.0'):
     """Synthetic old-profile fixture; actual cross-runtime writers need installed qualification."""
     from attune_harness.verification import VERIFY_VERSION
 
@@ -236,18 +236,19 @@ def legacy_verify_task(case, state):
     accept_task(case[2], response(case[2]))
     task = execute_task(case[2], **({} if state == 'completed' else {'max_operations': 2}))
     assert task['status'] == ('completed' if state == 'completed' else 'paused')
-    task['execution']['recovery']['profile']['verify'] = '0.6.0'
+    task['execution']['recovery']['profile'].update(verify=verify, rag='1.2.0')
     if state == 'running':
         task['status'] = task['execution']['status'] = 'running'
     RunStore(case[2], existing=True).save(task)
     return task
 
 
+@pytest.mark.parametrize('verify', ['0.6.0', '0.6.1'])
 @pytest.mark.parametrize('state', ['paused', 'completed', 'running'])
-def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, capsys, monkeypatch, state):
+def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, capsys, monkeypatch, state, verify):
     from attune_harness import recovery, retrieval, task_policies, verification
 
-    task = legacy_verify_task(case, state)
+    task = legacy_verify_task(case, state, verify=verify)
     before = (case[2] / 'record.json').read_bytes()
     evidence = copy.deepcopy(task['execution'])
     calls = []
@@ -306,7 +307,7 @@ def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, ca
 
 
 @pytest.mark.parametrize('damage', [
-    'verify', 'rag', 'protocol', 'version', 'extra-profile', 'missing-profile',
+    'verify', 'rag', 'mixed-versions', 'protocol', 'version', 'extra-profile', 'missing-profile',
     'execution-id', 'assignment', 'event', 'acceptance', 'owner', 'checkpoint',
 ])
 def test_legacy_verify_status_retains_identity_and_integrity_checks(case, capsys, damage):
@@ -317,6 +318,8 @@ def test_legacy_verify_status_retains_identity_and_integrity_checks(case, capsys
         profile['verify'] = '0.6.2'
     elif damage == 'rag':
         profile['rag'] = '9.9.9'
+    elif damage == 'mixed-versions':
+        profile['rag'] = '1.2.2'
     elif damage == 'protocol':
         profile['turn_protocol_sha256'] = '0' * 64
     elif damage == 'version':
