@@ -32,7 +32,7 @@ class UnsupportedSnapshotProfile(ValueError):
 
 def inspect(directory, *, continuation=None):
     """Read and validate one record, then project existing status without dispatch."""
-    record = read_task(directory)
+    record = read_task(directory, for_inspection=True)
     if record["task_profile"] != "feature-work-v1":
         raise UnsupportedSnapshotProfile(
             "Saved Tasks lists require feature work. View this task separately with status "
