@@ -243,6 +243,24 @@ def legacy_verify_task(case, state):
     return task
 
 
+def test_gui_inspects_completed_legacy_assessment_without_opening_a_decision(case):
+    from attune_harness.gui_decisions import Decisions
+
+    task = legacy_verify_task(case, 'completed')
+    before = (case[2] / 'record.json').read_bytes()
+    decisions = Decisions([case[2]])
+    try:
+        card, = decisions.inspect()
+        assert card['heading'] == 'Completed assessment'
+        assert card['label'] == f"Task ID: {task['request']['task_id']}"
+        assert card['available'] is False
+        with pytest.raises(ValueError, match='Execution differs from accepted task identity/profile'):
+            decisions.open(card['task'], card['checkpoint'])
+    finally:
+        decisions.close()
+    assert (case[2] / 'record.json').read_bytes() == before
+
+
 @pytest.mark.parametrize('state', ['paused', 'completed', 'running'])
 def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, capsys, monkeypatch, state):
     from attune_harness import recovery, retrieval, task_policies, verification
