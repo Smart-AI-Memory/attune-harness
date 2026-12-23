@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Update Attune RAG from 1.2.0 to 1.2.2 for retrieval and file memory.
+  The published Harness 1.9.0 still requires RAG 1.2.0. Use **`status`** to
+  [inspect earlier assessments and repairs](docs/recovery-workflow.md#operator-commands)
+  without resuming them.
 - Serve local memory from authorized file roots by default when Redis is
   unconfigured. Startup and prompted recall return eligible source references.
   A configuration that selects Redis continues to use that service.

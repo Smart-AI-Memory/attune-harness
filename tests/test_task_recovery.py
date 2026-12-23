@@ -13,6 +13,9 @@ from attune_harness.task_contract import accept_task, read_task, revise_task
 from attune_harness.task_policies import execute_task, inspect_task, control_task
 from test_review import case, change, scripted
 from test_task_contract import draft, response
+from test_task_repair import prepare as prepare_repair, proposal
+from test_task_repair_effects import effect_case
+from test_voyage_integration import voyage_review
 
 
 @pytest.mark.parametrize('plan,boundary', [('solo',i) for i in range(1,5)]+[('independent-review',i) for i in range(1,6)])
@@ -227,28 +230,75 @@ def test_refused_turn_retry_is_limited_to_one(case):
         control_task(case[2], 'reconcile', event_id=event['event_id'], retry_refused=True)
 
 
-def legacy_verify_task(case, state):
+def save_legacy_profile(directory, task, verify):
     """Synthetic old-profile fixture; actual cross-runtime writers need installed qualification."""
     from attune_harness.verification import VERIFY_VERSION
 
     assert VERIFY_VERSION == '0.6.1'
+    profile = task['execution']['recovery']['profile']
+    profile['verify'] = verify
+    if 'rag' in profile:
+        profile['rag'] = '1.2.0'
+    RunStore(directory, existing=True).save(task)
+
+
+def legacy_verify_task(case, state, *, verify='0.6.0', pause_after=2):
     draft(case)
     accept_task(case[2], response(case[2]))
-    task = execute_task(case[2], **({} if state == 'completed' else {'max_operations': 2}))
+    task = execute_task(case[2], max_operations=None if state == 'completed' else pause_after)
     assert task['status'] == ('completed' if state == 'completed' else 'paused')
-    task['execution']['recovery']['profile']['verify'] = '0.6.0'
     if state == 'running':
         task['status'] = task['execution']['status'] = 'running'
-    RunStore(case[2], existing=True).save(task)
+    save_legacy_profile(case[2], task, verify)
     return task
 
 
+@pytest.mark.parametrize('verify', ['0.6.0', '0.6.1'])
 @pytest.mark.parametrize('state', ['paused', 'completed', 'running'])
-def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, capsys, monkeypatch, state):
+def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, capsys, monkeypatch, state, verify):
+    task = legacy_verify_task(case, state, verify=verify)
+    assert_legacy_inspection_only(case[2], task, capsys, monkeypatch)
+
+
+@pytest.mark.parametrize('verify', ['0.6.0', '0.6.1'])
+@pytest.mark.parametrize('state', ['paused', 'completed'])
+def test_legacy_verify_repair_status_is_read_only(effect_case, capsys, monkeypatch, state, verify):
+    directory = prepare_repair(effect_case)
+    task = execute_task(directory, max_operations=2 if state == 'paused' else None,
+                        exchange_factory=scripted(proposal))
+    assert task['status'] == state, task['execution'].get('error')
+    assert task['execution']['operation'] == 'fix'
+    save_legacy_profile(directory, task, verify)
+
+    target = effect_case[0] / 'app.py'
+    before = target.read_bytes()
+    assert_legacy_inspection_only(directory, task, capsys, monkeypatch)
+    assert target.read_bytes() == before
+
+
+def test_legacy_verify_voyage_status_requires_a_profile_without_rag(voyage_review, capsys, monkeypatch):
+    case, provider = voyage_review
+    task = legacy_verify_task(case, 'paused', pause_after=1)
+    profile = task['execution']['recovery']['profile']
+    assert profile['retrieval'] == 'voyage-v1' and 'rag' not in profile
+    with monkeypatch.context() as patch:
+        assert_legacy_inspection_only(case[2], task, capsys, patch)
+
+    profile['rag'] = '1.2.0'
+    RunStore(case[2], existing=True).save(task)
+    before = (case[2] / 'record.json').read_bytes()
+    assert main(['status', str(case[2])]) == 2
+    assert json.loads(capsys.readouterr().out)['error']['detail'] == 'Execution differs from accepted task identity/profile'
+    assert (case[2] / 'record.json').read_bytes() == before
+    assert not provider.calls
+
+
+def assert_legacy_inspection_only(directory, task, capsys, monkeypatch):
     from attune_harness import recovery, retrieval, task_policies, verification
 
-    task = legacy_verify_task(case, state)
-    before = (case[2] / 'record.json').read_bytes()
+    state = task['status']
+    record = directory / 'record.json'
+    before = record.read_bytes()
     evidence = copy.deepcopy(task['execution'])
     calls = []
 
@@ -259,13 +309,14 @@ def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, ca
     monkeypatch.setattr(RunStore, 'save', forbidden)
     monkeypatch.setattr(task_policies, 'check_fresh', forbidden)
     monkeypatch.setattr(task_policies, 'prepare_task', forbidden)
+    monkeypatch.setattr(task_policies, 'execute_repair', forbidden)
     monkeypatch.setattr(retrieval, 'retrieve_sources', forbidden)
     monkeypatch.setattr(verification, 'verify_document', forbidden)
     monkeypatch.setattr(recovery, 'reconcile_record', forbidden)
     monkeypatch.setattr(recovery, 'transfer_record', forbidden)
     monkeypatch.setattr(recovery, 'cancel_record', forbidden)
 
-    assert main(['status', str(case[2])]) == 0
+    assert main(['status', str(directory)]) == 0
     shown = json.loads(capsys.readouterr().out)
     assert shown['task_profile'] == 'assessment-intake-v1'
     assert shown['status'] == ('unresolved' if state == 'running' else state)
@@ -276,20 +327,20 @@ def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, ca
     assert shown['bindings'] == task['bindings']
     assert shown['checkpoint_digest'] == task['checkpoint_digest']
     assert shown['execution'] == evidence
-    assert (case[2] / 'record.json').read_bytes() == before
+    assert record.read_bytes() == before
 
     with pytest.raises(ValueError, match='Execution differs from accepted task identity/profile'):
-        read_task(case[2])
+        read_task(directory)
     with pytest.raises(ValueError, match='Execution differs from accepted task identity/profile'):
-        execute_task(case[2], exchange_factory=forbidden)
+        execute_task(directory, exchange_factory=forbidden)
     for action, options in [
         ('cancel', {'reason': 'Do not change old evidence'}),
         ('transfer', {'participant_id': 'beta', 'reason': 'Do not transfer old evidence'}),
         ('reconcile', {'event_id': evidence['events'][0]['event_id'], 'retry_read_only': True}),
     ]:
         with pytest.raises(ValueError, match='Execution differs from accepted task identity/profile'):
-            control_task(case[2], action, **options)
-        assert (case[2] / 'record.json').read_bytes() == before
+            control_task(directory, action, **options)
+        assert record.read_bytes() == before
 
     for arguments in [
         ['resume'],
@@ -297,16 +348,16 @@ def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, ca
         ['transfer-task', '--assessor', 'beta', '--reason', 'Do not transfer old evidence'],
         ['reconcile-task', '--event', evidence['events'][0]['event_id'], '--retry-read-only'],
     ]:
-        assert main([arguments[0], str(case[2]), *arguments[1:]]) == 2
+        assert main([arguments[0], str(directory), *arguments[1:]]) == 2
         refused = json.loads(capsys.readouterr().out)
         assert refused['status'] == 'failed'
         assert refused['error']['detail'] == 'Execution differs from accepted task identity/profile'
-        assert (case[2] / 'record.json').read_bytes() == before
+        assert record.read_bytes() == before
     assert calls == []
 
 
 @pytest.mark.parametrize('damage', [
-    'verify', 'rag', 'protocol', 'version', 'extra-profile', 'missing-profile',
+    'verify', 'rag', 'mixed-versions', 'protocol', 'version', 'extra-profile', 'missing-profile',
     'execution-id', 'assignment', 'event', 'acceptance', 'owner', 'checkpoint',
 ])
 def test_legacy_verify_status_retains_identity_and_integrity_checks(case, capsys, damage):
@@ -317,6 +368,8 @@ def test_legacy_verify_status_retains_identity_and_integrity_checks(case, capsys
         profile['verify'] = '0.6.2'
     elif damage == 'rag':
         profile['rag'] = '9.9.9'
+    elif damage == 'mixed-versions':
+        profile['rag'] = '1.2.2'
     elif damage == 'protocol':
         profile['turn_protocol_sha256'] = '0' * 64
     elif damage == 'version':

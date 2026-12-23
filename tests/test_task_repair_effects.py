@@ -22,8 +22,9 @@ def effect_case(tmp_path):
     (root/'app.py').write_text('def add(a,b):\n    return a-b\n')
     (root/'other.py').write_text('VALUE = 1\n')
     (root/'probe.py').write_text('from app import add\nassert add(2,3)==5\nprint("accepted")\n')
+    env = {'SystemRoot': os.environ['SystemRoot']} if os.name == 'nt' else {'PATH': '/usr/bin:/bin'}
     probe={'argv':[sys.executable,'probe.py'],'cwd':'.','timeout':10,'max_output_bytes':4096,
-           'environment':{'PATH':'/usr/bin:/bin','PYTHONDONTWRITEBYTECODE':'1','PYTHONNOUSERSITE':'1'},
+           'environment':{**env,'PYTHONDONTWRITEBYTECODE':'1','PYTHONNOUSERSITE':'1'},
            'oracle_paths':['probe.py']}
     state=tmp_path/'state'
     plan=repair.freeze(root,['app.py','other.py'],probe,state)

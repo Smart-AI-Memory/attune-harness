@@ -45,9 +45,10 @@ profiles. Its three roots have distinct IDs, canonical paths and tiers `raw`,
 Write current raw rows with unique IDs, `cwd=windows-fixture`, numeric `ts`
 from the runtime clock, text containing Aurora and valid topics. Write matching
 UTF-8 Markdown under personal/curated roots; source labels, when present, match
-the root. Install `attune-rag==1.2.0` for the document path. Use each root's
-actual ID/path to select handles; raw row versions and document sidecar versions
-are different contracts. Save full returned packets for refresh.
+the root. For the document path, install the `attune-rag` version pinned in
+[pyproject.toml](../../../pyproject.toml) for the checkout under test. Use
+each root's actual ID and path to select handles. Raw row versions and document
+sidecar versions are different contracts. Save full returned packets for refresh.
 
 Serving has a separate synthetic Redis adapter, connection config, active curated
 membership and pointer records. A pointer's canonical absolute path and stem
