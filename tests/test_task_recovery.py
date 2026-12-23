@@ -13,6 +13,7 @@ from attune_harness.task_contract import accept_task, read_task, revise_task
 from attune_harness.task_policies import execute_task, inspect_task, control_task
 from test_review import case, change, scripted
 from test_task_contract import draft, response
+from test_voyage_integration import voyage_review
 
 
 @pytest.mark.parametrize('plan,boundary', [('solo',i) for i in range(1,5)]+[('independent-review',i) for i in range(1,6)])
@@ -227,16 +228,19 @@ def test_refused_turn_retry_is_limited_to_one(case):
         control_task(case[2], 'reconcile', event_id=event['event_id'], retry_refused=True)
 
 
-def legacy_verify_task(case, state, *, verify='0.6.0'):
+def legacy_verify_task(case, state, *, verify='0.6.0', pause_after=2):
     """Synthetic old-profile fixture; actual cross-runtime writers need installed qualification."""
     from attune_harness.verification import VERIFY_VERSION
 
     assert VERIFY_VERSION == '0.6.1'
     draft(case)
     accept_task(case[2], response(case[2]))
-    task = execute_task(case[2], **({} if state == 'completed' else {'max_operations': 2}))
+    task = execute_task(case[2], max_operations=None if state == 'completed' else pause_after)
     assert task['status'] == ('completed' if state == 'completed' else 'paused')
-    task['execution']['recovery']['profile'].update(verify=verify, rag='1.2.0')
+    profile = task['execution']['recovery']['profile']
+    profile['verify'] = verify
+    if 'rag' in profile:
+        profile['rag'] = '1.2.0'
     if state == 'running':
         task['status'] = task['execution']['status'] = 'running'
     RunStore(case[2], existing=True).save(task)
@@ -246,9 +250,31 @@ def legacy_verify_task(case, state, *, verify='0.6.0'):
 @pytest.mark.parametrize('verify', ['0.6.0', '0.6.1'])
 @pytest.mark.parametrize('state', ['paused', 'completed', 'running'])
 def test_ordinary_status_reads_legacy_verify_evidence_without_execution(case, capsys, monkeypatch, state, verify):
+    task = legacy_verify_task(case, state, verify=verify)
+    assert_legacy_inspection_only(case, task, capsys, monkeypatch)
+
+
+def test_legacy_verify_voyage_status_requires_a_profile_without_rag(voyage_review, capsys, monkeypatch):
+    case, provider = voyage_review
+    task = legacy_verify_task(case, 'paused', pause_after=1)
+    profile = task['execution']['recovery']['profile']
+    assert profile['retrieval'] == 'voyage-v1' and 'rag' not in profile
+    with monkeypatch.context() as patch:
+        assert_legacy_inspection_only(case, task, capsys, patch)
+
+    profile['rag'] = '1.2.0'
+    RunStore(case[2], existing=True).save(task)
+    before = (case[2] / 'record.json').read_bytes()
+    assert main(['status', str(case[2])]) == 2
+    assert json.loads(capsys.readouterr().out)['error']['detail'] == 'Execution differs from accepted task identity/profile'
+    assert (case[2] / 'record.json').read_bytes() == before
+    assert not provider.calls
+
+
+def assert_legacy_inspection_only(case, task, capsys, monkeypatch):
     from attune_harness import recovery, retrieval, task_policies, verification
 
-    task = legacy_verify_task(case, state, verify=verify)
+    state = task['status']
     before = (case[2] / 'record.json').read_bytes()
     evidence = copy.deepcopy(task['execution'])
     calls = []
