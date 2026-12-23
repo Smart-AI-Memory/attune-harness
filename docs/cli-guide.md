@@ -955,9 +955,13 @@ digests differ or you can't verify a match, stop and review the current request.
 Check that `status` and `presentation.current_result.outcome` both read `draft`
 and that `checkpoint_digest` still matches the preview. Status can exit 0 and
 report a saved draft while the current result is `blocked`. If the current
-result is missing or blocked, stop and read its detail and next action. Use the
-matching checkpoint for `--checkpoint` only after these checks. The request
-digest identifies the request and cannot authorize execution.
+result is missing or blocked, stop and read its detail and next action. If a
+captured file was temporarily missing, restore the original file, reopen the
+same draft, and repeat the checks. If the intended inputs changed, create a new
+preview and review it before accepting.
+
+Use the matching checkpoint for `--checkpoint` only after these checks. The
+request digest identifies the request and cannot authorize execution.
 
 Before accepting, check pytest through the **Command interpreter** in the
 saved status. Copy the path from rendered Markdown or use its decoded value
