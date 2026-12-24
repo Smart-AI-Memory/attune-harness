@@ -55,6 +55,35 @@ def lost_ack(case,monkeypatch):
     return persisted,event
 
 
+def test_browser_reports_interrupted_assessment_as_unresolved(case):
+    from attune_harness.gui_decisions import Decisions
+
+    draft(case)
+    accept_task(case[2], response(case[2]))
+
+    # Model the persisted state left by an interrupted owner.
+    task = execute_task(case[2], max_operations=2)
+    task['status'] = task['execution']['status'] = 'running'
+    RunStore(case[2], existing=True).save(task)
+
+    path = case[2] / 'record.json'
+    before = path.read_bytes()
+    expected = inspect_task(case[2])
+    assert expected['persisted_status'] == 'running'
+    decisions = Decisions([case[2]])
+    try:
+        card, = decisions.inspect()
+        assert card['status'] == expected['status'] == 'unresolved'
+        assert card['heading'] == 'Unresolved assessment'
+        assert expected['request']['task_id'] in card['label']
+        assert expected['inspection_note'] in card['note']
+        assert '--task number 1' in card['note']
+        assert card['available'] is False
+    finally:
+        decisions.close()
+    assert path.read_bytes() == before
+
+
 def test_lost_ack_blocks_retry_and_matching_recovered_reply_resumes(case,monkeypatch):
     persisted,event=lost_ack(case,monkeypatch)
     raw=(case[2]/'record.json').read_bytes()
