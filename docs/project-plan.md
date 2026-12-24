@@ -2,8 +2,8 @@
 
 ## Current checkpoint
 
-The 1.9.0 release preparation retains full parent environment inheritance for
-legacy commands through 1.9.0. The earliest removal release is 1.10.0.
+The 1.10.0 release preparation retains full parent environment inheritance for
+legacy commands through 1.10.0. The earliest removal release is 1.11.0.
 See the [migration procedure](command-environments.md#migrate-legacy-configurations).
 
 ### November 15, 2026 checkpoint

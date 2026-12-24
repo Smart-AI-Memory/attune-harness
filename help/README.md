@@ -117,7 +117,8 @@ after the replacement is available. A source PR does not deploy the Help Center.
 
 ## Maintain current onboarding and historical guidance
 
-Get Started and Dependencies describe the published 1.9.0 package. The public
+Get Started and Dependencies describe the 1.10.0 candidate. Keep the published
+version at 1.9.0 until the new distributions are verified. The public
 site picks up these pages only after a separate website update. Keep the global manifest reference at 1.5.1 so
 unchanged guides and goal captures retain their original identities.
 

@@ -13,9 +13,8 @@ index. To search without creating a task, run:
 attune-harness retrieve "retention policy" --corpus /absolute/path/to/docs --k 3
 ```
 
-The accepted local Markdown request below is **2.0 preview only**. It
-requires the wheel identified in the [2.0 review brief](harness-2.0-review.md),
-not the published 1.9.0 wheel. To give a coding assistant a bounded search
+The local Markdown task below requires Harness 1.10.0 or later.
+To give a coding assistant a bounded search
 tool, prepare its request:
 
 ```sh

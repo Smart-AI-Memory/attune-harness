@@ -1,6 +1,6 @@
 # Choose a Harness workflow
 
-Updated on November 16, 2026, for Harness 1.8.1 preparation.
+Updated on December 23, 2026, for Harness 1.10.0 preparation.
 
 Start a small feature idea with [Complete your first plan and build](cli-guide.md#complete-your-first-plan-and-build).
 Follow the goal through scope review, acceptance, separately authorized execution
@@ -8,15 +8,15 @@ and result inspection. If you need to install Harness first, use the
 [installation guide](installation.md). For other goals, choose a workflow below
 or use the [Help goals guide](https://smartaimemory.com/harness/help/goals/).
 
-To improve a workflow with a **2.0 preview**, run `--help-all` using
-the preview executable you verified at installation. If the catalog lists
+To compare captured tests in Harness 1.10.0, run `--help-all` using
+the executable you verified at installation. If the catalog lists
 `improve`, [review a measured improvement](cli-guide.md#review-a-measured-improvement).
 Otherwise, stop here.
 
-Harness 1.8.1 requires Python 3.12 or later. Check its
-[publication status](release-readiness-1.8.1.md) and your installed command
+Harness 1.10.0 requires Python 3.12 or later. Check its
+[publication status](release-readiness-1.10.0.md) and your installed command
 help before following a procedure. The
-[1.8.1 release notes](release-notes-1.8.1.md) describe the candidate changes
+[1.10.0 release notes](release-notes-1.10.0.md) describe the candidate changes
 and verification limits. The Help Center rollout
 is separate from package publication. Use the version and runtime named in each
 historical guide, including the
@@ -38,7 +38,7 @@ Use trusted workers, commands and tests; a captured copy is not a security
 sandbox. For Windows build, repair and testing, read the
 [process reliability limits](#windows-capabilities-and-reliability) before running.
 Legacy command participants retain full parent environment inheritance through
-1.9.0. The earliest removal release is 1.10.0.
+1.10.0. The earliest removal release is 1.11.0.
 See [Migrate legacy configurations](command-environments.md#migrate-legacy-configurations)
 for the current deprecation schedule and how to opt in to the finite environment policy.
 
@@ -54,7 +54,7 @@ for the current deprecation schedule and how to opt in to the finite environment
 
 ## Memory
 
-Harness 1.8.1 retains file-based memory and optional Redis-backed memory.
+Harness 1.10.0 supports file-based memory and optional Redis-backed memory.
 You can read memory files, save memories and keep local working notes without Redis.
 The Redis integration adds access to an existing Redis memory index and shared
 temporary working notes; it requires the `redis` extra and a configured service.
@@ -80,7 +80,7 @@ remain unfinished.
 | What you want to do | Where to start | What you need to know |
 | --- | --- | --- |
 | Read configured memory files | [File-memory guidance](cli-guide.md#memory): `memory recall`, `resolve`, `refresh` | Configure the roots you want Harness to read. Windows requires supported local NTFS paths. |
-| Retrieve existing memory for a prompt | [Memory serving](cli-guide.md#memory): **`memory serve`** | Read context from your existing Redis memory setup. The optional generation reader identifies the snapshot used. Keep the writer and startup hooks that prepare and deliver the memory. |
+| Retrieve existing memory for a prompt | [Memory serving](cli-guide.md#serve-local-memory-to-a-session): **`memory serve`** | Read authorized local files when Redis is not configured. Existing Redis configurations still use Redis. Keep the writer and startup hooks that prepare and deliver the memory. |
 | Save memories or task intent | [Saved memory](memory-saving.md): `memory saved` | Keep revisions and history, then retrieve entries explicitly. Saving task intent does not execute the task. See the Windows storage limits below. |
 | Keep temporary working information | [Scratch memory](cli-guide.md#memory): **`memory scratch`** | Keep local notes in files, or use optional Redis storage to share them across processes and machines. Choose the storage explicitly; an unavailable Redis service is reported rather than silently switching to files. |
 | Inspect the Redis memory index | [Redis access](cli-guide.md#memory): `memory redis` | Requires the Redis extra and a reachable configured service. File-pointer records do not include the file's contents. |

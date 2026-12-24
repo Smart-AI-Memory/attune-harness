@@ -6,21 +6,19 @@ Updated on December 20, 2026.
 
 ## Installation
 
-The installation instructions below describe Harness 1.9.0. Features marked
-**2.0 preview only** require the wheel identified in the
-[2.0 review brief](harness-2.0-review.md), not the published 1.9.0 wheel.
-For 1.9.0 prepublication checks, use the exact wheel named
-in the [1.9.0 readiness record](release-readiness-1.9.0.md). The
+The installation instructions below describe Harness 1.10.0. Before publication,
+follow the [candidate wheel procedure](installation.md#check-the-1100-candidate)
+and check the [readiness record](release-readiness-1.10.0.md). The
 [published 1.8.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.0)
 retains its source and verified distributions. For an existing installation,
 check `attune-harness COMMAND --help` and use the guide for that release.
 Historical walkthroughs retain their original version and runtime.
 
-After [PyPI lists 1.9.0](https://pypi.org/project/attune-harness/1.9.0/), install
+After [PyPI lists 1.10.0](https://pypi.org/project/attune-harness/1.10.0/), install
 it in its own environment:
 
 ```sh
-uv tool install --python 3.12 'attune-harness==1.9.0'
+uv tool install --python 3.12 'attune-harness==1.10.0'
 ```
 
 The base carries the forms, verification, local retrieval, review, test, MCP and
@@ -28,7 +26,7 @@ acceptance dependencies. Add Redis or Voyage when you need those integrations;
 `all` includes both and excludes `plan-oauth` and experimental native memory.
 The separate [participant funding guide](participant-funding.md) describes
 explicit OpenAI API funding and the `openai-plan` software profile, its exact
-runtime limits and outstanding live qualification. Harness 1.9.0 requires
+runtime limits and outstanding live qualification. Harness 1.10.0 requires
 Python 3.12 or later. Earlier releases retain their original Python minimum.
 The [installation guide](installation.md) covers executable checks, alternatives,
 optional profiles, selection of the managed Python interpreter for module and
@@ -1156,8 +1154,8 @@ check `problems` for the affected root before changing the query.
 
 ### Serve local memory to a session
 
-**2.0 preview only.** The published 1.9.0 wheel does not serve local file roots
-through this command. The Redis-configured route is documented below.
+Harness 1.10.0 serves local file roots when Redis is not configured.
+If you configured Redis, Harness continues to use it.
 
 Configure the file roots that the receiving agent may read. For example, a
 memory configuration for one local directory can contain:
@@ -1450,8 +1448,7 @@ the visible reference; the full saved goal and definitions remain available
 without JavaScript. Snapshot inspection time and caller-report time are separate.
 ## Review a measured improvement
 
-**2.0 preview only.** The published 1.9.0 wheel does not include the
-`improve` command.
+The `improve` command requires Harness 1.10.0 or later.
 
 Use `attune-harness improve` when a captured pytest run reports a failing
 test and you want to evaluate one proposed change. You choose the test,
