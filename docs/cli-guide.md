@@ -1505,6 +1505,12 @@ release uses its own workflow.
    path, return to the folder where you ran that command first. The same
    name in another folder can open a different review.
 
+   If the original folders are missing, restore the unchanged cycle and its
+   captured Test folders from a trusted backup to their recorded paths. Stop
+   if restoring would overwrite existing work. If you only have an exported
+   summary or cannot verify the restored evidence, leave the decision pending.
+   Use **`status`** separately on each Test before relying on its current result.
+
    Check the full `directory`, `proposal`, and `change` against your intended
    work. If you cannot confirm the folder or the review, stop before
    recording a decision.
