@@ -284,3 +284,19 @@ with open('CONIN$') as keyboard, os.fdopen(os.open('CONOUT$', os.O_RDWR), 'w') a
     assert result.returncode == 0, result.stderr
     record = json.loads((tmp_path / 'draft' / 'record.json').read_text(encoding='utf-8'))
     assert record['status'] == 'draft' and record['events'] == []
+
+
+def test_cancelled_assessment_exports_the_saved_reason_as_literal_text():
+    from attune_harness.human_output import document
+
+    reason = 'Stop <here> & keep evidence\n# Second line'
+    envelope = {
+        'task_profile': 'assessment-intake-v1',
+        'status': 'cancelled',
+        'execution': {'recovery': {'cancellation': {'reason': reason}}},
+    }
+    section = '**Cancellation reason**\n\n    Stop <here> & keep evidence\n    # Second line'
+    assert section in markdown(envelope)
+    assert html.escape(section) in document(envelope)
+    assert 'Cancellation reason' not in markdown(dict(envelope, status='paused'))
+    assert 'Cancellation reason' not in markdown(dict(envelope, execution=None))

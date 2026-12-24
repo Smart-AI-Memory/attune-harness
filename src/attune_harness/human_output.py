@@ -61,6 +61,13 @@ def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> s
     if (envelope.get('operation') == 'review' and envelope.get('status') == 'unresolved'
             and envelope.get('persisted_status') == 'running' and envelope.get('inspection_note')):
         lines += ['', _literal(envelope['inspection_note'])]
+    if envelope.get('task_profile') == 'assessment-intake-v1' and envelope.get('status') == 'cancelled':
+        execution = envelope.get('execution') or {}
+        cancellation = execution.get('recovery', {}).get('cancellation') or {}
+        reason = cancellation.get('reason')
+        if isinstance(reason, str) and reason:
+            lines += ['', '**Cancellation reason**', '']
+            lines.extend('    ' + line for line in reason.splitlines())
     error = envelope.get('error')
     for notice in notice_texts(envelope):
         lines += ['', notice]
