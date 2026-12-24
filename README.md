@@ -1,21 +1,43 @@
 # Attune Harness
 
-**Turn a goal into a plan, put agents to work, and check the results.**
+**Give your AI coding assistants a plan, a memory, and a way to show their work.**
 
-Use Harness with your assistant in Codex or Claude Code to plan a change,
-review a document, repair files, run tests or return to saved work. Describe
-what you want to accomplish. Your assistant helps prepare the work, presents
-what needs your review and uses Harness to carry out the steps you authorize.
+Use Attune Harness with Codex, Claude Code or the command line to agree on
+what should change, check the results and pick up where you left off.
+You decide what to approve and when to start work.
 
-Harness keeps a **receipt**: the output, check results and any errors from a run.
-You can inspect what happened and use that record when you continue later.
+[Try the local demo](#installation) · [Connect your assistant](#connect-your-assistant) · [Follow the reporting course](https://smartaimemory.com/harness/learn/)
 
-Patrick Roebuck develops Attune Harness with AI models from OpenAI, Anthropic,
-and Google. Commit trailers identify the model or models that contributed to
-each commit.
+<a id="plan-build-review-fix-and-test"></a>
 
-Use the installation commands below once [PyPI lists Harness 1.10.0](https://pypi.org/project/attune-harness/1.10.0/).
-The [1.9.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md) covers the preceding release.
+## What you can do
+
+| Your goal | How Harness helps |
+| --- | --- |
+| [**Plan a change**](https://smartaimemory.com/harness/help/goals/#feature-request) | Review the affected files, tasks and checks before anyone edits code. |
+| [**Build from a plan**](https://smartaimemory.com/harness/help/goals/#reviewable-steps) | Give configured agents the tasks you accepted and check their work against the plan. |
+| [**Review a document**](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.0/docs/cli-guide.md#task-oriented-evidence-review) | Compare claims with your criteria and supporting sources. |
+| [**Repair a bug**](https://smartaimemory.com/harness/help/goals/#fix-problem) | Limit the files a repair can change and check the result against a test you chose beforehand. |
+| [**Test a code change**](https://smartaimemory.com/harness/help/goals/#check-change) | Preview the selected tests, then inspect their output and results. |
+| [**Measure an improvement**](#what-changes-in-1100) | Compare captured pytest runs before and after a proposed change while keeping the checks the same. |
+| [**Reuse project knowledge**](#keep-your-existing-memory-setup-working) | Save decisions and retrieve relevant context from authorized local files without running Redis. |
+| [**Continue saved work**](https://smartaimemory.com/harness/help/goals/#resume-work) | Inspect earlier decisions, results and unresolved work before choosing the next step. |
+
+## How you stay in control
+
+For example, ask your assistant:
+
+> The monthly report counts refunded orders twice. Show me the affected
+> files and a test that reproduces the error. Wait for my approval before
+> changing anything.
+
+Review the scope and the proposed check. **Accepting the plan does not start
+the build.** When you authorize execution, Harness records a **receipt** with
+the output, check results and any errors. If you return tomorrow, you can
+inspect that receipt instead of reconstructing the work from chat history.
+
+The [local demo](#check-a-local-result) verifies a calculation without an
+API key or model calls. Paid workflows require separate authorization.
 
 ## Help Center
 
@@ -30,6 +52,9 @@ The [1.9.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness
 Check the version on historical guides before following their commands.
 
 ## Installation
+
+Use the installation commands below once [PyPI lists Harness 1.10.0](https://pypi.org/project/attune-harness/1.10.0/).
+The [1.9.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md) covers the preceding release.
 
 <a id="install-170"></a>
 <a id="install-180-after-publication"></a>
@@ -220,18 +245,7 @@ and [readiness record](https://github.com/Smart-AI-Memory/attune-harness/blob/v1
   Internal preparation adds guarded projection and source freshness checks.
   Use your existing writer and hooks for Redis publication and session startup.
 
-<a id="plan-build-review-fix-and-test"></a>
-
-## What you can do
-
-| Your goal | How Harness helps |
-| --- | --- |
-| [**Plan a change**](https://smartaimemory.com/harness/help/goals/#feature-request) | Develop the goal, affected files, tasks and checks before implementation. |
-| [**Build from a plan**](https://smartaimemory.com/harness/help/goals/#reviewable-steps) | Give configured agents the accepted tasks and inspect their work against the agreed checks. |
-| [**Review a document**](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.0/docs/cli-guide.md#task-oriented-evidence-review) | Compare its claims with your criteria and supporting sources. |
-| [**Repair existing files**](https://smartaimemory.com/harness/help/goals/#fix-problem) | Check a proposed repair against a test fixed before the repair begins. |
-| [**Test a code change**](https://smartaimemory.com/harness/help/goals/#check-change) | Preview the selected tests, then inspect their output and results. |
-| [**Continue saved work**](https://smartaimemory.com/harness/help/goals/#resume-work) | Read the saved decisions and results before choosing the next action. |
+## Choose a development workflow
 
 Start with the [workflow guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.0/docs/supported-journeys.md)
 to choose a procedure and see what it needs.
@@ -494,6 +508,12 @@ source, distributions and verification boundaries. The [qualification guide](htt
 explains what the software checks cover.
 
 <a id="links"></a>
+
+## About Attune Harness
+
+Patrick Roebuck develops Attune Harness with AI models from OpenAI, Anthropic,
+and Google. Commit trailers identify the model or models that contributed to
+each commit.
 
 ## Documentation archive
 

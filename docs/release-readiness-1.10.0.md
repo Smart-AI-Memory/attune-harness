@@ -20,8 +20,8 @@ operations. The normal install completed the offline journey with no model
 calls using an isolated temporary directory. The first run stopped when a
 source directory changed during memory refresh.
 
-The Windows wheel uses CRLF in its embedded README. All 514 lines matched
-the source text, but the strict comparison failed. Do not publish without
+The rebuilt Windows wheel uses CRLF in its embedded README. All 534 lines
+matched the revised source text, but the strict comparison failed. Do not publish without
 a passing install-guidance receipt from the Ubuntu rehearsal of the final
 commit. The local artifacts are not publishing inputs.
 
