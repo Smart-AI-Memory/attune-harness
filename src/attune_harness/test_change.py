@@ -463,6 +463,7 @@ def present_test_task(task: dict) -> dict:
             "detail": "The test operation finished before cancellation. Its output is saved.",
         }
     next_action = {
+        "draft": "Review the captured scope, selected tests and interpreter before deciding whether to accept this test run.",
         "failed": "Investigate the failure against the intended behavior; do not weaken assertions.",
         "no_tests": "Analyze the test gap, then propose tests with an explicit write boundary.",
         "blocked": "Inspect missing or stale evidence and the environment before a new accepted run.",
