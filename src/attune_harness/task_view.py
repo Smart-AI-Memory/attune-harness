@@ -314,6 +314,16 @@ _REPLY_SCRIPT = """
   });
  });
  window.addEventListener('hashchange',()=>{show(location.hash.slice(1))||show(home.id);});
+ // Chromium offsets PDF link destinations by the screen scroll position.
+ let screenPosition;
+ window.addEventListener('beforeprint',()=>{
+  if(!screenPosition)screenPosition={left:window.scrollX,top:window.scrollY};
+  window.scrollTo(0,0);
+ });
+ window.addEventListener('afterprint',()=>{
+  if(screenPosition)window.scrollTo(screenPosition);
+  screenPosition=undefined;
+ });
 })();
 document.querySelectorAll('[data-reply]').forEach(panel => {
  const reply=panel.querySelector('[data-text]'), notes=panel.querySelector('[data-notes]');
