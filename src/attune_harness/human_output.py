@@ -45,6 +45,9 @@ def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> s
         title = envelope.get('task_profile') or envelope.get('operation') or 'attune-harness'
         lines = [f'## {_literal(title)}', '', f'**Status:** {_literal(envelope.get("status", "unknown"))}']
         request = envelope.get('request')
+        if (envelope.get('task_profile') == 'assessment-intake-v1' and envelope.get('status') == 'draft'
+                and isinstance(request, dict) and isinstance(request.get('revision'), int)):
+            lines += ['', f'**Saved revision:** {request["revision"]}']
         if envelope.get('status') == 'draft' and isinstance(request, dict) and request.get('repair'):
             scope = request['repair']['scope']
             lines += ['', '**Allowed repair files**', '', '    ' + json.dumps(scope['allowed'], ensure_ascii=False),
