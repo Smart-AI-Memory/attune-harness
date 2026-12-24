@@ -18,6 +18,8 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 
 ## Project and technical references
 
+- [Harness 1.10.0 release notes](release-notes-1.10.0.md)
+- [Harness 1.10.0 readiness record](release-readiness-1.10.0.md)
 - [Harness 1.9.0 release notes](release-notes-1.9.0.md)
 - [Harness 1.9.0 readiness record](release-readiness-1.9.0.md)
 
