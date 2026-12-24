@@ -106,8 +106,12 @@ correct your shell’s search path. If the command is missing, follow the
 Harness 1.10.0 can compare a failing pytest check with the result after a
 proposed change.
 
-Use the [executable you checked](#check-a-local-result) with `--help-all`.
-If the list omits `improve`, stop here. Otherwise, follow
+Confirm that the [executable you checked](#check-a-local-result) belongs to
+your Harness 1.10.0 installation. If you can't confirm the version, stop
+and return to [Install Harness](#install-harness).
+
+Run that executable with `--help-all`. If the list omits **`improve`**, stop here.
+If both checks pass, follow
 [Review a measured improvement](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/cli-guide.md#review-a-measured-improvement)
 to choose the test and files or reopen a saved comparison. Recording a
 decision does not apply the change.
