@@ -55,6 +55,7 @@ def test_real_measurements_decision_reopen_and_new_cycle(project, tmp_path, caps
     assert result["candidate"]["passed"] == 1 and result["decision"] is None
     assert result["status"] == "awaiting_decision"
     assert "already assessed" in refused_assessment(start["checkpoint_digest"])
+    assert "already assessed" in refused_assessment(result["checkpoint_digest"])
     assert result["assessment"] == {"fewer_failed_checks": 1, "all_protected_checks_passed": True}
     before = (candidate / "record.json").read_bytes()
     command(capsys, "decide", "--cycle", cycle, "--checkpoint", start["checkpoint_digest"],
