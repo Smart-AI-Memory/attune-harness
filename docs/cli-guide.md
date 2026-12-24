@@ -955,9 +955,29 @@ digests differ or you can't verify a match, stop and review the current request.
 Check that `status` and `presentation.current_result.outcome` both read `draft`
 and that `checkpoint_digest` still matches the preview. Status can exit 0 and
 report a saved draft while the current result is `blocked`. If the current
-result is missing or blocked, stop and read its detail and next action. Use the
-matching checkpoint for `--checkpoint` only after these checks. The request
-digest identifies the request and cannot authorize execution.
+result is missing or blocked, stop and read its detail and next action. If a
+captured file was temporarily missing, restore the original file, reopen the
+same draft, and repeat the checks. If the intended inputs changed, create a new
+preview and review it before accepting.
+
+Use the matching checkpoint for `--checkpoint` only after these checks. The
+request digest identifies the request and cannot authorize execution.
+
+Before accepting, check pytest through the **Command interpreter** in the
+saved status. Copy the path from rendered Markdown or use its decoded value
+from the JSON status evidence. Static HTML and raw Markdown can display
+escaped characters in a path.
+
+In Bash or zsh, run `IFS= read -r test_python`, paste the exact path without
+surrounding quotes, and press Enter. Then run:
+
+```sh
+"$test_python" -m pytest --version
+```
+
+If the executable or pytest is unavailable, stop before accepting. Check the
+project setup for that interpreter. After recovery, reopen the same draft and
+repeat the request, checkpoint, and pytest checks.
 
 When you're ready to start the captured tests, run **`test`** with `--accept`.
 This records acceptance and starts the captured run in the same command. In
