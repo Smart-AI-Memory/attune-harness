@@ -315,11 +315,15 @@ matches the **`--interpreter`** path you supplied. Run
 Restore pytest in the original environment and repeat the check.
 A passing arithmetic demo doesn't check pytest.
 
-Run one command at a time. Stop after the preview and inspect `request.config.path`
-in the saved `record.json`. It should point to the tutorial registry you selected.
+Run one command at a time. For step 2, use the **`plan`** command in this guide
+with the tutorial registry you selected. The command printed by **`init`**
+points to the generated review-only registry.
+
+Stop after the preview and inspect `request.config.path` in the saved
+`record.json`. If it points to a different registry, stop before accepting.
 When you approve the plan, copy its current `checkpoint_digest` into
-`<preview-checkpoint>`. The final two commands
-are separate execution and inspection steps.
+`<preview-checkpoint>`. The final two commands are separate execution and
+inspection steps.
 
 <!-- journey: plan-starter -->
 ```sh
