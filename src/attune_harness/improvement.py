@@ -33,10 +33,17 @@ def _measurement(directory, change):
     worker = observe(directory / "pytest.json", request, copied)
     if not worker or {k: v for k, v in worker.items() if k != "module_origins"} != result["pytest"]:
         raise ValueError("The saved result disagrees with the pytest observer")
+    if worker["skipped"] or worker["deselected"]:
+        raise ValueError(
+            f'Review requires every selected check: {worker["skipped"]} skipped, '
+            f'{worker["deselected"]} deselected. '
+            'Keep the protected tests and settings, resolve the incomplete checks, '
+            'and capture the Test again in a fresh task directory.'
+        )
     outcome = result.get("outcome")
     expected = "failed" if worker["failed"] else "passed"
     if (outcome != expected or not result.get("output_complete") or not worker["session_started"]
-            or worker["collect_only"] or any(worker[k] for k in ("skipped", "deselected", "setup_errors", "collection_errors"))
+            or worker["collect_only"] or any(worker[k] for k in ("setup_errors", "collection_errors"))
             or not worker["collected"] or len(set(worker["collected"])) != len(worker["collected"])
             or worker["calls"] != len(worker["collected"]) or worker["calls"] != worker["passed"] + worker["failed"]
             or worker["exit_code"] != int(expected == "failed")
