@@ -8,9 +8,11 @@ Updated on December 20, 2026.
 
 The installation instructions below describe Harness 1.10.0. Before publication,
 follow the [candidate wheel procedure](installation.md#check-the-1100-candidate)
-and check the [readiness record](release-readiness-1.10.0.md). The
-[published 1.8.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.0)
-retains its source and verified distributions. For an existing installation,
+and check the [readiness record](release-readiness-1.10.0.md).
+
+For the published [Harness 1.9.0 release](https://pypi.org/project/attune-harness/1.9.0/),
+see the [1.9.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md).
+For other installed versions,
 check `attune-harness COMMAND --help` and use the guide for that release.
 Historical walkthroughs retain their original version and runtime.
 
