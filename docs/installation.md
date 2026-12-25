@@ -220,8 +220,8 @@ the form; saved work is stored in its task directory, not in the launcher URL.
 Confirm that your selected interpreter reports Harness `1.10.0` and that the
 arithmetic demo returns `"status": "verified"`. Compare downloaded files with
 the [SHA-256 hashes on PyPI](https://pypi.org/project/attune-harness/1.10.0/#files).
-The [v1.10.0 tag](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.10.0)
-identifies the source.
+Browse the [1.10.0 source files](https://github.com/Smart-AI-Memory/attune-harness/tree/dcc27a7403ba307a3d989b6a102734bb1a3059e5)
+or check the [v1.10.0 tag](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.10.0).
 
 The [readiness record](release-readiness-1.10.0.md) describes the preparation checks. The
 [1.8.1 ARM64 validation summary](windows-arm64-validation-1.8.1.md) records
@@ -253,9 +253,8 @@ python3.12 -m venv .venv-harness-1100
 
 Expect version `1.10.0` and a JSON receipt with a verified arithmetic result.
 Check the workflow you need before switching a working installation.
-A pinned `uv tool upgrade`
-respects its existing version pin; select 1.10.0 explicitly
-when updating the managed tool.
+If you pinned a version, **`uv tool upgrade`** respects that pin.
+Select 1.10.0 explicitly when updating the managed tool.
 
 Keep the old runtime and its original participant registry for rollback.
 Version 1.5.1 retains its Python 3.10 minimum and rejects the new command
