@@ -177,7 +177,10 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     landing = (root / "index.html").read_text()
     archive = (root / "archive/index.html").read_text()
     assert "/releases/latest" not in landing
-    assert "/docs/release-notes-1.10.0.md" in landing
+    guide = "/blob/c5dce60f1670efe21073fc6ef868401c3906710b/docs"
+    assert f"{guide}/release-notes-1.10.0.md" in landing
+    assert f"{guide}/installation.md#install-1100-with-pipx-or-a-virtual-environment" in start
+    assert f"{guide}/installation.md#upgrade-and-keep-a-rollback-path" in start
     assert "https://pypi.org/project/attune-harness/1.10.0/#files" in landing
     assert "/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#check-a-local-result" in start
     windows = unescape(start[start.index('id="powershell-on-windows"'):start.index('id="macos-or-linux"')])
