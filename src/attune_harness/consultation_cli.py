@@ -115,7 +115,7 @@ def execute(args):
                     result = consultation.assess_citation(args.run_dir, args.checkpoint, *single)
                 assessment_saved = True
             else:
-                result = current
+                result = consultation.answer_view(current)
                 if result['status'] == 'running':
                     result = {**result, 'status': 'unresolved', 'persisted_status': 'running'}
     except Exception as exc:

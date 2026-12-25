@@ -333,3 +333,62 @@ def test_native_requested_and_reported_identity_retained_without_substitution(tm
     assert result['identity']['configured']['model'] == 'requested-model'
     assert result['identity']['reported']['reported_models'] == ((reported,) if reported else ())
     assert result['identity']['authenticated_model'] is False
+
+
+def last_reply_checkpoint(directory, initial, monkeypatch, dispatcher, **options):
+    """Capture the real on-disk checkpoint written by finish(), before the summary."""
+    prior = sum(event['state'] == 'completed' for event in c.load(directory)['events'])
+    snapshots = []
+    finish = c.RecoveryCursor.finish
+
+    def capture(cursor, event, result):
+        finish(cursor, event, result)
+        snapshots.append((directory / 'record.json').read_bytes())
+
+    with monkeypatch.context() as patch:
+        patch.setattr(c.RecoveryCursor, 'finish', capture)
+        done = c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=dispatcher, **options)
+    assert done['status'] == 'completed'
+    assert len(snapshots) == len(done['events']) - prior
+    (directory / 'record.json').write_bytes(snapshots[-1])
+    return snapshots[-1], done
+
+
+def objection(*args):
+    return {**completed(), 'answer': {'verdict': 'request_changes', 'summary': 'Correct the assignment',
+            'evidence': [{'path': 'x.py', 'line': 1, 'detail': 'Wrong value'}]}}
+
+
+@pytest.mark.parametrize('operation', ['source-review', 'roundtable'])
+def test_resume_after_final_reply_recovers_answers_without_dispatch(tmp_path, operation, monkeypatch):
+    _, directory, initial = prepared(tmp_path, operation)
+    checkpoint, done = last_reply_checkpoint(directory, initial, monkeypatch, objection)
+    interrupted = c.load(directory)
+    assert interrupted['status'] == 'running'
+    assert interrupted['events'] == done['events']
+    assert len(interrupted['answers']) < len(done['answers'])
+
+    def unexpected(*args, **kwargs):
+        pytest.fail('Replayed turn was dispatched or charged again')
+
+    for _ in range(2):
+        (directory / 'record.json').write_bytes(checkpoint)
+        resumed = c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=unexpected)
+        assert resumed == done == c.load(directory)
+        assert [row['detail'] for row in c.inspect_evidence(directory)['claims']] == [
+            'Wrong value'] * len(done['events'])
+        with pytest.raises(ValueError, match='Terminal'):
+            c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=unexpected)
+
+
+@pytest.mark.parametrize('outcome', ['failed', 'cancelled'])
+def test_replayed_stopped_turn_is_visible_and_remains_stopped(tmp_path, outcome):
+    _, directory, initial = prepared(tmp_path)
+    def stopped(*args):
+        return {**completed(), 'status': outcome, 'answer': None}
+    done = c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=stopped)
+    RunStore(directory, existing=True).save({**done, 'status': 'running', 'answers': []})
+    resumed = c.run(directory, initial['contract_digest'], allow_external=True,
+                    dispatcher=lambda *args: pytest.fail('replayed a stopped turn'))
+    assert resumed['status'] == outcome
+    assert resumed['answers'] == done['answers']

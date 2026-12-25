@@ -10,7 +10,7 @@ import shlex
 import unicodedata
 from pathlib import Path
 
-from .consultation_evidence import claims
+from .consultation_evidence import answer_view, claims
 from .command_environment import annotate, notice_texts, selected_configurations
 
 
@@ -47,13 +47,16 @@ def _reported(identity):
     return f'{identity.get("provider", "unknown provider")}: {models}'
 
 
-def evidence_view(record):
+def evidence_view(record, *, raw_status=False):
     """Project the existing v1 evidence fields from one already-loaded record."""
+    record = answer_view(record)
     view = {'schema_version': 1, 'operation': record['operation'], 'status': record['status'],
             'contract_digest': record['contract_digest'], 'checkpoint_digest': record['checkpoint_digest'],
             'snapshot_digest': record['contract']['snapshot']['digest'], 'claims': claims(record),
             'authority': 'inspection_only'}
-    if view['status'] == 'running':
+    if record.get('answers_recovered'):
+        view['answers_recovered'] = True
+    if not raw_status and view['status'] == 'running':
         view = {**view, 'status': 'unresolved', 'persisted_status': 'running'}
     from .funding_output import summaries
     funding = summaries(record)
@@ -110,6 +113,10 @@ def markdown(envelope, *, view, retained=None):
             output += ['', 'Scope acceptance command (POSIX shell):', '', _block(command, 'sh'), '',
                        'External and native dispatch grants remain separate; add their flags only when authorized.']
     else:
+        record = answer_view(record)
+        if record.get('answers_recovered'):
+            output += ['', 'The displayed answers were recovered from completed events. '
+                       'The checkpoint identifies the original saved record.']
         for turn in record.get('answers', []):
             name = turn['participant']
             output += ['', f'### Round {_text(turn["round"])} / {_text(name)}', '',

@@ -1,6 +1,45 @@
 """Inspect frozen citation support; host assessments remain advisory."""
 
-from .review_contract import bounded_text
+import copy
+
+from .review_contract import bounded_text, canonical
+
+
+def saved_answers(record):
+    """Use current completed turns only, in the order of the accepted contract."""
+    events = {event['operation_key']: event for event in record['events']}
+    config = record['contract']['configuration']
+    answers = []
+    for number in range(config['rounds']):
+        for name in config['participants']:
+            event = events.get(f'{number}:{name}')
+            if event is None or event['state'] != 'completed':
+                continue
+            result = event.get('result')
+            if not isinstance(result, dict) or 'round' in result or 'participant' in result:
+                raise ValueError('Invalid saved consultation result')
+            answers.append({'round': number, 'participant': name, **copy.deepcopy(result)})
+    return answers
+
+
+def answer_view(record):
+    """Project a validated journal without changing its stored checkpoint."""
+    if 'events' not in record:  # Standalone presentation of retained answers.
+        return record
+    if not isinstance(record.get('answers'), list):
+        raise ValueError('Invalid saved consultation answers')
+    answers = saved_answers(record)
+    # A checkpoint may lack any subset of the replies. Never substitute a
+    # different verdict or attach a host assessment to a conflicting citation.
+    remaining = {canonical(turn) for turn in answers}
+    for turn in record['answers']:
+        key = canonical(turn)
+        if key not in remaining:
+            raise ValueError('Saved consultation answers conflict with completed events')
+        remaining.remove(key)
+    if remaining or answers != record['answers']:
+        return {**record, 'answers': answers, 'answers_recovered': True}
+    return record
 
 
 def lines(text):
@@ -22,7 +61,7 @@ def claims(record):
     """Read only retained answers/source; never reopen the checkout or dispatch."""
     source = numbered_sources(record['contract']['snapshot'])
     results = []
-    for turn in record['answers']:
+    for turn in answer_view(record)['answers']:
         if not turn.get('answer'):
             continue
         for index, citation in enumerate(turn['answer']['evidence']):
