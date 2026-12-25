@@ -1,5 +1,5 @@
-For Harness 1.10.0, check the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.0/docs/installation.md),
-[dependency reference](/harness/help/dependencies/), or [supported workflows](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.0/docs/supported-journeys.md).
+For Harness 1.10.0, check the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/installation.md),
+[dependency reference](/harness/help/dependencies/), or [supported workflows](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/supported-journeys.md).
 The examples below retain their original release and preparation context.
 
 ## The private form link stopped working

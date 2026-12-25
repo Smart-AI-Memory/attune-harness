@@ -17,7 +17,7 @@
     },
     {
       "slug": "1-5-1",
-      "title": "Harness 1.5.1 \u2014 published guide",
+      "title": "Harness 1.5.1 — published guide",
       "goal": "Install the published release, check a local result and choose your next workflow.",
       "kind": "task",
       "legacy_anchors": {
@@ -30,7 +30,7 @@
     },
     {
       "slug": "1-5-0",
-      "title": "Harness 1.5.0 \u2014 archived",
+      "title": "Harness 1.5.0 — archived",
       "goal": "Read the historical installation guide and its original verification limits.",
       "kind": "task",
       "version": "1.5.0",
@@ -52,7 +52,7 @@
       "goal": "Install Harness, check a local result and connect your assistant.",
       "kind": "task",
       "version": "1.10.0",
-      "status": "preparation",
+      "status": "published",
       "legacy_anchors": {
         "set-up-an-isolated-environment": "install-harness",
         "install-harness-160": "install-harness",
@@ -142,7 +142,7 @@
       "goal": "Choose the required integration and find guidance for the version you use.",
       "kind": "reference",
       "version": "1.10.0",
-      "status": "preparation",
+      "status": "published",
       "legacy_anchors": {
         "what-a-normal-130-install-supplies": "what-the-inspected-base-install-supplies",
         "what-a-normal-150-install-supplies": "what-the-inspected-base-install-supplies"
@@ -156,7 +156,7 @@
     },
     {
       "slug": "1-5-1-preparation",
-      "title": "Harness 1.5.1 preparation \u2014 archived",
+      "title": "Harness 1.5.1 preparation — archived",
       "goal": "Read the preparation guide under its original source and artifact limits.",
       "kind": "archive",
       "version": "1.5.1",
@@ -170,5 +170,5 @@
     "prepare-for-160-separately": "check-the-version-before-starting"
   },
   "status": "published",
-  "published_version": "1.9.0"
+  "published_version": "1.10.0"
 }
