@@ -13,10 +13,11 @@ build**, or choose planning, implementation, verification or saved work.
 ## Check the version before starting
 
 [Get started with Harness](/harness/help/get-started/) to install the
-runtime, check a local result and connect your assistant. Find the current
-[release files and notes](https://github.com/Smart-AI-Memory/attune-harness/releases/latest)
-and check the [dependency reference](/harness/help/dependencies/) before adding
-an integration.
+runtime, check a local result and connect your assistant. See the
+[1.10.0 release notes](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/release-notes-1.10.0.md)
+for upgrade guidance and [PyPI](https://pypi.org/project/attune-harness/1.10.0/#files)
+for the package files and hashes. Check the
+[dependency reference](/harness/help/dependencies/) before adding an integration.
 
 Attune AI is deprecated. Use Harness for new work and read the
 [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/migration.md)

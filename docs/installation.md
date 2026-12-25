@@ -1,12 +1,10 @@
 # Install Harness and get started
 
-Updated on December 23, 2026.
+Updated on December 24, 2026.
 
-Harness 1.10.0 requires Python 3.12 or later. Use the pinned install commands
-when [PyPI lists 1.10.0](https://pypi.org/project/attune-harness/1.10.0/). The
-[release record](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.10.0)
-will identify its published artifacts and checks. For the preceding release, see the
-[1.9.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md).
+[Harness 1.10.0 on PyPI](https://pypi.org/project/attune-harness/1.10.0/)
+requires Python 3.12 or later. See the [release notes](release-notes-1.10.0.md)
+for new workflows and upgrade limits.
 
 Follow the [README quickstart](../README.md#install-1100) to install with uv and
 check a local result. If you already use Harness,
@@ -42,12 +40,29 @@ python3.12 -m venv .venv-harness-1100
 .venv-harness-1100/bin/python -m attune_harness
 ```
 
-On Windows, select x64 CPython 3.12 and create the environment with
-`py -V:3.12-64 -m venv .venv-harness-1100`. Use
-`.venv-harness-1100\Scripts\python.exe` for the two module commands.
-Check that the selected interpreter reports `win-amd64`; an ARM64 device can
-run x64 Python under emulation. The earlier native ARM64 run used separately
-built dependencies. See the [1.8.1 native ARM64 installation results](windows-arm64-validation-1.8.1.md).
+On Windows, open PowerShell in a new folder. Use
+[uv](https://docs.astral.sh/uv/getting-started/installation/) to select x64
+CPython 3.12. These commands work without the `py` launcher or an activation
+script.
+
+```powershell
+uv venv --python cpython-3.12-windows-x86_64-none .venv-harness-1100
+$harnessPython = Join-Path (Get-Location) '.venv-harness-1100\Scripts\python.exe'
+uv pip install --python $harnessPython 'attune-harness==1.10.0'
+& $harnessPython -c "import sys, sysconfig; from importlib.metadata import version; print(sys.executable, sys.version, sysconfig.get_platform(), version('attune-harness'))"
+```
+
+Confirm that the path points inside `.venv-harness-1100` and the output shows
+Python 3.12, `win-amd64` and Harness `1.10.0`. Run the demo with the same
+interpreter, even if PowerShell can't find the `attune-harness` command.
+
+```powershell
+& $harnessPython -m attune_harness
+```
+
+An ARM64 device can run x64 Python under emulation. The earlier native ARM64
+run used separately built dependencies. See the
+[1.8.1 native ARM64 installation results](windows-arm64-validation-1.8.1.md).
 The demonstration prints a JSON receipt with `"status": "verified"`. For
 platform requirements, see the [Windows capability table](supported-journeys.md#windows-capabilities-and-reliability).
 
@@ -202,9 +217,13 @@ the form; saved work is stored in its task directory, not in the launcher URL.
 
 ## Verify your installation
 
-Compare the selected version and interpreter with the checks above and the
-[1.10.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.10.0).
-The [readiness record](release-readiness-1.10.0.md) identifies the checks for this version. The
+Confirm that your selected interpreter reports Harness `1.10.0` and that the
+arithmetic demo returns `"status": "verified"`. Compare downloaded files with
+the [SHA-256 hashes on PyPI](https://pypi.org/project/attune-harness/1.10.0/#files).
+The [v1.10.0 tag](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.10.0)
+identifies the source.
+
+The [readiness record](release-readiness-1.10.0.md) describes the preparation checks. The
 [1.8.1 ARM64 validation summary](windows-arm64-validation-1.8.1.md) records
 the earlier native experiment. A verified arithmetic result does not qualify every
 workflow or platform.
@@ -218,9 +237,12 @@ retains that version's distribution hashes and checks. Earlier observations rema
 ## Upgrade and keep a rollback path
 
 Inspect the current runtime and retain its environment before switching your
-host integration. Check 1.10.0 in a separate environment with the commands
-below. Use an unused path. For a historical walkthrough, keep the runtime it
+host integration. Check 1.10.0 in a separate environment.
+Use an unused path. For a historical walkthrough, keep the runtime it
 names, including the [1.7.0 setup](#install-the-170-runtime).
+
+On Windows, follow the [PowerShell steps for a new environment](#install-1100-with-pipx-or-a-virtual-environment).
+On macOS or Linux, run the following commands.
 
 ```sh
 python3.12 -m venv .venv-harness-1100
@@ -229,10 +251,9 @@ python3.12 -m venv .venv-harness-1100
 .venv-harness-1100/bin/python -m attune_harness
 ```
 
-On Windows, select x64 Python with `py -V:3.12-64 -m venv .venv-harness-1100` and
-`.venv-harness-1100\Scripts\python.exe` for each Python command. Expect version
-`1.10.0` and a JSON receipt with a verified arithmetic result. Check the workflow
-you need before switching a working installation. A pinned `uv tool upgrade`
+Expect version `1.10.0` and a JSON receipt with a verified arithmetic result.
+Check the workflow you need before switching a working installation.
+A pinned `uv tool upgrade`
 respects its existing version pin; select 1.10.0 explicitly
 when updating the managed tool.
 
@@ -252,7 +273,9 @@ To reproduce a preparation result, follow the
 with the exact rehearsal wheel and interpreter named in the observation.
 Use the published wheel for a new installation.
 
-## Check the 1.10.0 candidate
+<a id="check-the-1100-candidate"></a>
+
+## Reproduce the 1.10.0 rehearsal
 
 Use the wheel and SHA-256 receipt from the same release build. The build-only
 rehearsal provides the `distributions` and `release-evidence` artifacts.

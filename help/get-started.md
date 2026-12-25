@@ -11,7 +11,7 @@ Choose your starting point:
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed.
 [Harness 1.10.0 is published on PyPI](https://pypi.org/project/attune-harness/1.10.0/)
 and requires Python 3.12 or later. Keep a working installation intact while
-[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/installation.md#upgrade-and-keep-a-rollback-path).
+[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/installation.md#upgrade-and-keep-a-rollback-path).
 
 Choose the commands for your terminal. On Windows, open **Windows PowerShell**
 or **PowerShell 7** as your normal user. This route selects x64 Python explicitly,
@@ -21,9 +21,10 @@ including on an ARM64 Windows device where it runs under emulation.
 uv tool install --python cpython-3.12-windows-x86_64-none 'attune-harness==1.10.0'
 ```
 
+[Check the installation in PowerShell](#powershell-on-windows).
 Native Windows ARM64 Python requires separately built dependency wheels. See the
 [current compatibility results](https://smartaimemory.com/harness/windows/) and
-[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/installation.md#install-1100-with-pipx-or-a-virtual-environment).
+[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/installation.md#install-1100-with-pipx-or-a-virtual-environment).
 
 On macOS or Linux, install with:
 
@@ -33,7 +34,33 @@ uv tool install --python 3.12 'attune-harness==1.10.0'
 
 ## Check a local result
 
-On macOS or Linux, open a new terminal and check which command will run.
+### PowerShell on Windows
+
+If you used `uv tool install`, check the interpreter in the tool's own
+environment. This works even if PowerShell can't find `attune-harness`.
+You don't need to activate the environment or change the execution policy.
+
+```powershell
+$harnessPython = Join-Path (uv tool dir) 'attune-harness\Scripts\python.exe'
+& $harnessPython -c "import sys, sysconfig; from importlib.metadata import version; print(sys.executable, sys.version, sysconfig.get_platform(), version('attune-harness'))"
+```
+
+Check for Python 3.12, `win-amd64` and Harness `1.10.0`. If the command
+fails or any value differs, [check the installation](#install-harness)
+before continuing.
+Run the demo with the same interpreter.
+
+```powershell
+& $harnessPython -m attune_harness
+```
+
+Look for `"status": "verified"`. For later commands, you can use
+`& $harnessPython -m attune_harness` in place of `attune-harness`
+in this PowerShell session.
+
+### macOS or Linux
+
+Open a new terminal and check which command will run.
 
 ```sh
 uv tool list --show-paths
@@ -59,10 +86,10 @@ test -x "$harness_executable" && "$harness_executable"
 
 If the listed file is missing or isn't executable, check the install output.
 If uv still lists `attune-harness v1.10.0`, follow the README steps to
-[run the demo from the tool's own directory](https://github.com/Smart-AI-Memory/attune-harness/blob/f9748f3410d9d6155db41b9be29da58a8d2c6ec7/README.md#check-a-local-result).
+[run the demo from the tool's own directory](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#check-a-local-result).
 Continue with that executable only after the demo reports `"status": "verified"`.
 
-If the paths match or you use PowerShell, use the short command instead.
+If the paths match, use the short command instead.
 
 ```sh
 attune-harness
@@ -243,7 +270,7 @@ and review the imported scope before acceptance.
   before switching. See the [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/migration.md)
   for saved tasks, memory, and host settings.
 - If your shell can't find the command, [add the uv tool directory to your path](https://docs.astral.sh/uv/concepts/tools/#tool-executables).
-  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/installation.md#install-1100-with-pipx-or-a-virtual-environment)
+  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/main/docs/installation.md#install-1100-with-pipx-or-a-virtual-environment)
   for pipx and virtual environments.
 - Check the [supported Windows configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/supported-journeys.md#windows-capabilities-and-reliability)
   and [optional integrations](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#optional-integrations)
