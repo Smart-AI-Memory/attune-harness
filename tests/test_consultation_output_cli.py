@@ -207,3 +207,56 @@ def test_markdown_evidence_uses_one_snapshot_while_json_retains_original_route(t
     assert main(['source-review', 'evidence', str(directory)]) == 0
     assert inspected == [True]
     assert json.loads(capsys.readouterr().out)['checkpoint_digest'] == 'newer-checkpoint'
+
+
+@pytest.mark.parametrize('terminal', [False, True])
+def test_missing_summary_is_visible_without_rewriting_the_checkpoint(tmp_path, monkeypatch, capsys, terminal):
+    from test_consultation import last_reply_checkpoint, objection
+
+    _, directory, initial, _ = prepare(tmp_path, 'source-review')
+    _, done = last_reply_checkpoint(directory, initial, monkeypatch, objection)
+    if terminal:
+        RunStore(directory, existing=True).save({**done, 'answers': []})
+    before = (directory / 'record.json').read_bytes()
+    stored = c.load(directory)
+    assert not stored['answers']
+    monkeypatch.setattr(c, 'run', no_dispatch)
+    for view in ('status', 'evidence'):
+        args = ['source-review', view, str(directory)]
+        assert main(args) == (0 if terminal else 2)
+        result = json.loads(capsys.readouterr().out)
+        assert result['checkpoint_digest'] == stored['checkpoint_digest']
+        if view == 'status':
+            assert result['answers'] == done['answers']
+            if not terminal:
+                assert result['status'] == 'unresolved' and result['persisted_status'] == 'running'
+        else:
+            assert result['status'] == stored['status']
+            assert [claim['detail'] for claim in result['claims']] == ['Wrong value']
+        assert result['answers_recovered'] is True
+        assert main(args + ['--format', 'markdown']) == (0 if terminal else 2)
+        out = capsys.readouterr().out
+        assert out.count(r'request\_changes') == out.count('### Citation 0') == 1
+        assert 'recovered from completed events' in out
+        if not terminal:
+            assert '**Persisted status:** running' in out and '**Status:** unresolved' in out
+    assert (directory / 'record.json').read_bytes() == before
+    assert c.load(directory) == stored
+
+
+def test_conflicting_approval_is_disclosed_before_inspection_or_resume(tmp_path, capsys):
+    _, directory, initial, _ = prepare(tmp_path, 'source-review')
+    from test_consultation import objection
+    done = c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=objection)
+    done['answers'][0]['answer']['verdict'] = 'approve'
+    done['status'] = 'running'
+    RunStore(directory, existing=True).save(done)
+    before = (directory / 'record.json').read_bytes()
+    for view in ('status', 'evidence'):
+        for options in ([], ['--format', 'markdown']):
+            assert main(['source-review', view, str(directory), *options]) == 2
+            out = capsys.readouterr().out
+            assert 'conflict' in out and 'approve' not in out
+    with pytest.raises(ValueError, match='conflict'):
+        c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=no_dispatch)
+    assert (directory / 'record.json').read_bytes() == before
