@@ -93,6 +93,23 @@ def test_import_origin_distinct_exports_survive_replacement(tmp_path):
     assert {path.name for key, path in origins if key == "origin_history.child"} == {"first.py", "second.py"}
 
 
+def test_import_origin_callback_preserves_each_layer():
+    from functools import partial
+
+    def wrapped():
+        pass
+
+    def outer():
+        pass
+
+    # A cycle must terminate without losing either Python implementation.
+    outer.__wrapped__ = wrapped
+    wrapped.__wrapped__ = outer
+    observer = ImportObserver(Path.cwd(), [])
+    observer.callback(partial(outer))
+    assert observer.callbacks == {outer.__code__, wrapped.__code__}
+
+
 def count_dispatches(monkeypatch, after=None):
     original = test_execution.process.invoke
     calls = []

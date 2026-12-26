@@ -10,7 +10,7 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
-from types import ModuleType
+from types import FunctionType, MethodType, ModuleType
 
 
 class ImportObserver:
@@ -52,12 +52,29 @@ class ImportObserver:
         self.callback(fixturedef.func)
 
     def callback(self, func):
-        while isinstance(func, partial):
-            func = func.func
-        name = getattr(func, "__module__", None)
-        if name and not name.startswith("_pytest.") and hasattr(func, "__code__"):
-            self.callbacks.add(func.__code__)
-            self.activate(name)
+        # Pytest may invoke a re-exported object with no plugin frame on
+        # the stack. Keep both the wrapper and the wrapped implementation.
+        from inspect import getattr_static
+
+        pending = [func]
+        seen = set()
+        while pending:
+            current = pending.pop()
+            if current is None or id(current) in seen:
+                continue
+            seen.add(id(current))
+            pending.append(getattr_static(current, "__wrapped__", None))
+            if isinstance(current, partial):
+                pending.append(current.func)
+            elif isinstance(current, (MethodType, staticmethod, classmethod)):
+                pending.append(current.__func__)
+            elif isinstance(current, FunctionType):
+                name = current.__module__
+                if name and not name.startswith("_pytest."):
+                    self.callbacks.add(current.__code__)
+                    self.activate(name)
+            else:
+                pending.append(getattr_static(type(current), "__call__", None))
 
     def activate(self, module):
         # Pytest can discover a plugin only after its module body has run.

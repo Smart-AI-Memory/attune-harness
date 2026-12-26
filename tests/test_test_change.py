@@ -891,6 +891,38 @@ def test_import_origin_explicit_plugin(import_project, origin_environment, sourc
     check_worker(project, source, "blocked", interpreter=interpreter, plugins=["origin_demo.logic"])
 
 
+@pytest.mark.parametrize("wrapper", ["callable", "lru_cache"])
+@pytest.mark.parametrize("cleanup", [True, False])
+def test_import_origin_wrapped_fixture(import_project, origin_environment, wrapper, cleanup):
+    interpreter, packages = origin_environment
+    if cleanup:
+        source = "src/origin_demo/logic.py"
+        put(packages, "origin_demo/logic.py", "value = 42\n")
+        load = "import sys\nfrom origin_demo.logic import value\nsys.modules.pop('origin_demo.logic')\nreturn value"
+    else:
+        source = "json.py"
+        load = "import json\nreturn json.loads('42')"
+    if wrapper == "lru_cache":
+        helper = "from functools import lru_cache\n@lru_cache(None)\ndef read():\n    "
+        helper += load.replace("\n", "\n    ") + "\n"
+    else:
+        helper = "class Reader:\n    __name__ = 'read'\n    def __call__(self):\n        "
+        helper += load.replace("\n", "\n        ") + "\nread = Reader()\n"
+    put(packages, "origin_demo/helper.py", helper)
+    put(packages, "origin_demo/plugin.py",
+        "import pytest\nfrom .helper import read\nplugin_value = pytest.fixture(name='plugin_value')(read)\n")
+    put(import_project, source, "value = 1\n")
+    put(import_project, "tests/test_logic.py", "def test_ok(plugin_value): assert plugin_value == 42\n")
+    report = check_worker(
+        import_project, source, "blocked", interpreter=interpreter, plugins=["origin_demo.plugin"]
+    )
+    if cleanup:
+        assert "origin_demo.logic" not in report["module_origins"]
+        assert report["earlier_origins"]["origin_demo.logic"] == [str((packages / "origin_demo/logic.py").resolve())]
+    else:
+        assert "json" not in report["startup_only"]
+
+
 @pytest.mark.parametrize("registration", ["hook", "addopts", "conftest", "partial"])
 def test_import_origin_registered_plugin(import_project, origin_environment, registration):
     project = import_project
