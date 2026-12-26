@@ -22,7 +22,8 @@ class ImportObserver:
         self.startup = {}
         self.requested = set()
         self.plugins = set()
-        self.fixtures = set()
+        self.callbacks = set()
+        self.loading = {}
         for flag, value in zip(options, options[1:]):
             if flag == "-p" and not value.startswith("no:"):
                 self.plugins.add(value)
@@ -33,16 +34,31 @@ class ImportObserver:
         # defaults but before it processes project addopts, -p and conftests.
         self.startup.update(sys.modules)
 
-    def pytest_plugin_registered(self, plugin, plugin_name):
+    def pytest_plugin_registered(self, plugin, manager):
         if isinstance(plugin, ModuleType) and not plugin.__name__.startswith("_pytest."):
             self.plugins.add(plugin.__name__)
-            self.record(plugin.__name__)
+            self.activate(plugin.__name__)
+        # A plugin can re-export hook implementations from installed helpers.
+        if plugin is not self:
+            for hook in manager.get_hookcallers(plugin) or ():
+                for impl in hook.get_hookimpls():
+                    if impl.plugin is plugin:
+                        self.callback(impl.function)
 
     def pytest_fixture_setup(self, fixturedef):
-        # A selected plugin may re-export a fixture implemented by a helper.
-        func = fixturedef.func
-        if hasattr(func, "__code__") and not (func.__module__ or "").startswith("_pytest."):
-            self.fixtures.add(func.__code__)
+        self.callback(fixturedef.func)
+
+    def callback(self, func):
+        name = getattr(func, "__module__", None)
+        if name and not name.startswith("_pytest.") and hasattr(func, "__code__"):
+            self.callbacks.add(func.__code__)
+            self.activate(name)
+
+    def activate(self, module):
+        # Pytest can discover a plugin only after its module body has run.
+        self.record(module)
+        for name in self.loading.pop(module, ()):
+            self.record(name)
 
     def pytest_load_initial_conftests(self, early_config):
         import pytest
@@ -61,11 +77,14 @@ class ImportObserver:
                 if path.is_relative_to(self.root):
                     self.roots.add(path)
 
-    def requested_by_project(self, frame):
+    def attribute(self, frame, names):
         # Helpers and dynamic code may have no captured filename of their own.
         while frame is not None:
-            if frame.f_globals.get("__name__") in self.plugins or frame.f_code in self.fixtures:
-                return True
+            module = frame.f_globals.get("__name__")
+            if module in self.plugins or frame.f_code in self.callbacks:
+                break
+            if frame.f_code.co_name == "<module>" and isinstance(module, str):
+                self.loading.setdefault(module, set()).update(names)
             filename = frame.f_code.co_filename
             if filename.startswith("<"):
                 filename = frame.f_globals.get("__file__")
@@ -73,14 +92,41 @@ class ImportObserver:
                 # runpy can preserve a filename relative to the execution cwd.
                 path = os.path.abspath(filename) if not os.path.isabs(filename) else filename
                 if os.path.normcase(os.path.normpath(path)).startswith(self.prefix):
-                    return True
+                    break
             frame = frame.f_back
-        return False
+        else:
+            return
+        for name in names:
+            self.record(name)
 
     def record(self, name):
         while name:
             self.requested.add(name)
             name = name.rpartition(".")[0]
+
+    @staticmethod
+    def imports(name, module, fromlist):
+        """Include actual module exports, including aliases and wildcard imports."""
+        names = {name}
+        if not isinstance(module, ModuleType) or not isinstance(fromlist, (tuple, list)):
+            return names
+        namespace = vars(module)
+        for item in fromlist:
+            if item == "*":
+                exports = namespace.get("__all__")
+                if not isinstance(exports, (list, tuple)):
+                    exports = [k for k in namespace if isinstance(k, str) and not k.startswith("_")]
+            else:
+                exports = (item,)
+            for key in exports:
+                if not isinstance(key, str):
+                    continue
+                value = namespace.get(key)
+                if isinstance(value, ModuleType):
+                    names.add(value.__name__)
+                elif item != "*":
+                    names.add(f"{name}.{key}")
+        return names
 
     def run(self, worker):
         """Watch both import entry points, including hits in sys.modules."""
@@ -111,21 +157,16 @@ class ImportObserver:
                     and "@pytest_ar" not in caller.f_globals
                 ):
                     return module
-                if self.requested_by_project(caller):
-                    absolute = module.__name__ if level else name
-                    self.record(absolute)
-                    if isinstance(fromlist, (tuple, list)):
-                        for item in fromlist:
-                            if isinstance(item, str):
-                                self.record(f"{absolute}.{item}")
+                absolute = module.__name__ if level else name
+                self.attribute(caller, self.imports(absolute, module, fromlist))
                 return module
 
             return observe
 
         def dynamic(name, package=None):
             module = import_module(name, package)
-            if self.startup and self.requested_by_project(sys._getframe(1)):
-                self.record(resolve_name(name, package))
+            if self.startup:
+                self.attribute(sys._getframe(1), {resolve_name(name, package)})
             return module
 
         builtins.__import__ = traced(original)

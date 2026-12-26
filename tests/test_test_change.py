@@ -779,6 +779,38 @@ def test_import_origin_explicit_plugin(project, tmp_path, origin_environment, so
         assert source in task["presentation"]["current_result"]["detail"]
 
 
+@pytest.mark.parametrize("registration", ["hook", "addopts", "conftest"])
+def test_import_origin_registered_plugin(project, tmp_path, origin_environment, registration):
+    interpreter, packages = origin_environment
+    put(project, "json.py", "value = 1\n")
+    plugins = []
+    if registration == "hook":
+        plugins.append("origin_demo.logic")
+        put(packages, "origin_demo/helper.py",
+            "def pytest_runtest_setup(item):\n    import json\n    assert json.loads('42') == 42\n")
+        put(packages, "origin_demo/logic.py", "from .helper import pytest_runtest_setup\n")
+        put(project, "tests/test_logic.py", "def test_ok(): assert True\n")
+    else:
+        if registration == "addopts":
+            put(project, "pytest.ini", "[pytest]\naddopts = -p origin_demo.logic\n")
+        else:
+            put(project, "conftest.py", "pytest_plugins = ['origin_demo.logic']\n")
+        put(packages, "origin_demo/logic.py",
+            "import pytest, json\n@pytest.fixture\ndef plugin_value(): return json.loads('42')\n")
+        put(project, "tests/test_logic.py", "def test_ok(plugin_value): assert plugin_value == 42\n")
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=["json.py"], interpreter=str(interpreter), plugins=plugins
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        assert outcome(task) == "blocked"
+        assert "json.py" in task["presentation"]["current_result"]["detail"]
+
+
 @pytest.mark.parametrize("prefix", ["", "src/"])
 @pytest.mark.parametrize(
     "use", ["unrelated", "collection", "helper", "dynamic", "importorskip", "exec", "exec_dict", "run_path", "dunder"]
@@ -824,13 +856,14 @@ def test_import_origin_preloaded_json(project, tmp_path, prefix, use):
     assert (directory / "pytest.json").read_bytes() == evidence
 
 
-@pytest.mark.parametrize("used", [False, True])
+@pytest.mark.parametrize("used", [False, True, "wildcard"])
 def test_import_origin_default_pytest_plugins(project, tmp_path, used):
     source = "src/xml/etree/ElementTree.py"
     put(project, source, "# namespace shadowed by the standard library\n")
-    body = "from xml.etree import ElementTree\ndef test_ok(): assert ElementTree\n" if used else (
-        "def test_ok(): assert 2 + 2 == 4\n"
-    )
+    body = "def test_ok(): assert 2 + 2 == 4\n"
+    if used:
+        target = "*" if used == "wildcard" else "ElementTree"
+        body = f"from xml.etree import {target}\ndef test_ok(): assert ElementTree\n"
     put(project, "tests/test_logic.py", body)
     directory = tmp_path / "check"
     draft = test_change.create_test_task(
