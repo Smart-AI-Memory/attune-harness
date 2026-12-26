@@ -1,8 +1,9 @@
 # Attune Harness 1.10.0
 
+[Harness 1.10.0](https://pypi.org/project/attune-harness/1.10.0/) was published
+on December 24, 2026, from [commit `dcc27a7`](https://github.com/Smart-AI-Memory/attune-harness/tree/dcc27a7403ba307a3d989b6a102734bb1a3059e5).
 Use Python 3.12 or later. Follow the [installation guide](installation.md)
-once the package appears on PyPI. Keep your current installation until you
-have verified the workflows you use.
+and keep your current installation until you verify the workflows you use.
 
 ## Work with local evidence
 

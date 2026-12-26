@@ -176,6 +176,17 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     assert "attune-harness==1.5.1" not in start
     landing = (root / "index.html").read_text()
     archive = (root / "archive/index.html").read_text()
+    assert "/releases/latest" not in landing
+    guide = "/blob/c5dce60f1670efe21073fc6ef868401c3906710b/docs"
+    assert f"{guide}/release-notes-1.10.0.md" in landing
+    assert f"{guide}/installation.md#install-1100-with-pipx-or-a-virtual-environment" in start
+    assert f"{guide}/installation.md#upgrade-and-keep-a-rollback-path" in start
+    assert "https://pypi.org/project/attune-harness/1.10.0/#files" in landing
+    assert "/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#check-a-local-result" in start
+    windows = unescape(start[start.index('id="powershell-on-windows"'):start.index('id="macos-or-linux"')])
+    assert r"Join-Path (uv tool dir) 'attune-harness\Scripts\python.exe'" in windows
+    assert windows.index('& $harnessPython -c') < windows.index('& $harnessPython -m attune_harness')
+    assert "win-amd64" in windows and "1.10.0" in windows
     assert '<p class="help-course-action"><a class="help-featured-nav" ' + practice_link in landing
     assert 'href="/harness/help/1-7-0-preparation/"' not in landing
     assert 'href="/harness/help/1-7-0-preparation/"' in archive
