@@ -1,4 +1,4 @@
-"""Observe cached imports for the standalone pytest worker. PYTEST_DONT_REWRITE"""
+"""Observe cached imports for the standalone pytest worker."""
 
 import builtins
 import importlib
@@ -9,90 +9,146 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+from types import ModuleType
 
 
-# The worker loads this launcher as its first explicit pytest plugin.
-_roots = set()
+class ImportObserver:
+    """Separate the worker and pytest defaults from project and plugin imports."""
 
+    def __init__(self, root, options):
+        self.root = root
+        self.prefix = os.path.normcase(str(root) + os.sep)
+        self.roots = set()
+        self.startup = {}
+        self.requested = set()
+        self.plugins = set()
+        self.fixtures = set()
+        for flag, value in zip(options, options[1:]):
+            if flag == "-p" and not value.startswith("no:"):
+                self.plugins.add(value)
+                self.record(value)
 
-def pytest_load_initial_conftests(early_config):
-    _roots.update(early_config.getini("pythonpath"))
+    def pytest_addoption(self, parser):
+        # Replayed at programmatic registration, after pytest loads its actual
+        # defaults but before it processes project addopts, -p and conftests.
+        self.startup.update(sys.modules)
 
+    def pytest_plugin_registered(self, plugin, plugin_name):
+        if isinstance(plugin, ModuleType) and not plugin.__name__.startswith("_pytest."):
+            self.plugins.add(plugin.__name__)
+            self.record(plugin.__name__)
 
-def pytest_sessionfinish(session):
-    # Pytest also adds non-package test directories to the import path.
-    _roots.update(Path(os.path.abspath(p)) for p in sys.path if isinstance(p, str) and p)
+    def pytest_fixture_setup(self, fixturedef):
+        # A selected plugin may re-export a fixture implemented by a helper.
+        func = fixturedef.func
+        if hasattr(func, "__code__") and not (func.__module__ or "").startswith("_pytest."):
+            self.fixtures.add(func.__code__)
 
+    def pytest_load_initial_conftests(self, early_config):
+        import pytest
 
-def _run(worker, root, startup, requested, plugins):
-    """Notice imports from captured code even when Python hits sys.modules."""
-    original = builtins.__import__
-    import_module = importlib.import_module
-    prefix = os.path.normcase(str(root) + os.sep)
+        for entry in early_config.getini("pythonpath"):
+            path = Path(entry).resolve()
+            self.roots.add(path)
+            if not path.is_relative_to(self.root):
+                raise pytest.UsageError("Configured pythonpath outside captured inputs")
 
-    def captured(frame):
-        # Walk through dynamic code without source metadata and pytest's
-        # importorskip forwarder, stopping at the first identifiable caller.
+    def pytest_sessionfinish(self, session):
+        # Pytest can also add non-package test directories to sys.path.
+        for entry in sys.path:
+            if isinstance(entry, str) and entry:
+                path = Path(os.path.abspath(entry))
+                if path.is_relative_to(self.root):
+                    self.roots.add(path)
+
+    def requested_by_project(self, frame):
+        # Helpers and dynamic code may have no captured filename of their own.
         while frame is not None:
-            name = frame.f_globals.get("__name__")
-            if name in plugins:
+            if frame.f_globals.get("__name__") in self.plugins or frame.f_code in self.fixtures:
                 return True
-            if name == "_pytest.outcomes" and frame.f_code.co_name == "importorskip":
-                frame = frame.f_back
-                continue
             filename = frame.f_code.co_filename
             if filename.startswith("<"):
                 filename = frame.f_globals.get("__file__")
             if isinstance(filename, str) and filename and not filename.startswith("<"):
-                # runpy.run_path can preserve a relative co_filename.
-                path = os.path.normpath(os.path.join(root, filename))
-                return os.path.normcase(path).startswith(prefix)
+                # runpy can preserve a filename relative to the execution cwd.
+                path = os.path.abspath(filename) if not os.path.isabs(filename) else filename
+                if os.path.normcase(os.path.normpath(path)).startswith(self.prefix):
+                    return True
             frame = frame.f_back
         return False
 
-    def record(name):
+    def record(self, name):
         while name:
-            requested.add(name)
+            self.requested.add(name)
             name = name.rpartition(".")[0]
 
-    def observe(name, globals=None, locals=None, fromlist=(), level=0):
-        module = original(name, globals, locals, fromlist, level)
-        caller = sys._getframe(1)
-        if name == "pytest" and caller.f_code is worker.__code__:
-            # The worker imports pytest just before calling pytest.main.
-            # By the initial-conftest hook, selected plugins have already run.
-            startup.update(sys.modules)
-        elif captured(caller):
-            # Pytest injects this import before the test's own statements.
-            if (
-                name == "_pytest.assertion.rewrite"
-                and caller.f_globals.get("@py_builtins") is builtins
-                and "@pytest_ar" not in caller.f_globals
-            ):
+    def run(self, worker):
+        """Watch both import entry points, including hits in sys.modules."""
+        original = builtins.__import__
+        library = importlib.__import__
+        import_module = importlib.import_module
+
+        def traced(load):
+            def observe(name, globals=None, locals=None, fromlist=(), level=0):
+                module = load(name, globals, locals, fromlist, level)
+                caller = sys._getframe(1)
+                if name == "pytest" and caller.f_code is worker.__code__:
+                    # Keep the worker's import order and add our plugin only to
+                    # its call. Restore pytest.main before project code runs.
+                    main = module.main
+
+                    def with_observer(args, plugins):
+                        module.main = main
+                        return main(args, plugins=[*plugins, self])
+
+                    module.main = with_observer
+                if not self.startup:
+                    return module
+                # Assertion rewriting injects this before the test's own imports.
+                if (
+                    name == "_pytest.assertion.rewrite"
+                    and caller.f_globals.get("@py_builtins") is builtins
+                    and "@pytest_ar" not in caller.f_globals
+                ):
+                    return module
+                if self.requested_by_project(caller):
+                    absolute = module.__name__ if level else name
+                    self.record(absolute)
+                    if isinstance(fromlist, (tuple, list)):
+                        for item in fromlist:
+                            if isinstance(item, str):
+                                self.record(f"{absolute}.{item}")
                 return module
-            absolute = module.__name__ if level else name
-            record(absolute)
-            if isinstance(fromlist, (tuple, list)):
-                for item in fromlist:
-                    if isinstance(item, str):
-                        record(f"{absolute}.{item}")
-        return module
 
-    def dynamic(name, package=None):
-        module = import_module(name, package)
-        if captured(sys._getframe(1)):
-            record(resolve_name(name, package))
-        return module
+            return observe
 
-    for plugin in plugins:
-        record(plugin)
-    builtins.__import__ = observe
-    importlib.import_module = dynamic
-    try:
-        return worker()
-    finally:
-        builtins.__import__ = original
-        importlib.import_module = import_module
+        def dynamic(name, package=None):
+            module = import_module(name, package)
+            if self.startup and self.requested_by_project(sys._getframe(1)):
+                self.record(resolve_name(name, package))
+            return module
+
+        builtins.__import__ = traced(original)
+        importlib.__import__ = traced(library)
+        importlib.import_module = dynamic
+        try:
+            return worker()
+        finally:
+            builtins.__import__ = original
+            importlib.__import__ = library
+            importlib.import_module = import_module
+
+    def annotate(self, data):
+        data["import_roots"] = sorted(
+            (path.relative_to(self.root) if path.is_relative_to(self.root) else path).as_posix()
+            for path in self.roots if path != self.root
+        )
+        data["startup_only"] = sorted(
+            name for name, origin in data["module_origins"].items()
+            if name in self.startup and name not in self.requested
+            and sys.modules.get(name) is self.startup[name]
+            and not Path(origin).is_relative_to(self.root)
+        )
 
 
 def main():
@@ -100,35 +156,16 @@ def main():
     # Only new requests bind this launcher and require the extra observations.
     sys.argv.pop(0)
     worker = runpy.run_path(sys.argv[0])["main"]
-    root = Path(sys.argv[1]).resolve()
+    observer = ImportObserver(Path(sys.argv[1]).resolve(), sys.argv[6:])
     output = Path(sys.argv[2])
-    # The worker's five positional arguments precede pytest options.
-    options = sys.argv[6:]
-    plugins = {
-        value for flag, value in zip(options, options[1:])
-        if flag == "-p" and not value.startswith("no:")
-    }
-    sys.argv[6:6] = ["-p", "__main__"]
-    startup = {}
-    requested = set()
     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
         report = Path(staging) / "worker.json"
         sys.argv[2] = str(report)
-        code = _run(worker, root, startup, requested, plugins)
-        data = json.loads(report.read_bytes())
-        data["import_roots"] = sorted({
-            path.relative_to(root).as_posix()
-            for entry in _roots
-            if (path := Path(os.path.normpath(entry))).is_relative_to(root) and path != root
-        })
-        data["startup_only"] = sorted(
-            name for name in data["module_origins"]
-            if name in startup and name not in requested
-            and sys.modules.get(name) is startup[name]
-            and not Path(data["module_origins"][name]).is_relative_to(root)
-        )
-        if code == 0 and (not startup or not _roots):
+        code = observer.run(worker)
+        if code == 0 and (not observer.startup or not observer.roots):
             raise ValueError("Missing pytest import observer")
+        data = json.loads(report.read_bytes())
+        observer.annotate(data)
         # Publish the complete report once, never replacing an existing artifact.
         complete = Path(staging) / "pytest.json"
         with complete.open("x", encoding="utf-8") as stream:

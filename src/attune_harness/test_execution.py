@@ -113,6 +113,8 @@ def _import_summary(request: dict, copied: Path, report: dict) -> str:
             or not all(isinstance(n, str) and n in origins for n in unused)
         ):
             raise ValueError("Invalid pytest import observations")
+        if any(Path(p).is_absolute() for p in paths):
+            raise ValueError("Configured pytest pythonpath outside captured inputs")
         roots.update(Path(relative_path(p)) for p in paths)
         startup.update(unused)
     candidates = {}
