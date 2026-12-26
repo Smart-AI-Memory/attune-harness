@@ -695,7 +695,7 @@ def test_cancel_before_dispatch_has_no_observed_tests(project, tmp_path):
     assert "pytest.json" not in cancelled["presentation"]["markdown"]
 
 
-@pytest.mark.parametrize("prefix", ["", "src/"])
+@pytest.mark.parametrize("prefix", ["", "src/", "lib/", "tests/"])
 @pytest.mark.parametrize("external", [True, False])
 def test_import_origin_with_same_named_installed_package(project, tmp_path, prefix, external):
     import os
@@ -715,6 +715,8 @@ def test_import_origin_with_same_named_installed_package(project, tmp_path, pref
     put(packages, "pytest-libraries.pth", str(Path(pytest.__file__).parent.parent) + "\n")
     put(packages, "origin_demo/__init__.py", "")
     installed = put(packages, "origin_demo/logic.py", "value = 'installed'\n")
+    if prefix == "lib/":
+        put(project, "pytest.ini", "[pytest]\npythonpath = lib\n")
     source = prefix + "origin_demo/logic.py"
     put(project, source, "value = 'captured'\n")
     if not external:
@@ -736,3 +738,60 @@ def test_import_origin_with_same_named_installed_package(project, tmp_path, pref
     assert test_change.exit_code(result) == (2 if external else 0)
     assert outcome(inspect_task(directory)) == outcome(result)
     assert outcome(execute_task(directory)) == outcome(result)
+
+
+@pytest.mark.parametrize("prefix", ["", "src/"])
+@pytest.mark.parametrize("use", ["unrelated", "collection", "helper", "dynamic", "importorskip", "exec"])
+def test_import_origin_preloaded_json(project, tmp_path, prefix, use):
+    source = prefix + "json.py"
+    put(project, source, "value = 42\n")
+    put(project, "helper.py", "from json import loads\n")
+    body = {
+        "unrelated": "def test_ok(): assert 2 + 2 == 4\n",
+        "importorskip": "import pytest\ndef test_ok(): assert pytest.importorskip('json').loads('42') == 42\n",
+        "exec": "def test_ok(): exec('import json')\n",
+        "collection": "import json\ndef test_ok(): assert json.loads('42') == 42\n",
+        "helper": "def test_ok():\n    import helper\n    assert helper.loads('42') == 42\n",
+        "dynamic": "def test_ok():\n    from importlib import import_module\n"
+                   "    assert import_module('json').loads('42') == 42\n",
+    }
+    put(project, "tests/test_logic.py", body[use])
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=sys.executable
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    evidence = (directory / "pytest.json").read_bytes()
+    report = json.loads(evidence)
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    assert report["module_origins"]["json"].endswith("__init__.py")
+    assert ("json" in report["startup_only"]) == (use == "unrelated")
+    checkpoint = (directory / "record.json").read_bytes()
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        current = task["presentation"]["current_result"]
+        if use == "unrelated":
+            assert current["outcome"] == "passed"
+            assert "1 not observed" in current["detail"]
+        else:
+            assert current["outcome"] == "blocked"
+            assert "outside captured inputs" in current["detail"]
+    assert (directory / "record.json").read_bytes() == checkpoint
+    assert (directory / "pytest.json").read_bytes() == evidence
+
+
+def test_import_origin_nested_conftest(project, tmp_path):
+    put(project, "conftest.py", "# root\n")
+    put(project, "tests/conftest.py", "# nested\n")
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=["conftest.py"], interpreter=sys.executable
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    assert report["module_origins"]["conftest"] == str((directory / "inputs/tests/conftest.py").resolve())
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        assert outcome(task) == "passed"
+        assert "1 ambiguous" in task["presentation"]["current_result"]["detail"]

@@ -71,6 +71,8 @@ def test_cancel_before_start_cannot_claim_execution_or_retry(project, tmp_path, 
     ('structure', 'Invalid pytest evidence structure'),
     ('calls', 'Inconsistent test call evidence'),
     ('selection', 'outside the selected test files'),
+    ('missing_roots', 'Invalid pytest import observations'),
+    ('unknown_preload', 'Invalid pytest import observations'),
     ('session', 'does not establish this process execution'),
     ('exit', 'does not establish this process execution'),
     ('symlink', 'Invalid pytest evidence artifact'),
@@ -101,6 +103,10 @@ def test_successful_process_requires_valid_execution_local_observation(project, 
             value['calls'] = 0
         elif damage == 'selection':
             value['collected'] = ['tests/foreign.py::test_pass']
+        elif damage == 'missing_roots':
+            del value['import_roots']
+        elif damage == 'unknown_preload':
+            value['startup_only'].append('not_a_reported_module')
         elif damage == 'session':
             value['session_started'] = False
         elif damage == 'exit':
@@ -125,14 +131,19 @@ def test_successful_process_requires_valid_execution_local_observation(project, 
     assert (project / 'src/demo/logic.py').read_text().endswith('    return 42\n')
 
 
-@pytest.mark.parametrize('changed', ['source', 'observer'])
+@pytest.mark.parametrize('changed', ['source', 'observer', 'import_observer'])
 def test_input_drift_after_successful_child_blocks_current_and_reused_success(project, tmp_path, monkeypatch, changed):
     worker = tmp_path / 'observer.py'
     worker.write_bytes(test_execution.WORKER.read_bytes())
     monkeypatch.setattr(test_execution, 'WORKER', worker)
     monkeypatch.setattr(test_change, 'WORKER', worker)
-    directory = accept(project, tmp_path)
     target = project / 'src/demo/logic.py' if changed == 'source' else worker
+    if changed == 'import_observer':
+        target = tmp_path / 'imports.py'
+        target.write_bytes(test_execution.IMPORT_OBSERVER.read_bytes())
+        monkeypatch.setattr(test_execution, 'IMPORT_OBSERVER', target)
+        monkeypatch.setattr(test_change, 'IMPORT_OBSERVER', target)
+    directory = accept(project, tmp_path)
 
     def drift():
         target.write_bytes(target.read_bytes() + b'\n# changed after child completed\n')
@@ -243,6 +254,9 @@ def test_import_origin_rechecked_before_saved_pass_is_used(project, tmp_path, mo
     put(project, 'tests/test_logic.py', 'from legacy_pkg.logic import value\ndef test_pass(): assert value == 42\n')
     directory = tmp_path / 'legacy'
     draft = test_change.create_test_task(project, directory, scope=[source], interpreter=sys.executable)
+    # A genuine v1 request runs the original worker without the import observer.
+    del draft['request']['runner']['import_observer_sha256']
+    RunStore(directory, existing=True).save(draft)
     test_change.accept_test_task(directory, draft['checkpoint_digest'])
     calls = count_dispatches(monkeypatch)
     execute_task(directory, max_operations=1 if paused else None)
@@ -254,6 +268,7 @@ def test_import_origin_rechecked_before_saved_pass_is_used(project, tmp_path, mo
     assert result['outcome'] == 'passed'
     path = directory / 'pytest.json'
     report = json.loads(path.read_bytes())
+    assert 'startup_only' not in report
     report['module_origins']['legacy_pkg.logic'] = str(tmp_path / 'site-packages/legacy_pkg/logic.py')
     path.write_text(json.dumps(report), encoding='utf-8')
     metadata = next(item for item in result['artifacts'] if item['path'] == 'pytest.json')
@@ -277,6 +292,9 @@ def test_import_origin_rechecked_before_saved_pass_is_used(project, tmp_path, mo
 
 @pytest.mark.parametrize(('source', 'name', 'rival', 'location', 'expected'), [
     ('pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
+    ('lib/pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
+    ('lib/pkg/logic.py', 'pkg.logic', 'pkg/logic.py', 'rival', '1 ambiguous'),
+    ('conftest.py', 'conftest', 'tests/conftest.py', 'rival', '1 ambiguous'),
     ('src/pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
     ('pkg/__init__.py', 'pkg', None, 'installed', 'blocked'),
     ('src/pkg/__init__.py', 'pkg', None, 'captured', '1 matched'),
@@ -322,6 +340,9 @@ def test_import_origin_same_passing_counts(tmp_path, source, name, rival, locati
         'failed': 0, 'skipped': 0, 'setup_errors': 0, 'collection_errors': 0,
         'deselected': 0, 'collect_only': False, 'session_started': True,
     }
+    if source.startswith('lib/') or source == 'conftest.py':
+        request['runner']['import_observer_sha256'] = test_execution.file_hash(test_execution.IMPORT_OBSERVER)
+        report.update(token=digest(request), import_roots=['lib', 'tests'], startup_only=[])
     data = {**report, 'module_origins': origins}
     artifact = test_execution.artifact(tmp_path, 'pytest.json', json.dumps(data).encode())
     result = {'artifacts': [artifact], 'pytest': report, 'process': {'argv': [], 'returncode': 0}}

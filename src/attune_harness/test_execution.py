@@ -9,9 +9,10 @@ import time
 
 from . import process
 from .review_contract import digest
-from .test_scope import check_copy, copy_inputs, file_hash, fresh
+from .test_scope import check_copy, copy_inputs, file_hash, fresh, relative_path
 
 WORKER = Path(__file__).with_name("_pytest_worker.py")
+IMPORT_OBSERVER = Path(__file__).with_name("_pytest_imports.py")
 
 
 def artifact(directory: Path, name: str, data: bytes) -> dict:
@@ -85,35 +86,51 @@ def classify(result: process.ProcessResult, observed: dict | None) -> tuple[str,
     )
 
 
-def _import_names(path: str) -> tuple[str, ...]:
-    """The worker puts both the project and its src directory on sys.path."""
+def _import_names(path: str, roots: set[Path]) -> set[str]:
+    """Map each captured path relative to the worker and pytest import roots."""
     parts = path.removesuffix(".py").split("/")
     if parts[-1] == "__init__":
         parts.pop()
-    if not parts or not all(part.isidentifier() for part in parts):
-        return ()
-    name = ".".join(parts)
-    if parts[0] == "src" and len(parts) > 1:
-        return name, ".".join(parts[1:])
-    return (name,)
+    return {
+        ".".join(parts[i:])
+        for i in range(len(parts))
+        if Path(*parts[:i]) in roots and all(p.isidentifier() for p in parts[i:])
+    }
 
 
-def _import_summary(request: dict, copied: Path, origins: dict) -> str:
+def _import_summary(request: dict, copied: Path, report: dict) -> str:
     """Check changed names against all captured paths, including unchanged rivals."""
+    origins = report["module_origins"]
+    roots = {Path("."), Path("src")}
+    startup = set()
+    if "import_observer_sha256" in request["runner"]:
+        paths = report.get("import_roots")
+        unused = report.get("startup_only")
+        if (
+            not isinstance(paths, list)
+            or not all(isinstance(p, str) for p in paths)
+            or not isinstance(unused, list)
+            or not all(isinstance(n, str) and n in origins for n in unused)
+        ):
+            raise ValueError("Invalid pytest import observations")
+        roots.update(Path(relative_path(p)) for p in paths)
+        startup.update(unused)
     candidates = {}
+    captured = set()
     for path, info in request["snapshot"]["files"].items():
         if info is not None and path.endswith(".py"):
-            for name in _import_names(path):
+            captured.add(copied / path)
+            for name in _import_names(path, roots):
                 candidates.setdefault(name, set()).add(copied / path)
 
     matched = missing = ambiguous = 0
     for source in request["selection"]["changed_files"]:
         if not source.endswith(".py"):
             continue
-        names = _import_names(source)
+        names = _import_names(source, roots)
         verified = uncertain = False
         for name in names:
-            if name not in origins:
+            if name not in origins or name in startup:
                 continue
             # Worker paths are resolved. Compare lexically without touching
             # external files or following links that may since have changed.
@@ -125,10 +142,12 @@ def _import_summary(request: dict, copied: Path, origins: dict) -> str:
             ):
                 raise ValueError(f"Invalid module origin for {source}")
             paths = candidates.get(name, set())
-            # A deleted module has no legal origin unless a captured rival remains.
-            if Path(os.path.normpath(origin)) not in paths:
+            location = Path(os.path.normpath(origin))
+            if location not in captured:
                 raise ValueError(f"Changed module loaded outside captured inputs: {source}")
-            if paths == {copied / source}:
+            # Pytest may replace a bare name (notably conftest) with a different
+            # captured file. Only the exact, unambiguous path counts as a match.
+            if location == copied / source and paths == {location}:
                 verified = True
             else:
                 uncertain = True
@@ -153,7 +172,7 @@ def observe(path: Path, request: dict, copied: Path) -> dict | None:
     if not path.exists():
         return None
     value = _read_observation(path, request, copied)
-    _import_summary(request, copied, value["module_origins"])
+    _import_summary(request, copied, value)
     return value
 
 
@@ -170,7 +189,7 @@ def verify_saved_pass(directory: Path, request: dict, result: dict) -> str:
     completed = process.ProcessResult(stdout="", stderr="", **result["process"])
     if classify(completed, value)[0] != "passed":
         raise ValueError("Pytest evidence does not support the saved pass")
-    return _import_summary(request, copied, value["module_origins"])
+    return _import_summary(request, copied, value)
 
 
 def _read_observation(
@@ -288,6 +307,7 @@ def run_tests(request: dict, directory: Path, *, cancel=None) -> dict:
     argv = (
         runner["interpreter"],
         "-B",
+        *([str(IMPORT_OBSERVER)] if "import_observer_sha256" in runner else []),
         str(WORKER),
         str(copied),
         str(worker_output),
@@ -323,7 +343,10 @@ def run_tests(request: dict, directory: Path, *, cancel=None) -> dict:
         check_copy(request["snapshot"], copied)
         if not fresh(request["snapshot"]):
             raise ValueError("Original source/test/config changed during execution")
-        if file_hash(WORKER) != runner["worker_sha256"]:
+        if file_hash(WORKER) != runner["worker_sha256"] or (
+            "import_observer_sha256" in runner
+            and file_hash(IMPORT_OBSERVER) != runner["import_observer_sha256"]
+        ):
             raise ValueError("Pytest observer changed during execution")
         if (
             file_hash(Path(runner["interpreter"]).resolve())

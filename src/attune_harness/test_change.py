@@ -12,7 +12,7 @@ from .features import require_feature
 from .recovery import RecoveryCursor, ReviewPaused, UnresolvedOperation, validate_events
 from .review_contract import FORMS_VERSION, bounded_text, digest, fields
 from .review_store import RunStore
-from .test_execution import WORKER, run_tests, validate_artifacts, verify_saved_pass
+from .test_execution import IMPORT_OBSERVER, WORKER, run_tests, validate_artifacts, verify_saved_pass
 from .test_scope import capture, file_hash, fresh, select
 
 PROFILE = "pytest-change-v1"
@@ -118,6 +118,7 @@ def create_test_task(
             "interpreter": str(executable),
             "interpreter_sha256": file_hash(executable.resolve()),
             "worker_sha256": file_hash(WORKER),
+            "import_observer_sha256": file_hash(IMPORT_OBSERVER),
             "timeout": timeout,
             "max_output_bytes": max_output_bytes,
             "pytest_args": arguments,
@@ -276,6 +277,10 @@ def check_test_fresh(record: dict) -> str:
         )
     if (
         file_hash(WORKER) != request["runner"]["worker_sha256"]
+        or (
+            "import_observer_sha256" in request["runner"]
+            and file_hash(IMPORT_OBSERVER) != request["runner"]["import_observer_sha256"]
+        )
         or file_hash(Path(request["runner"]["interpreter"]).resolve())
         != request["runner"]["interpreter_sha256"]
     ):
