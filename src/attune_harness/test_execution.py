@@ -98,19 +98,33 @@ def _import_names(path: str, roots: set[Path]) -> set[str]:
     }
 
 
+def _origin_path(value: str) -> Path:
+    # Compare recorded paths lexically. Never reopen external files on replay.
+    if not isinstance(value, str) or "\x00" in value or not Path(value).is_absolute():
+        raise ValueError("Invalid module origin in pytest evidence")
+    return Path(os.path.normpath(value))
+
+
 def _import_summary(request: dict, copied: Path, report: dict) -> str:
     """Check changed names against all captured paths, including unchanged rivals."""
     origins = report["module_origins"]
     roots = {Path("."), Path("src")}
     startup = set()
+    earlier = {}
     if "import_observer_sha256" in request["runner"]:
         paths = report.get("import_roots")
         unused = report.get("startup_only")
+        earlier = report.get("earlier_origins")
         if (
             not isinstance(paths, list)
             or not all(isinstance(p, str) for p in paths)
             or not isinstance(unused, list)
             or not all(isinstance(n, str) and n in origins for n in unused)
+            or not isinstance(earlier, dict)
+            or not all(
+                isinstance(n, str) and n and isinstance(items, list) and items
+                for n, items in earlier.items()
+            )
         ):
             raise ValueError("Invalid pytest import observations")
         if any(Path(p).is_absolute() for p in paths):
@@ -125,43 +139,34 @@ def _import_summary(request: dict, copied: Path, report: dict) -> str:
             for name in _import_names(path, roots):
                 candidates.setdefault(name, set()).add(copied / path)
 
-    # Tests can temporarily add the live checkout to sys.path or load a
-    # changed file under an alias. Compare recorded paths without reading it.
+    # Check for the live checkout even under aliases. A startup exemption
+    # only applies to the final entry, never to earlier paths for that name.
     original = request["snapshot"].get("root")
-    observed = {
-        Path(os.path.normpath(origin)) for origin in origins.values()
-        if isinstance(origin, str) and "\x00" not in origin and Path(origin).is_absolute()
-    }
+    observed = {name: {_origin_path(p) for p in items} for name, items in earlier.items()}
+    locations = {path for items in observed.values() for path in items}
+    for name, origin in origins.items():
+        path = _origin_path(origin)
+        locations.add(path)
+        if name not in startup:
+            observed.setdefault(name, set()).add(path)
     matched = missing = ambiguous = 0
     for source in request["selection"]["changed_files"]:
         if not source.endswith(".py"):
             continue
-        if original and Path(original) != copied and Path(original) / source in observed:
+        if original and Path(original) != copied and Path(original) / source in locations:
             raise ValueError(f"Changed module loaded outside captured inputs: {source}")
         names = _import_names(source, roots)
         verified = uncertain = False
         for name in names:
-            if name not in origins or name in startup:
-                continue
-            # Worker paths are resolved. Compare lexically without touching
-            # external files or following links that may since have changed.
-            origin = origins[name]
-            if (
-                not isinstance(origin, str)
-                or "\x00" in origin
-                or not Path(origin).is_absolute()
-            ):
-                raise ValueError(f"Invalid module origin for {source}")
-            paths = candidates.get(name, set())
-            location = Path(os.path.normpath(origin))
-            if location not in captured:
-                raise ValueError(f"Changed module loaded outside captured inputs: {source}")
-            # Pytest may replace a bare name (notably conftest) with a different
-            # captured file. Only the exact, unambiguous path counts as a match.
-            if location == copied / source and paths == {location}:
-                verified = True
-            else:
-                uncertain = True
+            for location in observed.get(name, ()):
+                if location not in captured:
+                    raise ValueError(f"Changed module loaded outside captured inputs: {source}")
+                # A name (notably conftest) can refer to multiple captured
+                # files. Only the exact, unambiguous path counts as a match.
+                if location == copied / source and candidates.get(name) == {location}:
+                    verified = True
+                else:
+                    uncertain = True
         if uncertain or not names:
             ambiguous += 1
         elif verified:

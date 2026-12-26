@@ -27,9 +27,70 @@ def test_import_origin_early_project_import(tmp_path, body):
         return 0
 
     assert observer.run(startup) == 0
-    report = {"module_origins": {"json": json.__file__}}
+    report = {"module_origins": {"json": str(Path(json.__file__).resolve())}}
     observer.annotate(report)
     assert report["startup_only"] == []
+
+
+@pytest.mark.parametrize("mode", ["dynamic", "export", "plugin", "restored"])
+def test_import_origin_transient_modules(tmp_path, monkeypatch, mode):
+    import sys
+    from types import ModuleType
+
+    copied = tmp_path / "inputs"
+    copied.mkdir()
+    key = "origin_history.child"
+    package, child = ModuleType("origin_history"), ModuleType(key)
+    package.child = child
+    monkeypatch.setitem(sys.modules, "origin_history", package)
+    monkeypatch.setitem(sys.modules, key, child)
+    external = str((tmp_path / "site" / "child.py").resolve())
+    captured = str((copied / "origin_history" / "child.py").resolve())
+    child.__file__ = external
+    observer = ImportObserver(copied, [])
+    observer.pytest_addoption(None)
+    body = "from origin_history import child"
+    if mode == "dynamic":
+        body = "import importlib\nchild = importlib.import_module('origin_history.child')"
+    if mode == "export":
+        # The package can still export the object after its cache entry is gone.
+        del sys.modules[key]
+    if mode == "restored":
+        local = ModuleType(key)
+        local.__file__ = captured
+        package.child = sys.modules[key] = local
+    path = (tmp_path if mode == "plugin" else copied) / "probe.py"
+    code = compile(body, str(path), "exec")
+
+    def run():
+        exec(code, {"__name__": "probe"})
+        sys.modules.pop(key, None)
+        if mode == "plugin":
+            observer.activate("probe")
+        if mode == "restored":
+            sys.modules[key] = child
+        else:
+            # Reusing a name or changing __file__ must not rewrite an earlier observation.
+            child.__file__ = captured
+        return 0
+
+    assert observer.run(run) == 0
+    report = {"module_origins": {key: external} if mode == "restored" else {}}
+    observer.annotate(report)
+    assert report["earlier_origins"][key] == [captured if mode == "restored" else external]
+    assert report["startup_only"] == ([key] if mode == "restored" else [])
+
+
+def test_import_origin_distinct_exports_survive_replacement(tmp_path):
+    from types import ModuleType
+
+    package = ModuleType("origin_history")
+    package.before = ModuleType("origin_history.child")
+    package.after = ModuleType("origin_history.child")
+    package.before.__file__ = str(tmp_path / "first.py")
+    package.after.__file__ = str(tmp_path / "second.py")
+    origins = ImportObserver.imports(package.__name__, package, ("before", "after"))
+    assert {path.name for key, path in origins if key == "origin_history.child"} == {"first.py", "second.py"}
 
 
 def count_dispatches(monkeypatch, after=None):
@@ -311,6 +372,12 @@ def test_import_origin_rechecked_before_saved_pass_is_used(project, tmp_path, mo
 @pytest.mark.parametrize(('source', 'name', 'rival', 'location', 'expected'), [
     ('pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
     ('lib/pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
+    ('lib/pkg/logic.py', 'pkg.logic', None, 'removed', 'blocked'),
+    ('lib/pkg/logic.py', 'pkg.logic', None, 'replaced', 'blocked'),
+    ('lib/pkg/logic.py', 'pkg.logic', None, 'restored', '1 matched'),
+    ('lib/pkg/logic.py', 'pkg.logic', None, 'earlier_alias', 'blocked'),
+    ('lib/pkg/logic.py', 'pkg.logic', None, 'missing_history', 'blocked'),
+    ('lib/pkg/logic.py', 'pkg.logic', None, 'relative_history', 'blocked'),
     ('lib/pkg/logic.py', 'pkg.logic', 'pkg/logic.py', 'rival', '1 ambiguous'),
     ('conftest.py', 'conftest', 'tests/conftest.py', 'rival', '1 ambiguous'),
     ('src/pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
@@ -360,15 +427,36 @@ def test_import_origin_same_passing_counts(tmp_path, source, name, rival, locati
     }
     if source.startswith('lib/') or source == 'conftest.py':
         request['runner']['import_observer_sha256'] = test_execution.file_hash(test_execution.IMPORT_OBSERVER)
-        report.update(token=digest(request), import_roots=['lib', 'tests'], startup_only=[])
+        report.update(token=digest(request), import_roots=['lib', 'tests'], startup_only=[], earlier_origins={})
+    if location in ('removed', 'replaced'):
+        report['earlier_origins'][name] = [str(tmp_path / 'site-packages' / source)]
+        if location == 'replaced':
+            origins[name] = str(copied / source)
+    elif location == 'restored':
+        origins[name] = str(tmp_path / 'startup.py')
+        report['startup_only'] = [name]
+        report['earlier_origins'][name] = [str(copied / source)]
+    elif location == 'earlier_alias':
+        request['snapshot']['root'] = str(tmp_path / 'checkout')
+        report.update(token=digest(request), manifest=digest(request['snapshot']))
+        report['earlier_origins']['alias'] = [str(tmp_path / 'checkout' / source)]
+    elif location == 'missing_history':
+        del report['earlier_origins']
+    elif location == 'relative_history':
+        report['earlier_origins'][name] = [source]
     data = {**report, 'module_origins': origins}
     artifact = test_execution.artifact(tmp_path, 'pytest.json', json.dumps(data).encode())
     result = {'artifacts': [artifact], 'pytest': report, 'process': {'argv': [], 'returncode': 0}}
     path = tmp_path / 'pytest.json'
     if expected == 'blocked':
-        with pytest.raises(ValueError, match='outside captured inputs|Invalid module origin'):
+        reason = 'outside captured inputs'
+        if location in ('relative', 'relative_history'):
+            reason = 'Invalid module origin'
+        elif location == 'missing_history':
+            reason = 'Invalid pytest import observations'
+        with pytest.raises(ValueError, match=reason):
             test_execution.observe(path, request, copied)
-        with pytest.raises(ValueError, match='outside captured inputs|Invalid module origin'):
+        with pytest.raises(ValueError, match=reason):
             test_execution.verify_saved_pass(tmp_path, request, result)
     else:
         assert test_execution.observe(path, request, copied) == data

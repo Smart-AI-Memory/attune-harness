@@ -30,7 +30,7 @@ class ImportObserver:
         for flag, value in zip(options, options[1:]):
             if flag == "-p" and not value.startswith("no:"):
                 self.plugins.add(value)
-                self.record(value)
+                self.requested.update(self.imports(value, sys.modules.get(value)))
 
     def pytest_addoption(self, parser):
         # Replayed at programmatic registration, after pytest loads its actual
@@ -61,9 +61,8 @@ class ImportObserver:
 
     def activate(self, module):
         # Pytest can discover a plugin only after its module body has run.
-        self.record(module)
-        for name in self.loading.pop(module, ()):
-            self.record(name)
+        self.requested.update(self.imports(module, sys.modules.get(module)))
+        self.requested.update(self.loading.pop(module, ()))
 
     def pytest_load_initial_conftests(self, early_config):
         import pytest
@@ -89,14 +88,21 @@ class ImportObserver:
             if path.is_relative_to(self.root):
                 self.roots.add(path)
 
-    def attribute(self, frame, names):
+    def attribute(self, frame, name, imported, fromlist=()):
         # Helpers and dynamic code may have no captured filename of their own.
+        pending = set()
         while frame is not None:
             module = frame.f_globals.get("__name__")
             if module in self.plugins or frame.f_code in self.callbacks:
                 break
-            if frame.f_code.co_name == "<module>" and isinstance(module, str):
-                self.loading.setdefault(module, set()).update(names)
+            # Only third-party plugin bodies need delayed attribution.
+            # Pytest registers the observer before loading configured plugins.
+            if (
+                self.startup and frame.f_code.co_name == "<module>"
+                and isinstance(module, str) and module != "__main__"
+                and not module.startswith("_pytest.")
+            ):
+                pending.add(module)
             filename = frame.f_code.co_filename
             if filename.startswith("<"):
                 filename = frame.f_globals.get("__file__")
@@ -108,22 +114,38 @@ class ImportObserver:
                 if self.project_files[path]:
                     break
             frame = frame.f_back
-        else:
+        if frame is None and not pending:
             return
-        for name in names:
-            self.record(name)
-
-    def record(self, name):
-        while name:
-            self.requested.add(name)
-            name = name.rpartition(".")[0]
+        origins = self.imports(name, imported, fromlist)
+        if frame is not None:
+            self.requested.update(origins)
+        for candidate in pending:
+            self.loading.setdefault(candidate, set()).update(origins)
 
     @staticmethod
-    def imports(name, module, fromlist):
-        """Include actual module exports, including aliases and wildcard imports."""
-        names = {name}
-        if not isinstance(module, ModuleType) or not isinstance(fromlist, (tuple, list)):
-            return names
+    def imports(name, module, fromlist=()):
+        """Freeze paths before a caller can remove or replace the imported objects."""
+        modules = [(name, sys.modules.get(name))]
+        if isinstance(module, ModuleType):
+            # A dotted __import__ may return a parent. A from-list can also
+            # return a module still exported after removal from sys.modules.
+            if modules[0][1] is not module or name != module.__name__:
+                modules.append((module.__name__, module))
+            if isinstance(fromlist, (tuple, list)):
+                modules.extend(ImportObserver.exports(name, module, fromlist))
+
+        origins = set()
+        for key, value in modules:
+            while key:
+                path = vars(value).get("__file__") if isinstance(value, ModuleType) else None
+                if isinstance(path, str):
+                    origins.add((key, Path(path).resolve()))
+                key = key.rpartition(".")[0]
+                value = sys.modules.get(key)
+        return origins
+
+    @staticmethod
+    def exports(name, module, fromlist):
         namespace = vars(module)
         for item in fromlist:
             if item == "*":
@@ -137,10 +159,10 @@ class ImportObserver:
                     continue
                 value = namespace.get(key)
                 if isinstance(value, ModuleType):
-                    names.add(value.__name__)
+                    yield value.__name__, value
                 elif item != "*":
-                    names.add(f"{name}.{key}")
-        return names
+                    child = f"{name}.{key}"
+                    yield child, sys.modules.get(child)
 
     def run(self, worker):
         """Watch both import entry points, including hits in sys.modules."""
@@ -176,7 +198,7 @@ class ImportObserver:
                     # Both __import__ APIs return the first requested component
                     # for a dotted relative import with an empty from-list.
                     absolute += "." + name.partition(".")[2]
-                self.attribute(caller, self.imports(absolute, module, fromlist))
+                self.attribute(caller, absolute, module, fromlist)
                 return module
 
             return observe
@@ -184,7 +206,7 @@ class ImportObserver:
         def dynamic(name, package=None):
             self.observe_roots()
             module = import_module(name, package)
-            self.attribute(sys._getframe(1), {resolve_name(name, package)})
+            self.attribute(sys._getframe(1), resolve_name(name, package), module)
             return module
 
         builtins.__import__ = traced(original)
@@ -202,9 +224,16 @@ class ImportObserver:
             (path.relative_to(self.root) if path.is_relative_to(self.root) else path).as_posix()
             for path in self.roots if path != self.root
         )
+        # The original worker reports the final cache. Retain only the
+        # additional paths that would otherwise be lost during teardown.
+        earlier = {}
+        for name, path in sorted(self.requested):
+            if name not in data["module_origins"] or Path(data["module_origins"][name]) != path:
+                earlier.setdefault(name, []).append(str(path))
+        data["earlier_origins"] = earlier
         data["startup_only"] = sorted(
             name for name, origin in data["module_origins"].items()
-            if name in self.startup and name not in self.requested
+            if name in self.startup and (name, Path(origin)) not in self.requested
             and sys.modules.get(name) is self.startup[name]
             and not Path(origin).is_relative_to(self.root)
         )
