@@ -19,6 +19,7 @@ class ImportObserver:
         self.root = root
         self.prefix = os.path.normcase(str(root) + os.sep)
         self.roots = set()
+        self.seen_paths = set()
         self.startup = {}
         self.requested = set()
         self.plugins = set()
@@ -70,12 +71,19 @@ class ImportObserver:
                 raise pytest.UsageError("Configured pythonpath outside captured inputs")
 
     def pytest_sessionfinish(self, session):
-        # Pytest can also add non-package test directories to sys.path.
+        self.observe_roots()
+
+    def observe_roots(self):
+        # A test can restore sys.path before teardown. Retain paths at import
+        # time, resolving relative entries against the then-current directory.
         for entry in sys.path:
-            if isinstance(entry, str) and entry:
-                path = Path(os.path.abspath(entry))
-                if path.is_relative_to(self.root):
-                    self.roots.add(path)
+            if not isinstance(entry, str) or entry in self.seen_paths:
+                continue
+            if os.path.isabs(entry):
+                self.seen_paths.add(entry)
+            path = Path(os.path.abspath(entry))
+            if path.is_relative_to(self.root):
+                self.roots.add(path)
 
     def attribute(self, frame, names):
         # Helpers and dynamic code may have no captured filename of their own.
@@ -136,6 +144,8 @@ class ImportObserver:
 
         def traced(load):
             def observe(name, globals=None, locals=None, fromlist=(), level=0):
+                if self.startup:
+                    self.observe_roots()
                 module = load(name, globals, locals, fromlist, level)
                 caller = sys._getframe(1)
                 if name == "pytest" and caller.f_code is worker.__code__:
@@ -158,12 +168,18 @@ class ImportObserver:
                 ):
                     return module
                 absolute = module.__name__ if level else name
+                if level and not fromlist and "." in name:
+                    # Both __import__ APIs return the first requested component
+                    # for a dotted relative import with an empty from-list.
+                    absolute += "." + name.partition(".")[2]
                 self.attribute(caller, self.imports(absolute, module, fromlist))
                 return module
 
             return observe
 
         def dynamic(name, package=None):
+            if self.startup:
+                self.observe_roots()
             module = import_module(name, package)
             if self.startup:
                 self.attribute(sys._getframe(1), {resolve_name(name, package)})

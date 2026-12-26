@@ -716,7 +716,9 @@ def origin_environment(tmp_path):
     return interpreter, packages
 
 
-@pytest.mark.parametrize("prefix", ["", "src/", "lib/", "tests/"])
+@pytest.mark.parametrize(
+    "prefix", ["", "src/", "lib/", "tests/", "temporary/"]
+)
 @pytest.mark.parametrize("external", [True, False])
 def test_import_origin_with_same_named_installed_package(
     project, tmp_path, prefix, external, origin_environment
@@ -731,9 +733,20 @@ def test_import_origin_with_same_named_installed_package(
     put(project, source, "value = 'captured'\n")
     if not external:
         put(project, prefix + "origin_demo/__init__.py", "")
-    put(project, "tests/test_logic.py",
-        "from origin_demo.logic import value\n"
-        "def test_value():\n    assert value in ('installed', 'captured')\n")
+    if prefix == "temporary/":
+        put(project, "tests/test_logic.py",
+            "import sys\nfrom pathlib import Path\n"
+            "def test_value():\n"
+            "    sys.path.insert(0, str(Path('temporary').resolve()))\n"
+            "    try:\n"
+            "        from origin_demo.logic import value\n"
+            "        assert value in ('installed', 'captured')\n"
+            "    finally:\n"
+            "        sys.path.pop(0)\n")
+    else:
+        put(project, "tests/test_logic.py",
+            "from origin_demo.logic import value\n"
+            "def test_value():\n    assert value in ('installed', 'captured')\n")
     directory = tmp_path / "check"
     draft = test_change.create_test_task(
         project, directory, scope=[source], interpreter=str(interpreter)
@@ -744,6 +757,8 @@ def test_import_origin_with_same_named_installed_package(
     assert report["passed"] == 1 and report["exit_code"] == 0
     expected = installed if external else directory / "inputs" / source
     assert Path(report["module_origins"]["origin_demo.logic"]) == expected.resolve()
+    if prefix == "temporary/":
+        assert "temporary" in report["import_roots"]
     assert outcome(result) == ("blocked" if external else "passed")
     assert test_change.exit_code(result) == (2 if external else 0)
     assert outcome(inspect_task(directory)) == outcome(result)
@@ -856,12 +871,19 @@ def test_import_origin_preloaded_json(project, tmp_path, prefix, use):
     assert (directory / "pytest.json").read_bytes() == evidence
 
 
-@pytest.mark.parametrize("used", [False, True, "wildcard"])
+@pytest.mark.parametrize("used", [False, True, "wildcard", "builtins", "importlib"])
 def test_import_origin_default_pytest_plugins(project, tmp_path, used):
     source = "src/xml/etree/ElementTree.py"
     put(project, source, "# namespace shadowed by the standard library\n")
     body = "def test_ok(): assert 2 + 2 == 4\n"
-    if used:
+    if used in ("builtins", "importlib"):
+        body = (
+            f"import {used}\n"
+            "def test_ok():\n"
+            f"    mod = {used}.__import__('etree.ElementTree', {{'__package__': 'xml'}}, level=1)\n"
+            "    assert mod.ElementTree.fromstring('<x/>').tag == 'x'\n"
+        )
+    elif used:
         target = "*" if used == "wildcard" else "ElementTree"
         body = f"from xml.etree import {target}\ndef test_ok(): assert ElementTree\n"
     put(project, "tests/test_logic.py", body)
