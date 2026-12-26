@@ -693,3 +693,46 @@ def test_cancel_before_dispatch_has_no_observed_tests(project, tmp_path):
     assert outcome(cancelled) == "cancelled"
     assert "pytest" not in cancelled["presentation"]["current_result"]
     assert "pytest.json" not in cancelled["presentation"]["markdown"]
+
+
+@pytest.mark.parametrize("prefix", ["", "src/"])
+@pytest.mark.parametrize("external", [True, False])
+def test_import_origin_with_same_named_installed_package(project, tmp_path, prefix, external):
+    import os
+    from pathlib import Path
+    import venv
+
+    # A regular installed package takes precedence over a local namespace
+    # portion, even with the captured project first on sys.path.
+    env = tmp_path / "env"
+    venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt").create(env)
+    interpreter = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    packages = Path(subprocess.check_output(
+        [str(interpreter), "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+        text=True,
+    ).strip())
+    assert packages.is_relative_to(env)
+    put(packages, "pytest-libraries.pth", str(Path(pytest.__file__).parent.parent) + "\n")
+    put(packages, "origin_demo/__init__.py", "")
+    installed = put(packages, "origin_demo/logic.py", "value = 'installed'\n")
+    source = prefix + "origin_demo/logic.py"
+    put(project, source, "value = 'captured'\n")
+    if not external:
+        put(project, prefix + "origin_demo/__init__.py", "")
+    put(project, "tests/test_logic.py",
+        "from origin_demo.logic import value\n"
+        "def test_value():\n    assert value in ('installed', 'captured')\n")
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=str(interpreter)
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    expected = installed if external else directory / "inputs" / source
+    assert Path(report["module_origins"]["origin_demo.logic"]) == expected.resolve()
+    assert outcome(result) == ("blocked" if external else "passed")
+    assert test_change.exit_code(result) == (2 if external else 0)
+    assert outcome(inspect_task(directory)) == outcome(result)
+    assert outcome(execute_task(directory)) == outcome(result)

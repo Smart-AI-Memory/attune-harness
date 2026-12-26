@@ -12,7 +12,7 @@ from .features import require_feature
 from .recovery import RecoveryCursor, ReviewPaused, UnresolvedOperation, validate_events
 from .review_contract import FORMS_VERSION, bounded_text, digest, fields
 from .review_store import RunStore
-from .test_execution import WORKER, run_tests, validate_artifacts
+from .test_execution import WORKER, run_tests, validate_artifacts, verify_saved_pass
 from .test_scope import capture, file_hash, fresh, select
 
 PROFILE = "pytest-change-v1"
@@ -260,8 +260,12 @@ def validate_test_task(record: dict, directory: Path) -> dict:
     return record
 
 
-def check_test_fresh(record: dict) -> None:
-    """Reject changed repository, interpreter or observer before accepting/replaying."""
+class SavedPassError(ValueError):
+    """A historical pass can no longer be used as current evidence."""
+
+
+def check_test_fresh(record: dict) -> str:
+    """Check input identity and any saved pass before reuse or Spec handoff."""
     request = record["request"]
     from .task_handoff import check_handoff
 
@@ -276,6 +280,19 @@ def check_test_fresh(record: dict) -> None:
         != request["runner"]["interpreter_sha256"]
     ):
         raise ValueError("Stale interpreter/observer identity")
+
+    run = record.get("execution", {})
+    events = run.get("events", [])
+    event = events[0] if events and events[0]["state"] == "completed" else None
+    result = run.get("result") or (event and event["result"])
+    if not result or result.get("outcome") != "passed":
+        return ""
+    if not event or event["result"] != result:
+        raise SavedPassError("Saved pass differs from the completed test event")
+    try:
+        return verify_saved_pass(Path(record["record_path"]).parent, request, result)
+    except (OSError, KeyError, TypeError, ValueError) as exc:
+        raise SavedPassError(str(exc)) from exc
 
 
 def accept_test_task(directory: Path, checkpoint: str) -> dict:
@@ -320,7 +337,12 @@ def execute_test_task(
             raise ValueError("Accept the test preview before execution")
         if task["status"] == "cancelled":
             return present_test_task(task)
-        check_test_fresh(task)
+        try:
+            check_test_fresh(task)
+        except SavedPassError:
+            # A paused operation can already have a completed pytest event.
+            # Refuse it before saving a running state or dispatching anything.
+            return present_test_task(task)
         run = task.setdefault(
             "execution",
             {
@@ -426,13 +448,15 @@ def present_test_task(task: dict) -> dict:
         if evidence_result and "artifacts" in evidence_result:
             validate_artifacts(Path(task["record_path"]).parent, evidence_result)
             artifacts_valid = True
-        check_test_fresh(task)
+        imports = check_test_fresh(task)
         if task["status"] == "paused" and completed_event and artifacts_valid:
             current = {
                 **copy.deepcopy(evidence_result),
                 "outcome": "paused",
                 "detail": "The pytest operation result and its output are saved.",
             }
+        if imports and current["outcome"] in ("passed", "paused"):
+            current["detail"] += " " + imports
     except (OSError, ValueError) as exc:
         current = {
             "outcome": "blocked",

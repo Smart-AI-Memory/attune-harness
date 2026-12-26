@@ -230,3 +230,140 @@ def test_interpreter_drift_is_detected_without_modifying_installed_python(projec
     with pytest.raises(ValueError, match='Stale interpreter/observer identity'):
         execute_task(directory)
     assert len(calls) == 1 and (directory / 'record.json').read_bytes() == before
+
+
+@pytest.mark.parametrize('paused', [False, True])
+def test_import_origin_rechecked_before_saved_pass_is_used(project, tmp_path, monkeypatch, capsys, paused):
+    import sys
+    from attune_harness.cli import main
+    from attune_harness.spec_handoff import bind_test_evidence
+
+    source = 'legacy_pkg/logic.py'
+    put(project, source, 'value = 42\n')
+    put(project, 'tests/test_logic.py', 'from legacy_pkg.logic import value\ndef test_pass(): assert value == 42\n')
+    directory = tmp_path / 'legacy'
+    draft = test_change.create_test_task(project, directory, scope=[source], interpreter=sys.executable)
+    test_change.accept_test_task(directory, draft['checkpoint_digest'])
+    calls = count_dispatches(monkeypatch)
+    execute_task(directory, max_operations=1 if paused else None)
+    # Model a v1 pass, including the original observer binding and its journal copy.
+    task = read_task(directory)
+    run = task['execution']
+    assert task['status'] == ('paused' if paused else 'completed')
+    result = run['events'][0]['result']
+    assert result['outcome'] == 'passed'
+    path = directory / 'pytest.json'
+    report = json.loads(path.read_bytes())
+    report['module_origins']['legacy_pkg.logic'] = str(tmp_path / 'site-packages/legacy_pkg/logic.py')
+    path.write_text(json.dumps(report), encoding='utf-8')
+    metadata = next(item for item in result['artifacts'] if item['path'] == 'pytest.json')
+    metadata.update(bytes=path.stat().st_size, sha256=test_execution.file_hash(path))
+    if not paused:
+        run['result'] = result
+    RunStore(directory, existing=True).save(task)
+    before = [(directory / name).read_bytes() for name in ('record.json', 'pytest.json')]
+    for action, code in [('status', 0), ('resume', 2)]:
+        assert main([action, str(directory)]) == code
+        shown = json.loads(capsys.readouterr().out)
+        current = shown['presentation']['current_result']
+        assert current['outcome'] == 'blocked'
+        assert current['historical_result_retained'] is True and source in current['detail']
+    if not paused:
+        with pytest.raises(ValueError, match='outside captured inputs'):
+            bind_test_evidence(directory)
+    assert len(calls) == 1
+    assert [(directory / name).read_bytes() for name in ('record.json', 'pytest.json')] == before
+
+
+@pytest.mark.parametrize(('source', 'name', 'rival', 'location', 'expected'), [
+    ('pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
+    ('src/pkg/logic.py', 'pkg.logic', None, 'installed', 'blocked'),
+    ('pkg/__init__.py', 'pkg', None, 'installed', 'blocked'),
+    ('src/pkg/__init__.py', 'pkg', None, 'captured', '1 matched'),
+    ('pkg/nested/logic.py', 'pkg.nested.logic', 'other/logic.py', 'captured', '1 matched'),
+    ('logic.py', 'logic', None, 'captured', '1 matched'),
+    ('pkg/logic.py', 'pkg.logic', None, 'absent', '1 not observed'),
+    ('pkg/logic.py', 'pkg.logic', 'src/pkg/logic.py', 'rival', '1 ambiguous'),
+    ('src/pkg.py', 'pkg', 'pkg/__init__.py', 'rival', '1 ambiguous'),
+    ('pkg.logic.py', 'pkg.logic', None, 'installed', '1 ambiguous'),
+    ('pkg/logic.py', 'pkg.logic', None, 'relative', 'blocked'),
+    ('src/pkg/logic.py', 'src.pkg.logic', None, 'installed', 'blocked'),
+    ('src/pkg/logic.py', 'src.pkg.logic', None, 'captured', '1 matched'),
+    ('src/pkg/__init__.py', 'src.pkg', None, 'installed', 'blocked'),
+    ('src/pkg/logic.py', 'pkg.logic', None, 'deleted', 'blocked'),
+    ('pkg/logic.py', 'pkg.logic', None, 'deleted', 'blocked'),
+    ('src/pkg/logic.py', 'pkg.logic', 'pkg/logic.py', 'installed', 'blocked'),
+])
+def test_import_origin_same_passing_counts(tmp_path, source, name, rival, location, expected):
+    from attune_harness.review_contract import digest
+
+    copied = tmp_path / 'inputs'
+    files = {source: None if location == 'deleted' else {}}
+    if rival:
+        files[rival] = {}
+    request = {
+        'snapshot': {'files': files}, 'runner': {'interpreter': str(tmp_path / 'python')},
+        'selection': {'changed_files': [source], 'selected': ['tests/test_logic.py']},
+        'task_id': 'example',
+    }
+    origins = {}
+    if location == 'captured':
+        origins[name] = str(copied / 'subdir' / '..' / source)
+    elif location == 'rival':
+        origins[name] = str(copied / rival)
+    elif location in ('installed', 'deleted'):
+        origins[name] = str(tmp_path / 'site-packages' / source)
+    elif location == 'relative':
+        origins[name] = source
+    report = {
+        'token': digest(request), 'cwd': str(copied), 'manifest': digest(request['snapshot']),
+        'operation': 'example:pytest:1', 'interpreter': request['runner']['interpreter'],
+        'collected': ['tests/test_logic.py::test_ok'], 'exit_code': 0, 'calls': 1, 'passed': 1,
+        'failed': 0, 'skipped': 0, 'setup_errors': 0, 'collection_errors': 0,
+        'deselected': 0, 'collect_only': False, 'session_started': True,
+    }
+    data = {**report, 'module_origins': origins}
+    artifact = test_execution.artifact(tmp_path, 'pytest.json', json.dumps(data).encode())
+    result = {'artifacts': [artifact], 'pytest': report, 'process': {'argv': [], 'returncode': 0}}
+    path = tmp_path / 'pytest.json'
+    if expected == 'blocked':
+        with pytest.raises(ValueError, match='outside captured inputs|Invalid module origin'):
+            test_execution.observe(path, request, copied)
+        with pytest.raises(ValueError, match='outside captured inputs|Invalid module origin'):
+            test_execution.verify_saved_pass(tmp_path, request, result)
+    else:
+        assert test_execution.observe(path, request, copied) == data
+        assert expected in test_execution.verify_saved_pass(tmp_path, request, result)
+
+
+def test_import_origin_requires_the_bound_observer_on_resume(project, tmp_path, monkeypatch):
+    directory = accept(project, tmp_path)
+    calls = count_dispatches(monkeypatch)
+    assert outcome(execute_task(directory)) == 'passed'
+    checkpoint = directory / 'record.json'
+    before = checkpoint.read_bytes()
+    path = directory / 'pytest.json'
+    original = path.read_bytes()
+    for data in (original.replace(b'"passed": 1', b'"passed": 2'), None):
+        if data is None:
+            path.unlink()
+        else:
+            assert len(data) == len(original) and data != original
+            path.write_bytes(data)
+        for inspect in (inspect_task, execute_task):
+            assert outcome(inspect(directory)) == 'blocked'
+            assert checkpoint.read_bytes() == before
+    path.write_bytes(original)
+    task = read_task(directory)
+    result = task['execution']['events'][0]['result']
+    task['execution']['result'] = result
+    observer = next(a for a in result['artifacts'] if a['path'] == 'pytest.json')
+    for damage in ('missing_hash', 'missing_metadata'):
+        if damage == 'missing_hash':
+            del observer['sha256']
+        else:
+            result['artifacts'].remove(observer)
+        RunStore(directory, existing=True).save(task)
+        before = checkpoint.read_bytes()
+        assert outcome(inspect_task(directory)) == outcome(execute_task(directory)) == 'blocked'
+        assert len(calls) == 1 and checkpoint.read_bytes() == before
