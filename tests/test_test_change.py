@@ -695,9 +695,8 @@ def test_cancel_before_dispatch_has_no_observed_tests(project, tmp_path):
     assert "pytest.json" not in cancelled["presentation"]["markdown"]
 
 
-@pytest.mark.parametrize("prefix", ["", "src/", "lib/", "tests/"])
-@pytest.mark.parametrize("external", [True, False])
-def test_import_origin_with_same_named_installed_package(project, tmp_path, prefix, external):
+@pytest.fixture
+def origin_environment(tmp_path):
     import os
     from pathlib import Path
     import venv
@@ -714,6 +713,17 @@ def test_import_origin_with_same_named_installed_package(project, tmp_path, pref
     assert packages.is_relative_to(env)
     put(packages, "pytest-libraries.pth", str(Path(pytest.__file__).parent.parent) + "\n")
     put(packages, "origin_demo/__init__.py", "")
+    return interpreter, packages
+
+
+@pytest.mark.parametrize("prefix", ["", "src/", "lib/", "tests/"])
+@pytest.mark.parametrize("external", [True, False])
+def test_import_origin_with_same_named_installed_package(
+    project, tmp_path, prefix, external, origin_environment
+):
+    from pathlib import Path
+
+    interpreter, packages = origin_environment
     installed = put(packages, "origin_demo/logic.py", "value = 'installed'\n")
     if prefix == "lib/":
         put(project, "pytest.ini", "[pytest]\npythonpath = lib\n")
@@ -740,8 +750,32 @@ def test_import_origin_with_same_named_installed_package(project, tmp_path, pref
     assert outcome(execute_task(directory)) == outcome(result)
 
 
+@pytest.mark.parametrize("source", ["src/origin_demo/logic.py", "json.py"])
+def test_import_origin_explicit_plugin(project, tmp_path, origin_environment, source):
+    interpreter, packages = origin_environment
+    put(packages, "origin_demo/logic.py",
+        "import pytest\n@pytest.fixture\ndef plugin_value():\n"
+        "    import json\n    return json.loads('42')\n")
+    put(project, source, "value = 1\n")
+    put(project, "tests/test_logic.py", "def test_value(plugin_value): assert plugin_value == 42\n")
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=str(interpreter),
+        plugins=["origin_demo.logic"],
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        assert outcome(task) == "blocked"
+        assert source in task["presentation"]["current_result"]["detail"]
+
+
 @pytest.mark.parametrize("prefix", ["", "src/"])
-@pytest.mark.parametrize("use", ["unrelated", "collection", "helper", "dynamic", "importorskip", "exec"])
+@pytest.mark.parametrize(
+    "use", ["unrelated", "collection", "helper", "dynamic", "importorskip", "exec", "exec_dict", "run_path"]
+)
 def test_import_origin_preloaded_json(project, tmp_path, prefix, use):
     source = prefix + "json.py"
     put(project, source, "value = 42\n")
@@ -750,6 +784,8 @@ def test_import_origin_preloaded_json(project, tmp_path, prefix, use):
         "unrelated": "def test_ok(): assert 2 + 2 == 4\n",
         "importorskip": "import pytest\ndef test_ok(): assert pytest.importorskip('json').loads('42') == 42\n",
         "exec": "def test_ok(): exec('import json')\n",
+        "exec_dict": "def test_ok(): exec('import json', {})\n",
+        "run_path": "import runpy\ndef test_ok(): assert runpy.run_path('helper.py')['loads']('42') == 42\n",
         "collection": "import json\ndef test_ok(): assert json.loads('42') == 42\n",
         "helper": "def test_ok():\n    import helper\n    assert helper.loads('42') == 42\n",
         "dynamic": "def test_ok():\n    from importlib import import_module\n"
