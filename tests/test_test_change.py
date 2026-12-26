@@ -794,12 +794,20 @@ def test_import_origin_explicit_plugin(project, tmp_path, origin_environment, so
         assert source in task["presentation"]["current_result"]["detail"]
 
 
-@pytest.mark.parametrize("registration", ["hook", "addopts", "conftest"])
+@pytest.mark.parametrize("registration", ["hook", "addopts", "conftest", "partial"])
 def test_import_origin_registered_plugin(project, tmp_path, origin_environment, registration):
     interpreter, packages = origin_environment
     put(project, "json.py", "value = 1\n")
     plugins = []
-    if registration == "hook":
+    if registration == "partial":
+        plugins.append("origin_demo.logic")
+        put(packages, "origin_demo/helper.py", "def load():\n    import json\n    return json.loads('42')\n")
+        put(packages, "origin_demo/logic.py",
+            "import pytest\nfrom functools import partial\nfrom .helper import load\n"
+            "callback = partial(load)\ncallback.__name__ = 'plugin_value'\n"
+            "plugin_value = pytest.fixture(callback)\n")
+        put(project, "tests/test_logic.py", "def test_ok(plugin_value): assert plugin_value == 42\n")
+    elif registration == "hook":
         plugins.append("origin_demo.logic")
         put(packages, "origin_demo/helper.py",
             "def pytest_runtest_setup(item):\n    import json\n    assert json.loads('42') == 42\n")
@@ -917,6 +925,31 @@ def test_import_origin_absolute_pythonpath(project, tmp_path):
     for task in (result, inspect_task(directory), execute_task(directory)):
         assert outcome(task) == "blocked"
         assert "pythonpath" in task["presentation"]["current_result"]["detail"]
+
+
+def test_import_origin_original_checkout_at_runtime(project, tmp_path):
+    source = "lib/origin_probe/logic.py"
+    put(project, source, "value = 42\n")
+    put(project, "tests/test_logic.py",
+        "import sys\ndef test_ok():\n"
+        f"    sys.path.insert(0, {str(project / 'lib')!r})\n"
+        "    try:\n"
+        "        from origin_probe.logic import value\n"
+        "        assert value == 42\n"
+        "    finally:\n"
+        "        sys.path.pop(0)\n")
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=sys.executable
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    assert report["module_origins"]["origin_probe.logic"] == str((project / source).resolve())
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        assert outcome(task) == "blocked"
+        assert source in task["presentation"]["current_result"]["detail"]
 
 
 def test_import_origin_nested_conftest(project, tmp_path):

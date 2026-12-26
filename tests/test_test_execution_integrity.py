@@ -7,11 +7,29 @@ from threading import Event
 import pytest
 
 from attune_harness import test_change, test_execution
+from attune_harness._pytest_imports import ImportObserver
 from attune_harness.review_store import RunStore
 from attune_harness.task_contract import read_task
 from attune_harness.task_policies import execute_task, inspect_task
 from test_connected_journey import complete, journey, linked  # noqa: F401
 from test_test_change import accept, outcome, project, put  # noqa: F401
+
+
+@pytest.mark.parametrize("body", ["import json", "from importlib import import_module\nimport_module('json')"])
+def test_import_origin_early_project_import(tmp_path, body):
+    # A captured module can run while pytest itself is still loading.
+    observer = ImportObserver(tmp_path, [])
+    code = compile(body, str(tmp_path / "platform.py"), "exec")
+
+    def startup():
+        exec(code, {})
+        observer.pytest_addoption(None)
+        return 0
+
+    assert observer.run(startup) == 0
+    report = {"module_origins": {"json": json.__file__}}
+    observer.annotate(report)
+    assert report["startup_only"] == []
 
 
 def count_dispatches(monkeypatch, after=None):

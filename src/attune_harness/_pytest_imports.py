@@ -1,6 +1,7 @@
 """Observe cached imports for the standalone pytest worker."""
 
 import builtins
+from functools import partial
 import importlib
 from importlib.util import resolve_name
 import json
@@ -20,6 +21,7 @@ class ImportObserver:
         self.prefix = os.path.normcase(str(root) + os.sep)
         self.roots = set()
         self.seen_paths = set()
+        self.project_files = {}
         self.startup = {}
         self.requested = set()
         self.plugins = set()
@@ -50,6 +52,8 @@ class ImportObserver:
         self.callback(fixturedef.func)
 
     def callback(self, func):
+        while isinstance(func, partial):
+            func = func.func
         name = getattr(func, "__module__", None)
         if name and not name.startswith("_pytest.") and hasattr(func, "__code__"):
             self.callbacks.add(func.__code__)
@@ -99,7 +103,9 @@ class ImportObserver:
             if isinstance(filename, str) and filename and not filename.startswith("<"):
                 # runpy can preserve a filename relative to the execution cwd.
                 path = os.path.abspath(filename) if not os.path.isabs(filename) else filename
-                if os.path.normcase(os.path.normpath(path)).startswith(self.prefix):
+                if path not in self.project_files:
+                    self.project_files[path] = os.path.normcase(os.path.normpath(path)).startswith(self.prefix)
+                if self.project_files[path]:
                     break
             frame = frame.f_back
         else:
@@ -144,8 +150,8 @@ class ImportObserver:
 
         def traced(load):
             def observe(name, globals=None, locals=None, fromlist=(), level=0):
-                if self.startup:
-                    self.observe_roots()
+                # A captured module may run while pytest itself is importing.
+                self.observe_roots()
                 module = load(name, globals, locals, fromlist, level)
                 caller = sys._getframe(1)
                 if name == "pytest" and caller.f_code is worker.__code__:
@@ -158,8 +164,6 @@ class ImportObserver:
                         return main(args, plugins=[*plugins, self])
 
                     module.main = with_observer
-                if not self.startup:
-                    return module
                 # Assertion rewriting injects this before the test's own imports.
                 if (
                     name == "_pytest.assertion.rewrite"
@@ -178,11 +182,9 @@ class ImportObserver:
             return observe
 
         def dynamic(name, package=None):
-            if self.startup:
-                self.observe_roots()
+            self.observe_roots()
             module = import_module(name, package)
-            if self.startup:
-                self.attribute(sys._getframe(1), {resolve_name(name, package)})
+            self.attribute(sys._getframe(1), {resolve_name(name, package)})
             return module
 
         builtins.__import__ = traced(original)

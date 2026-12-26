@@ -125,10 +125,19 @@ def _import_summary(request: dict, copied: Path, report: dict) -> str:
             for name in _import_names(path, roots):
                 candidates.setdefault(name, set()).add(copied / path)
 
+    # Tests can temporarily add the live checkout to sys.path or load a
+    # changed file under an alias. Compare recorded paths without reading it.
+    original = request["snapshot"].get("root")
+    observed = {
+        Path(os.path.normpath(origin)) for origin in origins.values()
+        if isinstance(origin, str) and "\x00" not in origin and Path(origin).is_absolute()
+    }
     matched = missing = ambiguous = 0
     for source in request["selection"]["changed_files"]:
         if not source.endswith(".py"):
             continue
+        if original and Path(original) != copied and Path(original) / source in observed:
+            raise ValueError(f"Changed module loaded outside captured inputs: {source}")
         names = _import_names(source, roots)
         verified = uncertain = False
         for name in names:
