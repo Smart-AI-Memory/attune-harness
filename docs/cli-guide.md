@@ -316,8 +316,9 @@ Restore pytest in the original environment and repeat the check.
 A passing arithmetic demo doesn't check pytest.
 
 Run one command at a time. For step 2, use the **`plan`** command in this guide
-with the tutorial registry you selected. The command printed by **`init`**
-points to the generated review-only registry.
+with the tutorial registry you selected. The preview command printed by
+**`init`** uses the project's `participants.json`. If that file doesn't exist,
+step 1 creates it with review-only participants.
 
 Stop after the preview and inspect `request.config.path` in the saved
 `record.json`. If it points to a different registry, stop before accepting.
