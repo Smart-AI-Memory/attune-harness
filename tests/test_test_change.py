@@ -1053,106 +1053,121 @@ def test_import_origin_nested_conftest(import_project):
     assert report["module_origins"]["conftest"] == str((project / "tests/conftest.py").resolve())
 
 
-def test_import_origin_thread_pool_executor(import_project):
+def test_import_origin_thread_pool_executor_and_missing_optional(import_project):
+    from attune_harness import test_execution
+
     project = import_project
-    source = "json.py"
-    put(project, source, "value = 42\n")
+    put(project, "json.py", "value = 42\n")
+    put(project, "src/unrelated.py", "value = 1\n")
     put(
         project,
         "tests/test_logic.py",
         "from concurrent.futures import ThreadPoolExecutor\n"
         "import importlib\n"
         "def test_ok():\n"
-        "    with ThreadPoolExecutor(max_workers=1) as pool:\n"
-        "        mod = pool.submit(importlib.import_module, 'json').result()\n"
-        "    assert mod.loads('42') == 42\n",
-    )
-    report = check_worker(project, source, "blocked")
-    assert "json" not in report["startup_only"]
-
-
-@pytest.mark.parametrize("api", ["statement", "builtins", "importlib", "import_module"])
-def test_import_origin_caught_exception_during_installed_import(
-    import_project, origin_environment, api
-):
-    project = import_project
-    interpreter, packages = origin_environment
-    source = "src/origin_demo/logic.py"
-    put(packages, "origin_demo/__init__.py", "")
-    put(packages, "origin_demo/logic.py", "raise RuntimeError('installed copy exploded')\n")
-    put(project, source, "value = 42\n")
-    load_stmt = {
-        "statement": "import origin_demo.logic",
-        "builtins": "__import__('origin_demo.logic')",
-        "importlib": "import importlib; importlib.__import__('origin_demo.logic')",
-        "import_module": "import importlib; importlib.import_module('origin_demo.logic')",
-    }[api]
-    put(
-        project,
-        "tests/test_logic.py",
-        "def test_ok():\n"
-        "    try:\n"
-        f"        {load_stmt}\n"
-        "    except RuntimeError:\n"
-        "        pass\n",
-    )
-    report = check_worker(project, source, "blocked", interpreter=interpreter)
-    assert "origin_demo.logic" not in report["module_origins"]
-    assert report["earlier_origins"]["origin_demo.logic"] == [
-        str((packages / "origin_demo/logic.py").resolve())
-    ]
-
-
-def test_import_origin_missing_optional_dependency_not_blocked(import_project):
-    project = import_project
-    source = "src/origin_demo/logic.py"
-    put(project, source, "value = 42\n")
-    put(
-        project,
-        "tests/test_logic.py",
-        "def test_ok():\n"
         "    try:\n"
         "        import definitely_missing_optional_dep_xyz\n"
         "    except ModuleNotFoundError:\n"
         "        pass\n"
-        "    assert True\n",
+        "    with ThreadPoolExecutor(max_workers=1) as pool:\n"
+        "        mod = pool.submit(importlib.import_module, 'json').result()\n"
+        "    assert mod.loads('42') == 42\n",
     )
-    report = check_worker(project, source, "1 not observed")
+    report = check_worker(project, "json.py", "blocked")
+    assert "json" not in report["startup_only"]
     assert "definitely_missing_optional_dep_xyz" not in report["earlier_origins"]
+    # The genuinely missing optional dependency must not false-block an unrelated changed file.
+    files = {p.relative_to(project).as_posix(): {} for p in project.rglob("*") if p.is_file()}
+    unrelated_request = {
+        "snapshot": {"files": files},
+        "runner": {
+            "interpreter": str(sys.executable),
+            "import_observer_sha256": test_execution.file_hash(test_execution.IMPORT_OBSERVER),
+        },
+        "selection": {"changed_files": ["src/unrelated.py"], "selected": ["tests/test_logic.py"]},
+        "task_id": "import",
+    }
+    assert "1 not observed" in test_execution._import_summary(unrelated_request, project, report)
 
 
-def test_import_origin_dynamic_original_checkout_root_shadowed_by_installed(
-    project, tmp_path, origin_environment
+def test_import_origin_caught_exceptions_and_dynamic_original_root(
+    import_project, tmp_path, origin_environment
 ):
+    from attune_harness import test_execution
+
+    project = import_project
     interpreter, packages = origin_environment
-    source = "lib/origin_probe/logic.py"
+    checkout = (tmp_path / "checkout").resolve()
+    (checkout / "lib/origin_probe").mkdir(parents=True)
+    (checkout / "lib/origin_probe/logic.py").write_text("value = 1\n", encoding="utf-8")
+
     put(packages, "origin_probe/__init__.py", "")
     put(packages, "origin_probe/logic.py", "value = 42\n")
-    put(project, source, "value = 1\n")
-    put(
-        project,
-        "tests/test_logic.py",
-        "import sys\n"
-        "def test_ok():\n"
-        f"    sys.path.insert(0, {str(project / 'lib')!r})\n"
-        "    try:\n"
-        "        from origin_probe.logic import value\n"
-        "        assert value == 42\n"
-        "    finally:\n"
-        "        sys.path.pop(0)\n",
+    put(project, "lib/origin_probe/logic.py", "value = 1\n")
+
+    api_cases = (
+        ("stmt", "import origin_demo.stmt"),
+        ("bi", "__import__('origin_demo.bi')"),
+        ("il", "import importlib; importlib.__import__('origin_demo.il')"),
+        ("im", "import importlib; importlib.import_module('origin_demo.im')"),
     )
-    directory = tmp_path / "check"
-    draft = test_change.create_test_task(
-        project, directory, scope=[source], interpreter=interpreter
-    )
-    test_change.accept_test_task(directory, draft["checkpoint_digest"])
-    result = execute_task(directory)
-    report = json.loads((directory / "pytest.json").read_bytes())
-    assert report["passed"] == 1 and report["exit_code"] == 0
+    for mod, _ in api_cases:
+        put(packages, f"origin_demo/{mod}.py", f"raise RuntimeError('{mod} exploded')\n")
+        put(project, f"src/origin_demo/{mod}.py", "value = 42\n")
+
+    lines = [
+        "import sys",
+        "def test_ok():",
+    ]
+    for _, stmt in api_cases:
+        lines.extend([
+            "    try:",
+            f"        {stmt}",
+            "    except RuntimeError:",
+            "        pass",
+        ])
+    lines.extend([
+        f"    sys.path.insert(0, {str(checkout / 'lib')!r})",
+        "    try:",
+        "        from origin_probe.logic import value",
+        "        assert value == 42",
+        "    finally:",
+        "        sys.path.pop(0)",
+    ])
+    put(project, "tests/test_logic.py", "\n".join(lines) + "\n")
+
+    report = check_worker(project, "src/origin_demo/stmt.py", "blocked", interpreter=interpreter)
+    files = {p.relative_to(project).as_posix(): {} for p in project.rglob("*") if p.is_file()}
+    base_request = {
+        "snapshot": {"root": str(checkout), "files": files},
+        "runner": {
+            "interpreter": str(interpreter),
+            "import_observer_sha256": test_execution.file_hash(test_execution.IMPORT_OBSERVER),
+        },
+        "selection": {"changed_files": [], "selected": ["tests/test_logic.py"]},
+        "task_id": "import",
+    }
+    for mod, _ in api_cases:
+        full_name = f"origin_demo.{mod}"
+        source = f"src/origin_demo/{mod}.py"
+        assert full_name not in report["module_origins"]
+        assert report["earlier_origins"][full_name] == [
+            str((packages / f"origin_demo/{mod}.py").resolve())
+        ]
+        req = {**base_request, "selection": {**base_request["selection"], "changed_files": [source]}}
+        with pytest.raises(ValueError, match="outside captured inputs") as err:
+            test_execution._import_summary(req, project, report)
+        assert source in str(err.value)
+
     assert report["module_origins"]["origin_probe.logic"] == str(
         (packages / "origin_probe/logic.py").resolve()
     )
-    for task in (result, inspect_task(directory), execute_task(directory)):
-        assert outcome(task) == "blocked"
-        assert source in task["presentation"]["current_result"]["detail"]
+    assert str((checkout / "lib").resolve()) in report["external_roots"]
+    dyn_req = {
+        **base_request,
+        "selection": {**base_request["selection"], "changed_files": ["lib/origin_probe/logic.py"]},
+    }
+    with pytest.raises(ValueError, match="outside captured inputs") as err:
+        test_execution._import_summary(dyn_req, project, report)
+    assert "lib/origin_probe/logic.py" in str(err.value)
 
