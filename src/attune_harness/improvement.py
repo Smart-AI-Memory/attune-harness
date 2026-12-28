@@ -89,18 +89,25 @@ def inspect(directory):
 
 
 def _unlisted(copied, recorded):
-    """Paths in a run's inputs that its capture never recorded. A link counts, even one to a folder."""
+    """Paths in a run's inputs that its capture never recorded. A link or junction counts without traversal."""
     def fail(error):
         raise error
+
+    if copied.is_symlink() or copied.is_junction():
+        raise ValueError(f"Execution input tree cannot be a symlink or junction: {copied}")
 
     present = {name for name, info in recorded.items() if info is not None}
     found = set()
     for root, dirs, files in os.walk(copied, followlinks=False, onerror=fail):
         base = Path(root)
+        keep = []
         for name in dirs:
             entry = base / name
-            if entry.is_symlink():
+            if entry.is_symlink() or entry.is_junction():
                 found.add(entry.relative_to(copied).as_posix())
+            else:
+                keep.append(name)
+        dirs[:] = keep
         for name in files:
             found.add((base / name).relative_to(copied).as_posix())
     return sorted(found - present)

@@ -13,9 +13,14 @@ MAX_FILES = 20000
 MAX_BYTES = 256 * 1024 * 1024
 
 
+def _is_link(path: Path) -> bool:
+    """Return True if path is a symlink or Windows directory junction without following it."""
+    return path.is_symlink() or path.is_junction()
+
+
 def file_hash(path: Path) -> str:
-    """Hash a bounded regular file without following a leaf symlink."""
-    if path.is_symlink() or not path.is_file():
+    """Hash a bounded regular file without following a leaf symlink or junction."""
+    if _is_link(path) or not path.is_file():
         raise ValueError(f"Expected regular file: {path}")
     with path.open("rb") as stream:
         data = stream.read(MAX_BYTES + 1)
@@ -278,12 +283,35 @@ def copy_inputs(snapshot: dict, destination: Path) -> None:
 
 def check_copy(snapshot: dict, destination: Path) -> None:
     """Check captured test/source/config bytes before trusting an execution receipt."""
+    if _is_link(destination):
+        raise ValueError(f"Execution input tree cannot be a symlink or junction: {destination}")
+
+    checked_dirs: set[Path] = set()
+    to_hash: list[tuple[str, dict, Path]] = []
     for name, info in snapshot["files"].items():
-        path = destination / relative_path(name)
+        rel = relative_path(name)
+        parts = PurePosixPath(rel).parts
+        current = destination
+        for part in parts[:-1]:
+            current = current / part
+            if current not in checked_dirs:
+                if _is_link(current):
+                    raise ValueError(
+                        "Execution input traverses a symlink or junction: "
+                        f"{current.relative_to(destination).as_posix()}"
+                    )
+                checked_dirs.add(current)
+        path = current / parts[-1]
         if info is None:
-            if path.is_symlink() or path.exists():
+            if _is_link(path) or path.exists():
                 raise ValueError(f"Deleted input reappeared in execution tree: {name}")
-        elif file_hash(path) != info["sha256"]:
+        else:
+            if _is_link(path):
+                raise ValueError(f"Expected regular file: {path}")
+            to_hash.append((name, info, path))
+
+    for name, info, path in to_hash:
+        if file_hash(path) != info["sha256"]:
             raise ValueError(f"Execution input changed: {name}")
 
 
