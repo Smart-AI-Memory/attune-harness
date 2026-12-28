@@ -1,4 +1,11 @@
-"""Observe cached imports for the standalone pytest worker."""
+"""Observe cached imports for the standalone pytest worker.
+
+Threat-model boundary: this observer catches accidental wrong-copy shadowing
+and common dynamic, threaded, plugin, and caught-exception import paths so
+import-origin evidence fails closed on common mistakes. Full isolation against
+adversarial obfuscation belongs to clean-environment execution (Effects v2),
+not in-process Python import hooks.
+"""
 
 import builtins
 from functools import partial
@@ -24,13 +31,19 @@ class ImportObserver:
         self._lock = threading.Lock()
         self.roots = set()
         self.seen_paths = set()
-        self.startup_paths = set()
+        self.startup_paths = {
+            os.path.normcase(str(Path(entry).resolve()))
+            for entry in sys.path if isinstance(entry, str)
+        }
         self.external_roots = set()
         self.project_files = {}
         self.startup = {}
         self.requested = set()
         self.plugins = set()
         self.callbacks = set()
+        self.direct_callbacks = []
+        self._direct_depth = 0
+        self._wrappers = set()
         self.loading = {}
         for flag, value in zip(options, options[1:]):
             if flag == "-p" and not value.startswith("no:"):
@@ -42,10 +55,6 @@ class ImportObserver:
         # defaults but before it processes project addopts, -p and conftests.
         with self._lock:
             self.startup.update(sys.modules)
-            self.startup_paths.update(
-                os.path.normcase(os.path.abspath(entry))
-                for entry in sys.path if isinstance(entry, str)
-            )
 
     def pytest_plugin_registered(self, plugin, manager):
         if isinstance(plugin, ModuleType) and not plugin.__name__.startswith("_pytest."):
@@ -64,15 +73,21 @@ class ImportObserver:
     def callback(self, func):
         # Pytest may invoke a re-exported object with no plugin frame on
         # the stack. Keep both the wrapper and the wrapped implementation.
+        # Return True if the callback directly resolves to one of our import
+        # wrappers (for example partial(importlib.import_module, 'json')).
         from inspect import getattr_static
 
         pending = [func]
         seen = set()
+        direct = False
         while pending:
             current = pending.pop()
             if current is None or id(current) in seen:
                 continue
             seen.add(id(current))
+            if current in self._wrappers:
+                direct = True
+                continue
             pending.append(getattr_static(current, "__wrapped__", None))
             if isinstance(current, partial):
                 pending.append(current.func)
@@ -85,6 +100,9 @@ class ImportObserver:
                     self.activate(name)
             else:
                 pending.append(getattr_static(type(current), "__call__", None))
+        if direct and not any(obj is func for obj in self.direct_callbacks):
+            self.direct_callbacks.append(func)
+        return direct
 
     def activate(self, module):
         # Pytest can discover a plugin only after its module body has run.
@@ -106,8 +124,9 @@ class ImportObserver:
         self.observe_roots()
 
     def observe_roots(self):
-        # A test can restore sys.path before teardown. Retain paths at import
-        # time, resolving relative entries against the then-current directory.
+        # A test or early startup import can mutate and restore sys.path before
+        # teardown. Retain paths at import time, resolving relative entries
+        # against the then-current directory.
         entries = list(sys.path)
         with self._lock:
             for entry in entries:
@@ -115,23 +134,32 @@ class ImportObserver:
                     continue
                 if os.path.isabs(entry):
                     self.seen_paths.add(entry)
-                abs_entry = os.path.abspath(entry)
-                path = Path(abs_entry)
+                path = Path(os.path.abspath(entry))
+                resolved = path.resolve()
                 if path.is_relative_to(self.root):
                     self.roots.add(path)
-                elif self.startup_paths and os.path.normcase(abs_entry) not in self.startup_paths:
-                    self.external_roots.add(path.resolve())
+                elif resolved.is_relative_to(self.root):
+                    self.roots.add(resolved)
+                elif os.path.normcase(str(resolved)) not in self.startup_paths:
+                    self.external_roots.add(resolved)
 
     def _caller_context(self, frame):
         # Worker threads (for example ThreadPoolExecutor) drop the captured
         # caller frame; fail closed by attributing non-main-thread imports.
         if threading.current_thread() is not self.main_thread:
             return True, set()
+        if self._direct_depth:
+            return True, set()
         pending = set()
         while frame is not None:
             module = frame.f_globals.get("__name__")
             if module in self.plugins or frame.f_code in self.callbacks:
                 return True, pending
+            if self.direct_callbacks:
+                hook_impl = frame.f_locals.get("hook_impl")
+                impl_func = getattr(hook_impl, "function", None) if hook_impl is not None else None
+                if impl_func is not None and any(obj is impl_func for obj in self.direct_callbacks):
+                    return True, pending
             # Only third-party plugin bodies need delayed attribution.
             # Pytest registers the observer before loading configured plugins.
             if (
@@ -171,6 +199,74 @@ class ImportObserver:
             return
         self._record_origins(attributed, pending, self.imports(name, imported, fromlist))
 
+    @staticmethod
+    def _is_internal_module(name):
+        return (
+            name in ("importlib", "_frozen_importlib", "_frozen_importlib_external", "_pytest")
+            or name.startswith((
+                "importlib.",
+                "_frozen_importlib.",
+                "_frozen_importlib_external.",
+                "_pytest.",
+            ))
+        )
+
+    @staticmethod
+    def _path_matches_module(path, module_name):
+        if path.suffix.lower() not in (".py", ".pyw"):
+            return False
+        parts = [p for p in module_name.split(".") if p]
+        if not parts:
+            return False
+        is_init = path.name.lower() in ("__init__.py", "__init__.pyw")
+        tail = path.parent.parts if is_init else path.parent.parts + (path.stem,)
+        if len(tail) >= len(parts) and tuple(
+            os.path.normcase(p) for p in tail[-len(parts):]
+        ) == tuple(os.path.normcase(p) for p in parts):
+            return True
+        parent, sep, leaf = module_name.rpartition(".")
+        if sep:
+            pkg = sys.modules.get(parent)
+            pkg_paths = getattr(pkg, "__path__", None) if isinstance(pkg, ModuleType) else None
+            if pkg_paths:
+                resolved_dirs = {
+                    os.path.normcase(str(Path(entry).resolve()))
+                    for entry in pkg_paths if isinstance(entry, str)
+                }
+                if is_init:
+                    return (
+                        os.path.normcase(path.parent.name) == os.path.normcase(leaf)
+                        and os.path.normcase(str(path.parent.parent)) in resolved_dirs
+                    )
+                return (
+                    os.path.normcase(path.stem) == os.path.normcase(leaf)
+                    and os.path.normcase(str(path.parent)) in resolved_dirs
+                )
+        return False
+
+    @classmethod
+    def _syntax_error_module(cls, name, fromlist, path):
+        candidates = []
+        if isinstance(fromlist, (tuple, list)):
+            for item in fromlist:
+                if item == "*":
+                    pkg = sys.modules.get(name)
+                    exports = vars(pkg).get("__all__") if isinstance(pkg, ModuleType) else None
+                    if isinstance(exports, (list, tuple)):
+                        for key in exports:
+                            if isinstance(key, str) and key:
+                                candidates.append(f"{name}.{key}")
+                elif isinstance(item, str) and item:
+                    candidates.append(f"{name}.{item}")
+        current = name
+        while current:
+            candidates.append(current)
+            current = current.rpartition(".")[0]
+        for candidate in candidates:
+            if cls._path_matches_module(path, candidate):
+                return candidate
+        return None
+
     def attribute_failed(self, frame, exc, name, fromlist=()):
         """Retain origins executed before a failed import was evicted from sys.modules."""
         attributed, pending = self._caller_context(frame)
@@ -185,7 +281,7 @@ class ImportObserver:
             mod_file = f_globals.get("__file__")
             if (
                 isinstance(mod_name, str) and mod_name
-                and not mod_name.startswith(("_pytest.", "importlib", "_frozen_importlib"))
+                and not self._is_internal_module(mod_name)
                 and isinstance(mod_file, str) and mod_file and not mod_file.startswith("<")
             ):
                 resolved = Path(mod_file).resolve()
@@ -193,9 +289,20 @@ class ImportObserver:
                     origins.add((mod_name, resolved))
                     origins.update(self.imports(mod_name, None))
             tb = tb.tb_next
-        filename = getattr(exc, "filename", None)
-        if name and isinstance(filename, str) and filename and not filename.startswith("<"):
-            origins.add((name, Path(filename).resolve()))
+        # Only SyntaxError exposes the compiled module path when CPython strips
+        # import-loader frames; ignore OSError/FileNotFoundError data filenames.
+        if (
+            isinstance(exc, SyntaxError)
+            and name
+            and isinstance(exc.filename, str)
+            and exc.filename
+            and not exc.filename.startswith("<")
+        ):
+            resolved = Path(exc.filename).resolve()
+            failed_module = self._syntax_error_module(name, fromlist, resolved)
+            if failed_module:
+                origins.add((failed_module, resolved))
+                origins.update(self.imports(failed_module, None))
         self._record_origins(attributed, pending, origins)
 
     @staticmethod
@@ -271,6 +378,21 @@ class ImportObserver:
 
                     def with_observer(args, plugins):
                         module.main = main
+
+                        @module.hookimpl(hookwrapper=True)
+                        def pytest_fixture_setup(fixturedef):
+                            direct = self.callback(fixturedef.func)
+                            if direct:
+                                with self._lock:
+                                    self._direct_depth += 1
+                            try:
+                                yield
+                            finally:
+                                if direct:
+                                    with self._lock:
+                                        self._direct_depth -= 1
+
+                        self.pytest_fixture_setup = pytest_fixture_setup
                         return main(args, plugins=[*plugins, self])
 
                     module.main = with_observer
@@ -305,12 +427,16 @@ class ImportObserver:
             self.attribute(sys._getframe(1), resolve_name(name, package), module)
             return module
 
-        builtins.__import__ = traced(original)
-        importlib.__import__ = traced(library)
+        observe_builtins = traced(original)
+        observe_importlib = traced(library)
+        self._wrappers = {observe_builtins, observe_importlib, dynamic}
+        builtins.__import__ = observe_builtins
+        importlib.__import__ = observe_importlib
         importlib.import_module = dynamic
         try:
             return worker()
         finally:
+            self._wrappers.clear()
             builtins.__import__ = original
             importlib.__import__ = library
             importlib.import_module = import_module
