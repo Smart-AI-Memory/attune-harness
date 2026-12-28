@@ -9,7 +9,7 @@ import time
 from urllib.parse import parse_qsl, urlsplit
 
 from .memory_hydration_contract import (
-    LIBRARY, LAYERS, function_digest, generation_index, generation_prefix,
+    LIBRARY, function_digest, generation_index, generation_prefix,
     namespace, validate_manifest,
 )
 from .memory_redis import REPLY_LIMIT, MemoryRedisUnavailable, RedisMemory, open_client, resolve_url

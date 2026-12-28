@@ -104,9 +104,10 @@ def test_failed_feature_is_durable_and_consumes_budget(mcp_case, monkeypatch):
     scope = make_scope(mcp_case)
     def broken(*a, **k): raise RuntimeError('advertised but broken')
     monkeypatch.setattr(module, 'retrieve_sources', broken)
-    with pytest.raises(RuntimeError, match='broken'):
-        scope.invoke('harness.evidence.search', {'query': 'quartz', 'k': 3})
-    scope.finish()
+    with scope.store.lease():
+        with pytest.raises(RuntimeError, match='broken'):
+            scope.invoke('harness.evidence.search', {'query': 'quartz', 'k': 3})
+        scope.finish()
     saved = read_record(mcp_case[2])
     assert saved['events'][0]['state'] == 'failed' and 'result' not in saved['events'][0]
 
@@ -129,9 +130,10 @@ def test_interrupt_keeps_pending_work_unresolved(mcp_case, monkeypatch):
     scope = make_scope(mcp_case)
     def stop(*a, **k): raise KeyboardInterrupt()
     monkeypatch.setattr(module, 'retrieve_sources', stop)
-    with pytest.raises(KeyboardInterrupt):
-        scope.invoke('harness.evidence.search', {'query': 'quartz', 'k': 3})
-    scope.finish(interrupted=True)
+    with scope.store.lease():
+        with pytest.raises(KeyboardInterrupt):
+            scope.invoke('harness.evidence.search', {'query': 'quartz', 'k': 3})
+        scope.finish(interrupted=True)
     saved = read_record(mcp_case[2])
     assert saved['status'] == 'unresolved' and saved['events'][0]['state'] == 'pending'
 
@@ -250,12 +252,13 @@ def test_cli_missing_mcp_keeps_stdout_clean(mcp_case, monkeypatch, capsys):
 def test_cli_inspection_does_not_reexecute_running_record(mcp_case, capsys):
     from attune_harness.cli import main
     scope = make_scope(mcp_case)
-    scope.save()
-    assert main(['mcp-inspect',str(mcp_case[2])]) == 2
-    result = json.loads(capsys.readouterr().out)
-    assert result['status'] == 'unresolved' and result['persisted_status'] == 'running'
-    assert read_record(mcp_case[2])['status'] == 'running'
-    scope.finish()
+    with scope.store.lease():
+        scope.save()
+        assert main(['mcp-inspect',str(mcp_case[2])]) == 2
+        result = json.loads(capsys.readouterr().out)
+        assert result['status'] == 'unresolved' and result['persisted_status'] == 'running'
+        assert read_record(mcp_case[2])['status'] == 'running'
+        scope.finish()
     assert main(['mcp-inspect',str(mcp_case[2])]) == 0
     assert json.loads(capsys.readouterr().out)['status'] == 'completed'
     assert main(['mcp-inspect',str(mcp_case[2]/'missing')]) == 2
@@ -279,8 +282,9 @@ def test_wrong_result_shape_is_failed_receipt(mcp_case,monkeypatch):
     import jsonschema
     scope=make_scope(mcp_case)
     monkeypatch.setattr(module,'retrieve_sources',lambda *a,**k:{'status':'verified'})
-    with pytest.raises(jsonschema.ValidationError):
-        scope.invoke('harness.evidence.search',{'query':'quartz policy','k':3})
+    with scope.store.lease():
+        with pytest.raises(jsonschema.ValidationError):
+            scope.invoke('harness.evidence.search',{'query':'quartz policy','k':3})
     assert read_record(mcp_case[2])['events'][0]['state']=='failed'
 
 

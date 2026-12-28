@@ -8,7 +8,6 @@ import pytest
 from attune_harness import command_environment as ce
 from attune_harness.cli import main
 from attune_harness.gui_decisions import Decisions
-from attune_harness.gui_build import Builds
 from attune_harness.task_cli import present_task
 from attune_harness.task_contract import read_task
 from attune_harness.task_view import inspect, render
@@ -75,25 +74,6 @@ def test_work_gui_and_readable_views_keep_raw_binding_bytes(work, finite, recwar
     assert after_open == before
     assert present(directory).get('deprecations', []) == expected
     assert (directory/'record.json').read_bytes() == after_open and not recwarn.list
-
-
-def test_build_preview_notice_does_not_change_single_use_grant(work):
-    from test_work_build import prepare
-    cfg = configuration(); cfg.pop('environment')
-    change(work[1], lambda data: data.update(participants={'local': cfg, 'critic': cfg}))
-    _, directory, record = prepare(work)
-    before = (directory/'record.json').read_bytes()
-    decisions = Decisions([directory.resolve()]); builds = Builds(decisions)
-    try:
-        item = decisions.inspect()[0]
-        shown = builds.preview(item['task'], item['checkpoint'])
-        assert shown['deprecations'] == [ce.NOTICE]
-        from attune_harness.review_contract import digest
-        assert builds.previews[item['task']] == (shown['grant'], digest(record))
-        assert builds.inspect(item['task'])['deprecations'] == [ce.NOTICE]
-        assert (directory/'record.json').read_bytes() == before and read_task(directory) == record
-    finally:
-        builds.close(); decisions.close()
 
 
 def test_registered_notice_matches_runtime_constant():

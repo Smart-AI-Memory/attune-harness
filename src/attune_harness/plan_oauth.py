@@ -30,11 +30,30 @@ def tls_bundle():
     return certifi.where()
 
 
+def _terminate_child(child):
+    import os
+    import signal
+    import subprocess
+    if child.poll() is None:
+        for attempt in range(2):
+            try:
+                os.killpg(child.pid, signal.SIGKILL)
+                break
+            except ProcessLookupError:
+                break
+            except PermissionError:
+                if attempt:
+                    break
+                try:
+                    child.wait(timeout=0.1)
+                except subprocess.TimeoutExpired:
+                    raise
+    child.wait()
+
+
 def request(url, deadline, form=None):
     """Supervise auth I/O, including DNS, without writing credentials to disk."""
-    import os
     from pathlib import Path
-    import signal
     import subprocess
     import sys
     parts = urlsplit(url)
@@ -59,15 +78,12 @@ def request(url, deadline, form=None):
     except Exception:
         raise FeatureUnavailable('Plan authorization transport failed') from None
     finally:
-        if child.poll() is None:
-            os.killpg(child.pid, signal.SIGKILL)
-        child.wait()
+        _terminate_child(child)
+
 
 def open_browser(url, deadline):
     """Launch through a supervised child; the consent URL travels over stdin."""
-    import os
     from pathlib import Path
-    import signal
     import subprocess
     import sys
     remaining(deadline)
@@ -87,10 +103,7 @@ def open_browser(url, deadline):
     except Exception:
         raise FeatureUnavailable('Could not open the plan consent browser') from None
     finally:
-        if child.poll() is None:
-            try: os.killpg(child.pid, signal.SIGKILL)
-            except ProcessLookupError: pass
-        child.wait()
+        _terminate_child(child)
 
 
 class OAuthClient:

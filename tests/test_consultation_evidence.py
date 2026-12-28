@@ -322,7 +322,9 @@ def test_recovered_assessments_keep_their_round_and_participant(tmp_path, monkey
     assessed = c.assess_citation(directory, interrupted['checkpoint_digest'], 1, 'critic',
                                  0, 'rejected', 'Counterexample')
     # A legacy record may already contain assessments alongside a stale summary.
-    RunStore(directory, existing=True).save({**assessed, 'answers': assessed['answers'][:1]})
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save({**assessed, 'answers': assessed['answers'][:1]})
     before = (directory / 'record.json').read_bytes()
     rows = c.inspect_evidence(directory)['claims']
     assert [(r['round'], r['participant'], r['support']) for r in rows] == [
@@ -376,7 +378,9 @@ def test_recovery_rejects_inconsistent_saved_turns_before_display(tmp_path, chan
             event['request_digest'] = '0' * 64
         else:
             event['result']['answer']['evidence'][0]['line'] = 123
-    RunStore(directory, existing=True).save(record)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(record)
     before = (directory / 'record.json').read_bytes()
     with pytest.raises(ValueError):
         c.inspect_evidence(directory)

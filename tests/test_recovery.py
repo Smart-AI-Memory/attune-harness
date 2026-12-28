@@ -47,7 +47,9 @@ def test_resume_every_completed_operation_without_repeating_calls(case, boundary
 def test_many_small_resumes_keep_budgets_and_optional_data(case):
     record = review(*case, max_operations=1)
     record['future_note'] = {'unknown_optional': ['preserve']}
-    RunStore(case[2], existing=True).save(record)
+    store = RunStore(case[2], existing=True)
+    with store.lease():
+        store.save(record)
     ids = []
     for _ in range(13):
         record = resume(case, record, max_operations=1)
@@ -219,13 +221,15 @@ def test_old_future_corrupt_records_are_inspect_only_or_rejected(case):
     record = review(*case, max_operations=1)
     store = RunStore(case[2], existing=True)
     record['recovery']['profile']['version'] = 99
-    store.save(record)
+    with store.lease():
+        store.save(record)
     with pytest.raises(FeatureUnavailable):
         resume(case, record)
     assert inspect_run(case[2])['recovery']['profile']['version'] == 99
     record.pop('recovery')
     record.pop('checkpoint_digest')
-    store.save(record)
+    with store.lease():
+        store.save(record)
     assert inspect_run(case[2])['status'] == 'paused'
     with pytest.raises(FeatureUnavailable):
         resume_review(case[2], case[0], case[1], 'old')
@@ -390,7 +394,9 @@ def test_unresolved_transfer_and_wrong_recovered_reply_are_rejected(case, capsys
 def test_incompatible_control_fields_do_not_resume(case, mutation, match):
     record = review(*case, max_operations=1)
     mutation(record)
-    RunStore(case[2], existing=True).save(record)
+    store = RunStore(case[2], existing=True)
+    with store.lease():
+        store.save(record)
     with pytest.raises(ValueError, match=match):
         resume(case, record)
 
@@ -398,7 +404,9 @@ def test_incompatible_control_fields_do_not_resume(case, mutation, match):
 def test_changed_replayed_request_is_rejected(case):
     record = review(*case, max_operations=3)
     record['events'][-1]['request_digest'] = 'wrong'
-    RunStore(case[2], existing=True).save(record)
+    store = RunStore(case[2], existing=True)
+    with store.lease():
+        store.save(record)
     result = resume(case, record)
     assert result['status'] == 'failed'
     assert 'reconstructed' in result['error']['detail']
@@ -434,7 +442,6 @@ def test_save_survives_concurrent_readers(tmp_path):
 
     store = RunStore(tmp_path / 'run')
     record = {'schema_version': 1, 'status': 'running', 'events': []}
-    store.save(record)
     stop = threading.Event()
 
     def reader():
@@ -447,19 +454,21 @@ def test_save_survives_concurrent_readers(tmp_path):
                 pass  # A reader may lose a race; only the writer's outcome is under test.
             time.sleep(.005)
 
-    thread = threading.Thread(target=reader, daemon=True)
-    thread.start()
     failures = []
-    try:
-        for index in range(200):
-            record['events'] = [index]
-            try:
-                store.save(record)
-            except PersistenceError as exc:
-                failures.append(f'save {index}: {exc}')
-    finally:
-        stop.set()
-        thread.join(timeout=5)
+    with store.lease():
+        store.save(record)
+        thread = threading.Thread(target=reader, daemon=True)
+        thread.start()
+        try:
+            for index in range(200):
+                record['events'] = [index]
+                try:
+                    store.save(record)
+                except PersistenceError as exc:
+                    failures.append(f'save {index}: {exc}')
+        finally:
+            stop.set()
+            thread.join(timeout=5)
     assert not failures, (len(failures), failures[:3])
     assert json.loads(store.path.read_text(encoding='utf-8'))['events'] == [199]
 
@@ -471,10 +480,11 @@ def test_save_still_fails_closed_when_record_stays_open(tmp_path, monkeypatch):
 
     store = RunStore(tmp_path / 'run')
     record = {'schema_version': 1, 'status': 'running', 'events': []}
-    store.save(record)
-    monkeypatch.setattr(review_store, 'REPLACE_RETRY_SECONDS', .05)
-    with open(store.path, 'rb'):
-        with pytest.raises(PersistenceError, match='persistence failed'):
-            store.save({**record, 'events': [1]})
+    with store.lease():
+        store.save(record)
+        monkeypatch.setattr(review_store, 'REPLACE_RETRY_SECONDS', .05)
+        with open(store.path, 'rb'):
+            with pytest.raises(PersistenceError, match='persistence failed'):
+                store.save({**record, 'events': [1]})
     assert json.loads(store.path.read_text(encoding='utf-8'))['events'] == []
-    assert [p.name for p in store.directory.iterdir()] == ['record.json']
+    assert {p.name for p in store.directory.iterdir()} == {'record.json', '.writer.lock'}

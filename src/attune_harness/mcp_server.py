@@ -161,7 +161,8 @@ class RetrievalSession:
                 event['plugin_receipt'] = exc.receipt
             elif running and result is not None:
                 event['plugin_receipt'] = result['extension']['plugin']
-            self.save()
+            if not self.persistence_failed:
+                self.save()
             raise
         event.update(state='completed', result=result)
         self.save()
@@ -217,7 +218,8 @@ def create_server(scope: RetrievalSession):
                 jsonschema.validate(arguments, scope.contributions.get(scope.names[params.name], {}).get('input_schema', RETRIEVE_SCHEMA))
                 # Shield started work until its durable receipt settles. Cancellation
                 # may suppress the response; it cannot turn a started read into no-op.
-                result = await anyio.to_thread.run_sync(scope.invoke, params.name, arguments)
+                with anyio.CancelScope(shield=True):
+                    result = await anyio.to_thread.run_sync(scope.invoke, params.name, arguments)
                 return CallToolResult(content=[TextContent(text=json.dumps(result))], structured_content=result)
             except Exception as exc:
                 return CallToolResult(content=[TextContent(text=f'{type(exc).__name__}: {exc}')], is_error=True)

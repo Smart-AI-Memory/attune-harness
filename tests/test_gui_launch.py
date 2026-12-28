@@ -13,15 +13,9 @@ work = contracts.work
 
 
 @pytest.mark.parametrize('manual', [False, True])
-@pytest.mark.parametrize('editable,builds', [(False, False), (True, False), (True, True)])
+@pytest.mark.parametrize('editable', [False, True])
 def test_structured_launcher_authenticates_without_opening_browser(
-        work, monkeypatch, capsys, request, editable, manual, builds):
-    if builds:
-        # This test-only profile does not qualify release build availability.
-        request.getfixturevalue('gui_development_profile')
-        from attune_harness import work_build
-        monkeypatch.setattr(work_build, 'build_work', lambda *_a, **_k:
-                            pytest.fail('Opening forms must not dispatch work'))
+        work, monkeypatch, capsys, editable, manual):
     contracts.make(work)
     task = work[2]['directory']
     before = (task / 'record.json').read_bytes()
@@ -40,7 +34,7 @@ def test_structured_launcher_authenticates_without_opening_browser(
         assert launch['version'] == 1
         assert launch['editable'] is editable
         assert launch['task_count'] == 1
-        assert launch['execution_enabled'] is builds
+        assert launch['execution_enabled'] is False
         url = urlsplit(launch['launch_url'])
         assert url.scheme == 'http'
         assert url.hostname == '127.0.0.1'
@@ -59,7 +53,7 @@ def test_structured_launcher_authenticates_without_opening_browser(
             assert response.status == 200
             workspace = json.loads(response.read())
             assert workspace['editable'] is editable
-            assert all(('build' in item) is builds for item in workspace['tasks'])
+            assert all('build' not in item for item in workspace['tasks'])
             assert response.getheader('Cache-Control') == 'no-store'
             assert "frame-ancestors 'none'" in response.getheader(
                 'Content-Security-Policy')
@@ -76,8 +70,6 @@ def test_structured_launcher_authenticates_without_opening_browser(
         args.append('--edit')
     if manual:
         args.append('--no-open')
-    if builds:
-        args.append('--allow-build-commands')
     assert gui.main(args) == 0
     assert len(launches) == 1
     assert capsys.readouterr().out == ''

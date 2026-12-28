@@ -1157,8 +1157,9 @@ def _(w):
     change_config(w.case, bind)
     session = w.tmp / "mcp-session"
     scope = RetrievalSession(w.request, w.config, "alpha", session)
-    scope.save()
-    scope.finish()
+    with scope.store.lease():
+        scope.save()
+        scope.finish()
     return w.run(["mcp-inspect", session])
 
 

@@ -285,7 +285,9 @@ def test_extension_profile_marker_is_required_on_resume(extended):
     from attune_harness.review_store import RunStore
     paused = review(*extended, max_operations=1)
     paused['recovery']['profile'].pop('extensions')
-    RunStore(extended[2], existing=True).save(paused)
+    store = RunStore(extended[2], existing=True)
+    with store.lease():
+        store.save(paused)
     with pytest.raises(FeatureUnavailable, match='profile'):
         resume_review(extended[2], extended[0], extended[1], paused['checkpoint_digest'])
 

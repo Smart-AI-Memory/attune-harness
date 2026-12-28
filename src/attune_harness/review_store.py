@@ -122,7 +122,10 @@ class RunStore:
             os.close(fd)
 
     def save(self, record: dict) -> None:
+        if self._lease_token is None:
+            raise PersistenceError('Run record save requires an active writer lease')
         temporary = None
+        failed = False
         try:
             if 'recovery' in record:
                 record['checkpoint_digest'] = checkpoint_digest(record)
@@ -143,13 +146,18 @@ class RunStore:
                 finally:
                     os.close(fd)
         except (OSError, ValueError, TypeError) as exc:
+            failed = True
             raise PersistenceError(f'Run record persistence failed: {exc}') from exc
+        except BaseException:
+            failed = True
+            raise
         finally:
             if temporary is not None and temporary.exists():
                 try:
                     temporary.unlink()
                 except OSError as exc:
-                    raise PersistenceError(f'Run record cleanup failed: {exc}') from exc
+                    if not failed:
+                        raise PersistenceError(f'Run record cleanup failed: {exc}') from exc
 
 
 def checkpoint_digest(record: dict) -> str:

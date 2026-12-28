@@ -284,7 +284,8 @@ class StageJournal:
 
     def _save(self, store, record):
         try:
-            store.save(record)
+            with store.lease():
+                store.save(record)
         except PersistenceError:
             self.failed = True
             raise

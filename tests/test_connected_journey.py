@@ -457,7 +457,9 @@ def test_changed_producer_blocks_preview_acceptance_and_saved_success(
     elif damage == "checkpoint":
         record = read_task(repair)
         record["execution"]["integration"]["scope"] += "; later host annotation"
-        RunStore(repair, existing=True).save(record)
+        store = RunStore(repair, existing=True)
+        with store.lease():
+            store.save(record)
     else:
         (repair / "record.json").unlink()
     with pytest.raises((ValueError, OSError)):
@@ -488,7 +490,9 @@ def test_inconsistent_host_evidence_rejected(journey, capsys, damage):
         run["patch"]["replacements"][0]["text"] = "not the applied artifact"
     else:
         del run["patch"]
-    RunStore(repair, existing=True).save(record)
+    store = RunStore(repair, existing=True)
+    with store.lease():
+        store.save(record)
     with pytest.raises(ValueError):
         linked(journey)
 
@@ -576,7 +580,9 @@ def test_recomputed_summary_hashes_cannot_replace_journaled_probes(
         run["integration"]["probe_digest"] = digest(run["after_probe"])
         run["review"]["probe_digest"] = digest(run["after_probe"])
         run["integration"]["review"] = dict(run["review"])
-    RunStore(repair, existing=True).save(record)
+    store = RunStore(repair, existing=True)
+    with store.lease():
+        store.save(record)
     with pytest.raises(ValueError):
         linked(journey)
 
@@ -629,7 +635,9 @@ def test_review_summary_cannot_replace_journaled_participant_response(
         event["participant_id"] = "worker"
     else:
         run["participants"]["reviewer"]["text"] = "{}"
-    RunStore(repair, existing=True).save(record)
+    store = RunStore(repair, existing=True)
+    with store.lease():
+        store.save(record)
     with pytest.raises(ValueError):
         linked(journey)
 

@@ -33,7 +33,9 @@ def tmp_path(consultation_tmp_root, request):
 
 def mark(directory, record):
     record['capture_policy'] = copy.deepcopy(recovery.CAPTURE_POLICY)
-    RunStore(directory, existing=True).save(record)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(record)
     assert c.load(directory) == record
     return record
 

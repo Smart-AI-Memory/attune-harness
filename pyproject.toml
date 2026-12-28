@@ -75,7 +75,7 @@ attune_harness = ["assets/*.lua"]
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E9", "F63", "F7", "F82"]
+select = ["E9", "F63", "F7", "F82", "F401", "F841"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

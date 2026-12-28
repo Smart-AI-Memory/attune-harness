@@ -220,7 +220,9 @@ def test_assessment_projection_and_journal_must_agree(case, mutation):
         event["result"]["action"]["text"] = json.dumps(
             {**assessment_payload(), "notes": ["forged journal"]}
         )
-    RunStore(case[2], existing=True).save(stored)
+    store = RunStore(case[2], existing=True)
+    with store.lease():
+        store.save(stored)
     with pytest.raises(ValueError):
         completed_assessment(case[2], ["quartz-source"])
 
@@ -245,7 +247,9 @@ def test_repair_acceptance_rechecks_assessment_owner(case, mutation):
         stored["request"]["repair"]["source_assessment"]["findings"][0][
             "text"
         ] = "Caller-forged finding"
-        RunStore(repair_dir, existing=True).save(stored)
+        repair_store = RunStore(repair_dir, existing=True)
+        with repair_store.lease():
+            repair_store.save(stored)
     with pytest.raises((ValueError, FileNotFoundError, RuntimeError)):
         accept_task(repair_dir, submission)
 

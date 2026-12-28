@@ -233,7 +233,9 @@ def test_registration_change_during_child_discards_result(signed_stage, tmp_path
         state['status'] = 'disabled'
         state.pop('plugin')
         state['state_digest'] = digest({key: value for key, value in state.items() if key != 'state_digest'})
-        RunStore(state_dir, existing=True).save(state)
+        store = RunStore(state_dir, existing=True)
+        with store.lease():
+            store.save(state)
         return result
     monkeypatch.setattr(plugin_runtime, 'invoke', change_after_child)
     directory = tmp_path / 'stages'
