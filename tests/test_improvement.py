@@ -1,6 +1,8 @@
 """# qualify: platform — improvement decisions use actual captured pytest outcomes."""
 
 import json
+import os
+import shutil
 import sys
 
 import pytest
@@ -30,6 +32,21 @@ def command(capsys, *args, code=0):
     return json.loads(capsys.readouterr().out)
 
 
+def saved(shown):
+    """The saved record inside what show prints. show measures `evidence` each time and never saves it."""
+    return {key: value for key, value in shown.items() if key != "evidence"}
+
+
+@pytest.fixture
+def assessed(project, tmp_path):
+    """A review that waits for a decision: its folder, its two captured runs and its saved record."""
+    cycle, runs = tmp_path / "cycle", {"baseline": capture(project, tmp_path / "before", 4)}
+    opened = improvement.propose(cycle, runs["baseline"], [SOURCE], "Return the complete value")
+    runs["candidate"] = capture(project, tmp_path / "after", 42)
+    record = improvement.update(cycle, opened["checkpoint_digest"], candidate=runs["candidate"])
+    return cycle, runs, record
+
+
 def test_real_measurements_decision_reopen_and_new_cycle(project, tmp_path, capsys):
     baseline = capture(project, tmp_path / "before", 4)
     cycle = tmp_path / "review"
@@ -37,6 +54,12 @@ def test_real_measurements_decision_reopen_and_new_cycle(project, tmp_path, caps
                     "--proposal", "Return the complete value", "--cycle", cycle)
     assert start["baseline"]["failed"] == 1 and start["decision"] is None
     candidate = capture(project, tmp_path / "after", 42)
+    # Preparing the candidate changed the project, but not the captured original.
+    unassessed = command(capsys, "show", "--cycle", cycle)
+    assert saved(unassessed) == start
+    assert unassessed["evidence"] == {
+        "confirmed": True, "baseline": {"confirmed": True, "unlisted_files": [], "unlisted_count": 0},
+        "candidate": None, "next_action": None}
 
     def refused_assessment(checkpoint):
         before = (cycle / "record.json").read_bytes()
@@ -63,7 +86,8 @@ def test_real_measurements_decision_reopen_and_new_cycle(project, tmp_path, caps
     closed = command(capsys, "decide", "--cycle", cycle, "--checkpoint", result["checkpoint_digest"],
                      "--outcome", "accept", "--reason", "The original assertion now passes")
     assert closed["decision"]["outcome"] == "accept" and not closed["execution_authorized"]
-    assert command(capsys, "show", "--cycle", cycle) == closed
+    reopened = command(capsys, "show", "--cycle", cycle)
+    assert saved(reopened) == closed and reopened["evidence"]["confirmed"]
     command(capsys, "decide", "--cycle", cycle, "--checkpoint", closed["checkpoint_digest"],
             "--outcome", "reject", "--reason", "Duplicate decision", code=2)
     next_cycle = command(capsys, "propose", "--baseline", baseline, "--change", SOURCE,
@@ -129,3 +153,89 @@ def test_show_points_back_to_the_proposal_without_creating_a_cycle(tmp_path, cap
     assert 'top-level "directory"' in result["detail"]
     assert "attune-harness improve propose" in result["detail"]
     assert not list(folder.iterdir())
+
+
+@pytest.mark.parametrize("side", ["baseline", "candidate"])
+def test_show_reports_lost_evidence_until_it_is_restored(assessed, project, tmp_path, capsys, side):
+    cycle, runs, record = assessed
+    run, aside = runs[side], tmp_path / "aside"
+    other = "candidate" if side == "baseline" else "baseline"
+    record_bytes = (cycle / "record.json").read_bytes()
+
+    def show(loss, detail=None):
+        """Check one reading. A detail means that the evidence on this side is lost."""
+        shown = command(capsys, "show", "--cycle", cycle)
+        evidence = shown["evidence"]
+        assert saved(shown) == record and (cycle / "record.json").read_bytes() == record_bytes, loss
+        assert evidence["confirmed"] is evidence[side]["confirmed"] is (detail is None), loss
+        assert evidence[other]["confirmed"], loss
+        if detail is None:
+            assert evidence["next_action"] is None, loss
+        else:
+            assert detail in evidence[side]["detail"], loss
+            assert "Restore the original files" in evidence["next_action"], loss
+
+    show("nothing lost")
+    for loss, path, replacement, detail in (
+        ("report deleted", run / "pytest.json", None, "Expected regular file"),
+        ("report changed", run / "pytest.json", b"{}", "Test artifact changed"),
+        ("captured test edited", run / "inputs" / TEST, b"def test_answer():\n    pass\n", "Execution input changed"),
+    ):
+        original = path.read_bytes()
+        path.unlink() if replacement is None else path.write_bytes(replacement)
+        show(loss, detail)
+        path.write_bytes(original)
+        show(f"{loss}, then restored")
+
+    run.rename(aside)
+    show("run deleted", "record.json")
+    capture(project, run, 43)
+    show("run replaced", "no longer holds the run")
+    shutil.rmtree(run)
+    aside.rename(run)
+    show("run restored")
+
+
+def test_show_names_files_that_the_capture_did_not_record(assessed, capsys):
+    cycle, runs, record = assessed
+    inputs = runs["candidate"] / "inputs"
+    (inputs / "tests/conftest.py").write_text("collect_ignore = []\n")
+    evidence = command(capsys, "show", "--cycle", cycle)["evidence"]
+    assert evidence["confirmed"] and evidence["baseline"]["unlisted_count"] == 0
+    assert evidence["candidate"]["unlisted_files"] == ["tests/conftest.py"]
+    assert "before you decide" in evidence["next_action"]
+    for number in range(improvement.LISTED):
+        (inputs / f"added-{number:02}.txt").write_text("")
+    candidate = command(capsys, "show", "--cycle", cycle)["evidence"]["candidate"]
+    assert len(candidate["unlisted_files"]) == improvement.LISTED
+    assert candidate["unlisted_count"] == improvement.LISTED + 1
+    # With the decision made, there is nothing left to hold back.
+    improvement.update(cycle, record["checkpoint_digest"], decision="accept", reason="The files are scratch output")
+    assert command(capsys, "show", "--cycle", cycle)["evidence"]["next_action"] is None
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Creating a link needs a separate Windows privilege")
+def test_a_link_counts_as_unlisted_even_when_it_points_to_a_folder(tmp_path):
+    inputs = tmp_path / "inputs"
+    (inputs / "tests").mkdir(parents=True)
+    (inputs / "tests/test_logic.py").write_text("")
+    (inputs / "helpers").symlink_to(tmp_path, target_is_directory=True)
+    assert improvement._unlisted(inputs, {"tests/test_logic.py": {}}) == ["helpers"]
+
+
+def test_decided_review_opens_after_its_evidence_is_deleted(assessed, capsys):
+    cycle, runs, record = assessed
+    closed = improvement.update(cycle, record["checkpoint_digest"], decision="accept", reason="The check now passes")
+    shutil.rmtree(runs["candidate"])
+    shown = command(capsys, "show", "--cycle", cycle)
+    assert saved(shown) == closed and shown["evidence"]["confirmed"] is False
+    assert shown["evidence"]["next_action"].startswith("Keep the recorded decision.")
+
+
+def test_the_next_step_for_lost_evidence_works(assessed, tmp_path, capsys):
+    cycle, runs, _ = assessed
+    shutil.rmtree(runs["candidate"])
+    assert "without --previous" in command(capsys, "show", "--cycle", cycle)["evidence"]["next_action"]
+    proposal = ("propose", "--baseline", runs["baseline"], "--change", SOURCE, "--proposal", "Try again")
+    command(capsys, *proposal, "--cycle", tmp_path / "linked", "--previous", cycle, code=2)
+    assert command(capsys, *proposal, "--cycle", tmp_path / "fresh")["status"] == "proposed"

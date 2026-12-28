@@ -19,7 +19,7 @@ def add_command(sub):
     decide = ops.add_parser("decide", help="Record the reviewer's decision and reason")
     decide.add_argument("--outcome", required=True, choices=("accept", "revise", "reject"))
     decide.add_argument("--reason", required=True)
-    show = ops.add_parser("show", help="Reopen the proposal, measurements and decision")
+    show = ops.add_parser("show", help="Reopen the review and check its evidence again")
     for command in (propose, assess, decide, show):
         command.add_argument("--cycle", type=Path, required=True, help="Local improvement record directory")
     for command in (assess, decide):
@@ -35,7 +35,7 @@ def execute(args):
         elif args.improvement_step == "decide":
             record = improvement.update(args.cycle, args.checkpoint, decision=args.outcome, reason=args.reason)
         else:
-            record = improvement.inspect(args.cycle)
+            record = improvement.reopen(args.cycle)
     except (OSError, ValueError, TypeError, KeyError) as exc:
         detail = str(exc)
         if args.improvement_step == "show":

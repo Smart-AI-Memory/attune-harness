@@ -1530,23 +1530,39 @@ release uses its own workflow.
    path, return to the folder where you ran that command first. The same
    name in another folder can open a different review.
 
-   If the original folders are missing, restore the unchanged cycle and its
-   captured Test folders from a trusted backup to their recorded paths. Stop
-   if restoring would overwrite existing work. If you only have an exported
-   summary or cannot verify the restored evidence, leave the decision pending.
-   Use **`status`** separately on each Test before relying on its current result.
-
    Check the full `directory`, `proposal`, and `change` against your intended
    work. If you cannot confirm the folder or the review, stop before
    recording a decision.
 
+   **`improve show`** measures both captured runs again and reports the result
+   under `evidence`. Read it before you rely on the saved comparison:
+
+   - `confirmed: true` means that both runs still match the review.
+   - `confirmed: false` means that a run is missing or has changed. Read
+     `detail` under `baseline` or `candidate`, then follow `next_action`. The
+     saved `assessment` still describes the earlier comparison, so
+     `all_protected_checks_passed` can remain `true`.
+   - `unlisted_files` names files in a run's `inputs` folder that the capture
+     didn't record. They can change a rerun. Find out where they came from
+     before you decide.
+
+   To restore a missing cycle or captured Test folder, copy it unchanged from a
+   trusted backup to its recorded path. Stop if restoring would overwrite
+   existing work. If you only have an exported summary, leave the decision
+   pending.
+
+   Don't use **`status`** to check the original run. It compares a captured Test
+   with the current project, so it reports the original as `blocked` after you
+   prepare the candidate.
+
+   Harness 1.10.0 doesn't print `evidence`. With that version, check the byte
+   count and SHA-256 of each saved file against its `artifacts` entry.
+
    If `all_protected_checks_passed` is `false`, stop before recording
    `accept`. A lower failure count can include a newly failing check.
-   Compare the failed test IDs in the two saved `stdout.txt` artifacts.
-   Resolve each artifact path from its `baseline.directory` or
-   `candidate.directory`, and check its byte count and SHA-256 against
-   the corresponding `artifacts` entry before relying on it. Keep both
-   captured Test directories unchanged.
+   Compare the failed test IDs in the two saved `stdout.txt` artifacts, in the
+   `baseline.directory` and `candidate.directory` folders. Keep both captured
+   Test directories unchanged.
    If the saved output omits failed test IDs, leave the decision pending.
    Identify the pytest option that hides failed test IDs. In a disposable
    checkout, change only that reporting option. For example, replace `-rN`
