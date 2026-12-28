@@ -280,7 +280,17 @@ def test_dangling_symlink_at_recorded_deletion_is_refused(project, tmp_path, cap
     removed_rel = "src/demo/removed.py"
     put(project, removed_rel, "OLD = 1\n")
     subprocess.run(["git", "add", removed_rel], cwd=project, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "Add file to delete"], cwd=project, check=True)
+    subprocess.run(
+        [
+            "git",
+            "-c", "user.name=Test",
+            "-c", "user.email=test@example.com",
+            "-c", "commit.gpgsign=false",
+            "commit", "-q", "-m", "Add file to delete",
+        ],
+        cwd=project,
+        check=True,
+    )
     (project / removed_rel).unlink()
 
     baseline = capture(project, tmp_path / "baseline", 4)
