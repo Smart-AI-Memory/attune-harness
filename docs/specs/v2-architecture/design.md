@@ -36,7 +36,7 @@ src/attune_harness/
     memory_index.py           # MemoryIndex protocol (file scan default; optional SQLite FTS5 seam)
   workflows/                  # Layer 4: independent vertical workflow profiles
     work/                     # plan, build, fix, test, improve
-    review/                   # evidence review, grounded/passage review, consult
+    review/                   # evidence review, grounded text/source helpers, consult
     spec/                     # Spec workspace, intake, tasks, state, presenter, handoff
     memory/                   # local reader, saved, saved_windows, scratch (file-only), serving
   surfaces/                   # Layer 5: thin host interfaces
@@ -92,7 +92,7 @@ generic `kernel.store.ProjectionStore(base_store, field, budget_key)`. Enforce
 closed, and ensure cleanup handlers in `finally` blocks never mask root
 `PersistenceError` diagnostics.
 
-### 3. Effects v2: Git-aware verification, linked worktrees, and `.gitignore` guard (mitigating `W2`)
+### 3. Effects v2: Git-aware verification, linked worktrees, and fail-closed import isolation (mitigating `W2` and #544 lessons)
 
 Current [`src/attune_harness/repair.py`](../../../src/attune_harness/repair.py#L91-L118)
 and [`src/attune_harness/effect_limits.py`](../../../src/attune_harness/effect_limits.py#L1-L3)
@@ -101,8 +101,17 @@ hash every entry in a checkout—including `.git/objects` and `.git/pack`—up t
 worktrees. However, relying only on `git status` with `--exclude-standard` would
 leave a blind spot for `.gitignore`d Python or test-configuration files.
 
+PR #544 (`_pytest_imports.py`) also demonstrated a structural limit of
+in-process import-hook heuristics: trying to prove negative import-origin
+properties inside a shared Python process requires chasing an unbounded set of
+frame-stack and cache edge cases (wildcard imports, relative `__import__`,
+`ThreadPoolExecutor` workers dropping caller frames, `functools.partial` /
+`lru_cache` fixtures, failed imports evicted from `sys.modules`, and temporary
+`sys.path` mutations).
+
 `services/effects/` therefore implements a three-layer `effects-v2` model behind
-a unified POSIX + Windows `WorkspaceBackend` protocol:
+a unified POSIX + Windows `WorkspaceBackend` protocol, combining structural
+isolation with fail-closed origin rules:
 
 1. **Git control-plane hash:** Hash `.git/HEAD`, `index`, `config`,
    `packed-refs`, `refs/**`, and `hooks/**` (for linked worktrees, validate the
@@ -113,13 +122,17 @@ a unified POSIX + Windows `WorkspaceBackend` protocol:
    `git ls-files --stage -z` and
    `git status --porcelain=v2 -z --untracked-files=all`, plus non-following
    `dir_fd` / `CreateFileW` SHA-256 checks on every `allowed` and `protected`
-   file before and after every write and probe.
-3. **Ignored executable/config guard:** Snapshot paths and SHA-256 hashes of any
-   `.gitignore`d Python or test-configuration files (`*.py`, `*.pth`,
-   `conftest.py`, `pytest.ini`, `pyproject.toml`, `setup.cfg`) outside explicit
-   virtualenvs (`.venv/`), and run probes with `PYTHONSAFEPATH=1` (`-P`) paired
-   with module-origin verification (building on PR #544's `_pytest_imports.py`
-   approach) so ignored files cannot shadow imports.
+   file before and after every write and probe (including refusing dangling
+   symlinks at recorded deletions and propagating unreadable-directory errors,
+   preserving PR #545's invariants).
+3. **Ignored executable/config guard and fail-closed import isolation:**
+   Snapshot paths and SHA-256 hashes of any `.gitignore`d Python or
+   test-configuration files (`*.py`, `*.pth`, `conftest.py`, `pytest.ini`,
+   `pyproject.toml`, `setup.cfg`) outside explicit virtualenvs (`.venv/`), and
+   run probes with `PYTHONSAFEPATH=1` (`-P`) and process-level path isolation
+   paired with fail-closed module-origin checks (unattributable caller frames,
+   non-main threads, failed-import evictions, and dynamic original-checkout
+   roots block pass claims rather than exempting `startup_only`).
 
 Alongside whole-file JSON replies, `services/effects/patches.py` adds
 host-normalized hunk/patch replies keyed by host-assigned file identifiers so

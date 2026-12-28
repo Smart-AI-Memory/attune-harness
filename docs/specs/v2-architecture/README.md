@@ -44,9 +44,26 @@ removing structural drag accumulated during v1:
 | **D2.2** | **Anthropic native memory (`memory_native.py`)** | Drop [`src/attune_harness/memory_native.py`](../../../src/attune_harness/memory_native.py), the `memory-native` extra, and its separate Anthropic-SDK qualification split in v2.0. Any future model-proposed memory updates run over the unified Layer 3 `Transport`. |
 | **D2.3** | **Plan OAuth (`plan_*.py`)** | Move all nine `plan_*.py` modules and their `Authlib`, `joserfc`, `cryptography`, and `certifi` dependencies into an in-repo optional entry-point package (`packages/attune-harness-plan-oauth/`) behind Layer 3 `TransportProvider` and `FundingProvider` hooks, qualified by a path-filtered secondary CI wheel job. Quarantine as-is during Milestone 2; relax the exact CPython `3.12.2` lock and run separately authorized S6 live qualification in a post-refactor slice. |
 | **D3** | **Effects v2** | Replace full `.git/` recursive packfile hashing with a Git-aware control-plane, scoped working-tree, and ignored-executable/config verification profile (`effects-v2`) plus linked Git worktree support and module-origin checks so **`fix`** and **`build`** run cleanly on `attune-harness` itself and large repositories. Add host-normalized patch/hunk replies alongside whole-file mode. |
-| **D4** | **Browser GUI** | Remove unreachable [`src/attune_harness/gui_build.py`](../../../src/attune_harness/gui_build.py) and `_development_profile()`. Keep the local companion focused on forms and read-only inspection until the unified `ExecutionKernel` and `ViewModel` land. |
+| **D4** | **Browser GUI & unreachable Ollama reviewer** | Remove unreachable [`src/attune_harness/gui_build.py`](../../../src/attune_harness/gui_build.py) (done in M1.1 / PR #547) and keep the local companion focused on forms and read-only inspection until the unified `ExecutionKernel` and `ViewModel` land. Align with `trustworthy-evidence` `T4` to remove the unreachable local Ollama reviewer (`ollama.py`, `ollama_review.py`, `llama_tokens.py`, `passage_review.py`), `tiktoken`, and `requirements-tokens.lock` while keeping `grounded_review.py` text/source helpers intact. |
 | **D5** | **Memory, Redis, MCP, and SQLite** | 1. Remove unfinished `memory_hydration_*` writer groundwork after salvaging [`src/attune_harness/memory_hydration_secrets.py`](../../../src/attune_harness/memory_hydration_secrets.py)'s secrets-only mode, span-scoped placeholder exemptions, and cycle-safe nested walker into shared Layer 1 `core/secrets.py` (keeping PII scrubbing opt-in).<br>2. Run a 1-week Redis-free local trial of **`memory serve`** across daily sessions (measuring hook latency, recall sufficiency, and writer independence), then remove Redis memory (`memory_redis.py`, `memory_saved_index.py`, Redis scratch, and the `redis` extra) in v2.0.<br>3. Add a local `stdio` **`mcp serve --memory`** profile under the unified MCP server and rely on private Git sync for cross-machine portability (no internet-facing HTTP/auth MCP server in core).<br>4. Defer SQLite FTS5 through Milestones 1–2; define a Layer 3 `MemoryIndex` seam so a rebuildable local `.gitignore`d SQLite FTS5 index (Option C1) can plug in later only if measured scan latency or ranking requires it. |
 | **CLI** | **v2.0 verb consolidation** | Preserve every capability, JSON envelope, and exit-code contract while consolidating duplicate lifecycle verbs (34 top-level verbs to ~20 coherent commands, retaining **`roundtable`** as a thin alias to **`consult`** `--mode roundtable` and enforcing a zero-stale-verb CI gate on docs/skills/training). |
+
+## Trust-before-restructure gate and reconciliation with `trustworthy-evidence`
+
+Establishing trust in `v1.10.x` evidence takes precedence over accelerating
+structural module moves: a cleaner `v2.0` layout has no value if verification
+can still report a false pass. This specification therefore reconciles the
+in-flight `v1.10.1` trust repairs (PR #545 and PR #544) and the four tasks
+drafted in `docs/specs/trustworthy-evidence/tasks.md` (bundled in PR #545) into
+one unified roadmap:
+
+| Item | Origin | Disposition in unified roadmap |
+| --- | --- | --- |
+| **Wrong-copy pytest pass blocking** | PR #544 (`_pytest_imports.py`, `test_execution.py`) | **Pre-Milestone 1 (`v1.10.1` baseline):** closes in-process wrong-copy, worker-thread, caught-exception, and dynamic-root false passes; structural lessons fold into `M1.4` (`Effects v2` process isolation + fail-closed ambiguity). |
+| **`T1`: `improve show` lost-evidence check** | PR #545 (`docs/specs/trustworthy-evidence/tasks.md`) | **Pre-Milestone 1 (`v1.10.1` baseline):** re-measures captured runs, propagates unreadable-directory scan errors, and refuses dangling symlinks at recorded deletions. |
+| **`T2`: `improve` refusal tests & golden envelopes** | `trustworthy-evidence` `T2` (tests/docs only) | **Milestone 1 (`M1.1b`):** standalone zero-`src/` verification PR adding mutation-verified refusal coverage and `improve` golden envelopes before module moves begin. |
+| **`T3`: Archive finished saved-store experiment** | `trustworthy-evidence` `T3` | **Milestone 1 (`M1.1c`):** moves the finished experiment (9 workflows, 13 tests, 10 fixtures) to `experiments/platform/saved_store_t2/` early so lockfile updates no longer break retired proofs; supersedes deferring that cleanup to `M3.3`. |
+| **`T4`: Remove Ollama reviewer and `tiktoken`** | `trustworthy-evidence` `T4` (aligned with **D4**) | **Milestone 1 (`M1.2` or standalone after `T3`):** removes dead Ollama modules, `tiktoken`, and `requirements-tokens.lock` while leaving `grounded_review.py` helpers intact. |
 
 ## Before and after target profile
 
@@ -54,11 +71,11 @@ removing structural drag accumulated during v1:
 | --- | --- | --- |
 | Package layout | 135 flat `.py` files in `src/attune_harness/` | 5 strictly acyclic layers (`core`, `kernel`, `services`, `workflows`, `surfaces`) |
 | Import cycles | 47-module strongly connected component (484 deferred imports) | 0 cycles (<50 lazy imports, enforced in CI) |
-| Base dependencies | Exact `==` pins including `cryptography` and `certifi` | Lean base with compatible ranges; exact lockfiles retained for CI qualification |
+| Base dependencies | Exact `==` pins including `cryptography`, `certifi`, and `tiktoken` | Lean base with compatible ranges; exact lockfiles retained for CI qualification |
 | Effect snapshots | 16 MiB / 2,048 entries including `.git/` (blocks self-dogfooding) | Git-aware `effects-v2` + ignored-file Python/config guard + linked Git worktrees |
 | Memory runtime | Local files + read-only Redis + hydration groundwork + Anthropic SDK | 100% zero-daemon local files + `stdio` MCP memory + Git sync + `MemoryIndex` seam |
 | Top-level CLI surface | 34 verbs / 300 options / 3 duplicate lifecycle families | ~20 coherent verbs (retaining **`roundtable`** alias) with zero-stale-verb check |
-| Active CI workflows | 18 workflows (including 10 historical Windows probes) | ~6 active operational workflows + path-filtered `plan-oauth` wheel job |
+| Active CI workflows | 18 workflows (including 9 finished saved-store probes) | ~6 active operational workflows + path-filtered `plan-oauth` wheel job |
 
 ## Compatibility and deprecation discipline
 
