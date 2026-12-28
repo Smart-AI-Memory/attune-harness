@@ -10,6 +10,7 @@ from pathlib import Path
 import runpy
 import sys
 import tempfile
+import threading
 from types import FunctionType, MethodType, ModuleType
 
 
@@ -19,8 +20,12 @@ class ImportObserver:
     def __init__(self, root, options):
         self.root = root
         self.prefix = os.path.normcase(str(root) + os.sep)
+        self.main_thread = threading.current_thread()
+        self._lock = threading.Lock()
         self.roots = set()
         self.seen_paths = set()
+        self.startup_paths = set()
+        self.external_roots = set()
         self.project_files = {}
         self.startup = {}
         self.requested = set()
@@ -35,7 +40,12 @@ class ImportObserver:
     def pytest_addoption(self, parser):
         # Replayed at programmatic registration, after pytest loads its actual
         # defaults but before it processes project addopts, -p and conftests.
-        self.startup.update(sys.modules)
+        with self._lock:
+            self.startup.update(sys.modules)
+            self.startup_paths.update(
+                os.path.normcase(os.path.abspath(entry))
+                for entry in sys.path if isinstance(entry, str)
+            )
 
     def pytest_plugin_registered(self, plugin, manager):
         if isinstance(plugin, ModuleType) and not plugin.__name__.startswith("_pytest."):
@@ -78,15 +88,17 @@ class ImportObserver:
 
     def activate(self, module):
         # Pytest can discover a plugin only after its module body has run.
-        self.requested.update(self.imports(module, sys.modules.get(module)))
-        self.requested.update(self.loading.pop(module, ()))
+        with self._lock:
+            self.requested.update(self.imports(module, sys.modules.get(module)))
+            self.requested.update(self.loading.pop(module, ()))
 
     def pytest_load_initial_conftests(self, early_config):
         import pytest
 
         for entry in early_config.getini("pythonpath"):
             path = Path(entry).resolve()
-            self.roots.add(path)
+            with self._lock:
+                self.roots.add(path)
             if not path.is_relative_to(self.root):
                 raise pytest.UsageError("Configured pythonpath outside captured inputs")
 
@@ -96,22 +108,30 @@ class ImportObserver:
     def observe_roots(self):
         # A test can restore sys.path before teardown. Retain paths at import
         # time, resolving relative entries against the then-current directory.
-        for entry in sys.path:
-            if not isinstance(entry, str) or entry in self.seen_paths:
-                continue
-            if os.path.isabs(entry):
-                self.seen_paths.add(entry)
-            path = Path(os.path.abspath(entry))
-            if path.is_relative_to(self.root):
-                self.roots.add(path)
+        entries = list(sys.path)
+        with self._lock:
+            for entry in entries:
+                if not isinstance(entry, str) or entry in self.seen_paths:
+                    continue
+                if os.path.isabs(entry):
+                    self.seen_paths.add(entry)
+                abs_entry = os.path.abspath(entry)
+                path = Path(abs_entry)
+                if path.is_relative_to(self.root):
+                    self.roots.add(path)
+                elif self.startup_paths and os.path.normcase(abs_entry) not in self.startup_paths:
+                    self.external_roots.add(path.resolve())
 
-    def attribute(self, frame, name, imported, fromlist=()):
-        # Helpers and dynamic code may have no captured filename of their own.
+    def _caller_context(self, frame):
+        # Worker threads (for example ThreadPoolExecutor) drop the captured
+        # caller frame; fail closed by attributing non-main-thread imports.
+        if threading.current_thread() is not self.main_thread:
+            return True, set()
         pending = set()
         while frame is not None:
             module = frame.f_globals.get("__name__")
             if module in self.plugins or frame.f_code in self.callbacks:
-                break
+                return True, pending
             # Only third-party plugin bodies need delayed attribution.
             # Pytest registers the observer before loading configured plugins.
             if (
@@ -126,18 +146,57 @@ class ImportObserver:
             if isinstance(filename, str) and filename and not filename.startswith("<"):
                 # runpy can preserve a filename relative to the execution cwd.
                 path = os.path.abspath(filename) if not os.path.isabs(filename) else filename
-                if path not in self.project_files:
-                    self.project_files[path] = os.path.normcase(os.path.normpath(path)).startswith(self.prefix)
-                if self.project_files[path]:
-                    break
+                in_project = self.project_files.get(path)
+                if in_project is None:
+                    in_project = os.path.normcase(os.path.normpath(path)).startswith(self.prefix)
+                    self.project_files[path] = in_project
+                if in_project:
+                    return True, pending
             frame = frame.f_back
-        if frame is None and not pending:
+        return False, pending
+
+    def _record_origins(self, attributed, pending, origins):
+        if not origins:
             return
-        origins = self.imports(name, imported, fromlist)
-        if frame is not None:
-            self.requested.update(origins)
-        for candidate in pending:
-            self.loading.setdefault(candidate, set()).update(origins)
+        with self._lock:
+            if attributed:
+                self.requested.update(origins)
+            for candidate in pending:
+                self.loading.setdefault(candidate, set()).update(origins)
+
+    def attribute(self, frame, name, imported, fromlist=()):
+        # Helpers and dynamic code may have no captured filename of their own.
+        attributed, pending = self._caller_context(frame)
+        if not attributed and not pending:
+            return
+        self._record_origins(attributed, pending, self.imports(name, imported, fromlist))
+
+    def attribute_failed(self, frame, exc, name, fromlist=()):
+        """Retain origins executed before a failed import was evicted from sys.modules."""
+        attributed, pending = self._caller_context(frame)
+        if not attributed and not pending:
+            return
+        origins = set(self.imports(name, None, fromlist)) if name else set()
+        observer_file = Path(__file__).resolve()
+        tb = exc.__traceback__
+        while tb is not None:
+            f_globals = tb.tb_frame.f_globals
+            mod_name = f_globals.get("__name__")
+            mod_file = f_globals.get("__file__")
+            if (
+                isinstance(mod_name, str) and mod_name
+                and not mod_name.startswith(("_pytest.", "importlib", "_frozen_importlib"))
+                and isinstance(mod_file, str) and mod_file and not mod_file.startswith("<")
+            ):
+                resolved = Path(mod_file).resolve()
+                if resolved != observer_file:
+                    origins.add((mod_name, resolved))
+                    origins.update(self.imports(mod_name, None))
+            tb = tb.tb_next
+        filename = getattr(exc, "filename", None)
+        if name and isinstance(filename, str) and filename and not filename.startswith("<"):
+            origins.add((name, Path(filename).resolve()))
+        self._record_origins(attributed, pending, origins)
 
     @staticmethod
     def imports(name, module, fromlist=()):
@@ -191,7 +250,19 @@ class ImportObserver:
             def observe(name, globals=None, locals=None, fromlist=(), level=0):
                 # A captured module may run while pytest itself is importing.
                 self.observe_roots()
-                module = load(name, globals, locals, fromlist, level)
+                try:
+                    module = load(name, globals, locals, fromlist, level)
+                except BaseException as exc:
+                    caller = sys._getframe(1)
+                    target = name
+                    if level:
+                        package = globals.get("__package__") if isinstance(globals, dict) else None
+                        try:
+                            target = resolve_name("." * level + name, package)
+                        except (TypeError, ValueError):
+                            target = name
+                    self.attribute_failed(caller, exc, target, fromlist)
+                    raise
                 caller = sys._getframe(1)
                 if name == "pytest" and caller.f_code is worker.__code__:
                     # Keep the worker's import order and add our plugin only to
@@ -222,7 +293,15 @@ class ImportObserver:
 
         def dynamic(name, package=None):
             self.observe_roots()
-            module = import_module(name, package)
+            try:
+                module = import_module(name, package)
+            except BaseException as exc:
+                try:
+                    target = resolve_name(name, package)
+                except (TypeError, ValueError):
+                    target = name
+                self.attribute_failed(sys._getframe(1), exc, target)
+                raise
             self.attribute(sys._getframe(1), resolve_name(name, package), module)
             return module
 
@@ -237,21 +316,27 @@ class ImportObserver:
             importlib.import_module = import_module
 
     def annotate(self, data):
+        with self._lock:
+            roots = set(self.roots)
+            external_roots = set(self.external_roots)
+            requested = set(self.requested)
+            startup = dict(self.startup)
         data["import_roots"] = sorted(
             (path.relative_to(self.root) if path.is_relative_to(self.root) else path).as_posix()
-            for path in self.roots if path != self.root
+            for path in roots if path != self.root
         )
+        data["external_roots"] = sorted(str(path) for path in external_roots)
         # The original worker reports the final cache. Retain only the
         # additional paths that would otherwise be lost during teardown.
         earlier = {}
-        for name, path in sorted(self.requested):
+        for name, path in sorted(requested):
             if name not in data["module_origins"] or Path(data["module_origins"][name]) != path:
                 earlier.setdefault(name, []).append(str(path))
         data["earlier_origins"] = earlier
         data["startup_only"] = sorted(
             name for name, origin in data["module_origins"].items()
-            if name in self.startup and (name, Path(origin)) not in self.requested
-            and sys.modules.get(name) is self.startup[name]
+            if name in startup and (name, Path(origin)) not in requested
+            and sys.modules.get(name) is startup[name]
             and not Path(origin).is_relative_to(self.root)
         )
 

@@ -115,9 +115,12 @@ def _import_summary(request: dict, copied: Path, report: dict) -> str:
         paths = report.get("import_roots")
         unused = report.get("startup_only")
         earlier = report.get("earlier_origins")
+        external = report.get("external_roots", [])
         if (
             not isinstance(paths, list)
             or not all(isinstance(p, str) for p in paths)
+            or not isinstance(external, list)
+            or not all(isinstance(p, str) for p in external)
             or not isinstance(unused, list)
             or not all(isinstance(n, str) and n in origins for n in unused)
             or not isinstance(earlier, dict)
@@ -130,6 +133,13 @@ def _import_summary(request: dict, copied: Path, report: dict) -> str:
         if any(Path(p).is_absolute() for p in paths):
             raise ValueError("Configured pytest pythonpath outside captured inputs")
         roots.update(Path(relative_path(p)) for p in paths)
+        original_root = request["snapshot"].get("root")
+        for entry in external:
+            ext_path = _origin_path(entry)
+            if original_root and ext_path.is_relative_to(Path(original_root)):
+                rel = ext_path.relative_to(Path(original_root))
+                if rel != Path("."):
+                    roots.add(rel)
         startup.update(unused)
     candidates = {}
     captured = set()

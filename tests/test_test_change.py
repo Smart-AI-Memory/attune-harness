@@ -1051,3 +1051,108 @@ def test_import_origin_nested_conftest(import_project):
     put(project, "tests/test_logic.py", "def test_ok(): assert True\n")
     report = check_worker(project, "conftest.py", "1 ambiguous")
     assert report["module_origins"]["conftest"] == str((project / "tests/conftest.py").resolve())
+
+
+def test_import_origin_thread_pool_executor(import_project):
+    project = import_project
+    source = "json.py"
+    put(project, source, "value = 42\n")
+    put(
+        project,
+        "tests/test_logic.py",
+        "from concurrent.futures import ThreadPoolExecutor\n"
+        "import importlib\n"
+        "def test_ok():\n"
+        "    with ThreadPoolExecutor(max_workers=1) as pool:\n"
+        "        mod = pool.submit(importlib.import_module, 'json').result()\n"
+        "    assert mod.loads('42') == 42\n",
+    )
+    report = check_worker(project, source, "blocked")
+    assert "json" not in report["startup_only"]
+
+
+@pytest.mark.parametrize("api", ["statement", "builtins", "importlib", "import_module"])
+def test_import_origin_caught_exception_during_installed_import(
+    import_project, origin_environment, api
+):
+    project = import_project
+    interpreter, packages = origin_environment
+    source = "src/origin_demo/logic.py"
+    put(packages, "origin_demo/__init__.py", "")
+    put(packages, "origin_demo/logic.py", "raise RuntimeError('installed copy exploded')\n")
+    put(project, source, "value = 42\n")
+    load_stmt = {
+        "statement": "import origin_demo.logic",
+        "builtins": "__import__('origin_demo.logic')",
+        "importlib": "import importlib; importlib.__import__('origin_demo.logic')",
+        "import_module": "import importlib; importlib.import_module('origin_demo.logic')",
+    }[api]
+    put(
+        project,
+        "tests/test_logic.py",
+        "def test_ok():\n"
+        "    try:\n"
+        f"        {load_stmt}\n"
+        "    except RuntimeError:\n"
+        "        pass\n",
+    )
+    report = check_worker(project, source, "blocked", interpreter=interpreter)
+    assert "origin_demo.logic" not in report["module_origins"]
+    assert report["earlier_origins"]["origin_demo.logic"] == [
+        str((packages / "origin_demo/logic.py").resolve())
+    ]
+
+
+def test_import_origin_missing_optional_dependency_not_blocked(import_project):
+    project = import_project
+    source = "src/origin_demo/logic.py"
+    put(project, source, "value = 42\n")
+    put(
+        project,
+        "tests/test_logic.py",
+        "def test_ok():\n"
+        "    try:\n"
+        "        import definitely_missing_optional_dep_xyz\n"
+        "    except ModuleNotFoundError:\n"
+        "        pass\n"
+        "    assert True\n",
+    )
+    report = check_worker(project, source, "1 not observed")
+    assert "definitely_missing_optional_dep_xyz" not in report["earlier_origins"]
+
+
+def test_import_origin_dynamic_original_checkout_root_shadowed_by_installed(
+    project, tmp_path, origin_environment
+):
+    interpreter, packages = origin_environment
+    source = "lib/origin_probe/logic.py"
+    put(packages, "origin_probe/__init__.py", "")
+    put(packages, "origin_probe/logic.py", "value = 42\n")
+    put(project, source, "value = 1\n")
+    put(
+        project,
+        "tests/test_logic.py",
+        "import sys\n"
+        "def test_ok():\n"
+        f"    sys.path.insert(0, {str(project / 'lib')!r})\n"
+        "    try:\n"
+        "        from origin_probe.logic import value\n"
+        "        assert value == 42\n"
+        "    finally:\n"
+        "        sys.path.pop(0)\n",
+    )
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=interpreter
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    assert report["module_origins"]["origin_probe.logic"] == str(
+        (packages / "origin_probe/logic.py").resolve()
+    )
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        assert outcome(task) == "blocked"
+        assert source in task["presentation"]["current_result"]["detail"]
+
