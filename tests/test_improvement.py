@@ -239,3 +239,68 @@ def test_the_next_step_for_lost_evidence_works(assessed, tmp_path, capsys):
     proposal = ("propose", "--baseline", runs["baseline"], "--change", SOURCE, "--proposal", "Try again")
     command(capsys, *proposal, "--cycle", tmp_path / "linked", "--previous", cycle, code=2)
     assert command(capsys, *proposal, "--cycle", tmp_path / "fresh")["status"] == "proposed"
+
+
+def test_show_reports_scan_error_from_unreadable_directory(assessed, capsys, monkeypatch):
+    cycle, runs, _ = assessed
+
+    def failing_walk(_root, *, followlinks=False, onerror=None):
+        assert followlinks is False and onerror is not None
+        onerror(PermissionError("unreadable inputs subdir"))
+        return iter(())
+
+    monkeypatch.setattr(improvement.os, "walk", failing_walk)
+    evidence = command(capsys, "show", "--cycle", cycle)["evidence"]
+    assert evidence["confirmed"] is False
+    assert evidence["candidate"]["confirmed"] is False
+    assert "unreadable inputs subdir" in evidence["candidate"]["detail"]
+
+
+@pytest.mark.skipif(os.name != "posix" or os.geteuid() == 0, reason="POSIX non-root directory permission test")
+def test_show_reports_real_unreadable_subdir_inside_inputs(assessed, capsys):
+    cycle, runs, _ = assessed
+    hidden = runs["candidate"] / "inputs" / "unreadable_dir"
+    hidden.mkdir()
+    (hidden / "conftest.py").write_text("collect_ignore = []\n")
+    hidden.chmod(0o000)
+    try:
+        evidence = command(capsys, "show", "--cycle", cycle)["evidence"]
+        assert evidence["confirmed"] is False
+        assert evidence["candidate"]["confirmed"] is False
+        assert evidence["baseline"]["confirmed"] is True
+    finally:
+        hidden.chmod(0o700)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="Creating a dangling symlink needs a separate Windows privilege")
+def test_dangling_symlink_at_recorded_deletion_is_refused(project, tmp_path, capsys):
+    import subprocess
+    from attune_harness.test_scope import check_copy
+
+    removed_rel = "src/demo/removed.py"
+    put(project, removed_rel, "OLD = 1\n")
+    subprocess.run(["git", "add", removed_rel], cwd=project, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "Add file to delete"], cwd=project, check=True)
+    (project / removed_rel).unlink()
+
+    baseline = capture(project, tmp_path / "baseline", 4)
+    cycle = tmp_path / "cycle"
+    opened = improvement.propose(cycle, baseline, [SOURCE], "Fix the answer")
+    candidate = capture(project, tmp_path / "candidate", 42)
+    improvement.update(cycle, opened["checkpoint_digest"], candidate=candidate)
+
+    inputs = candidate / "inputs"
+    dangling = inputs / removed_rel
+    dangling.symlink_to(tmp_path / "missing-target")
+
+    recorded = improvement.read_task(candidate, for_inspection=True)["request"]["snapshot"]["files"]
+    assert recorded[removed_rel] is None
+    assert improvement._unlisted(inputs, recorded) == [removed_rel]
+    with pytest.raises(ValueError, match="Deleted input reappeared"):
+        check_copy({"files": {removed_rel: None}}, inputs)
+
+    evidence = command(capsys, "show", "--cycle", cycle)["evidence"]
+    assert evidence["confirmed"] is False
+    assert evidence["candidate"]["confirmed"] is False
+    assert "Deleted input reappeared" in evidence["candidate"]["detail"]
+

@@ -281,7 +281,7 @@ def check_copy(snapshot: dict, destination: Path) -> None:
     for name, info in snapshot["files"].items():
         path = destination / relative_path(name)
         if info is None:
-            if path.exists():
+            if path.is_symlink() or path.exists():
                 raise ValueError(f"Deleted input reappeared in execution tree: {name}")
         elif file_hash(path) != info["sha256"]:
             raise ValueError(f"Execution input changed: {name}")

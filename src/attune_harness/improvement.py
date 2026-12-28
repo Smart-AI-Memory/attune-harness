@@ -1,5 +1,6 @@
 """Review an explicit proposal against two local captured pytest runs."""
 
+import os
 from pathlib import Path, PurePosixPath
 
 from .review_contract import bounded_text, digest, fields
@@ -89,8 +90,20 @@ def inspect(directory):
 
 def _unlisted(copied, recorded):
     """Paths in a run's inputs that its capture never recorded. A link counts, even one to a folder."""
-    entries = (path for path in copied.rglob("*") if path.is_symlink() or not path.is_dir())
-    return sorted({path.relative_to(copied).as_posix() for path in entries} - set(recorded))
+    def fail(error):
+        raise error
+
+    present = {name for name, info in recorded.items() if info is not None}
+    found = set()
+    for root, dirs, files in os.walk(copied, followlinks=False, onerror=fail):
+        base = Path(root)
+        for name in dirs:
+            entry = base / name
+            if entry.is_symlink():
+                found.add(entry.relative_to(copied).as_posix())
+        for name in files:
+            found.add((base / name).relative_to(copied).as_posix())
+    return sorted(found - present)
 
 
 def _current_evidence(saved, change):
