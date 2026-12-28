@@ -18,6 +18,10 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 
 ## Project and technical references
 
+- [Harness v2.0 target architecture specification](specs/v2-architecture/README.md): Draft specification recording approved architectural decisions (D1–D5, A–C, W1–W5) and target profile
+- [Harness v2.0 architecture design](specs/v2-architecture/design.md): Five-layer acyclic topology, Effects v2 with ignored-file guard, plugin packaging seams, unified CLI map, and CI fitness tests
+- [Harness v2.0 migration tasks](specs/v2-architecture/tasks.md): Ordered 11-PR / 3-Milestone strangler-fig sequence and 1-week local memory trial
+
 - [Harness 1.10.0 release notes](release-notes-1.10.0.md)
 - [Harness 1.10.0 readiness record](release-readiness-1.10.0.md)
 - [Harness 1.9.0 release notes](release-notes-1.9.0.md)
