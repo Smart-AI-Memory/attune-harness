@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Check the captured runs again when you reopen a review with **`improve show`**.
+  A new `evidence` block names a run that is missing or has changed, lists files
+  that the capture didn't record, and suggests the next step. In 1.10.0, `show`
+  could repeat a saved pass after its test report was deleted. Existing output
+  keys, exit codes and saved records stay the same. See
+  [Review a measured improvement](docs/cli-guide.md#review-a-measured-improvement).
+
 ## 1.10.0
 
 Requires Python 3.12 or later. See the [release notes](docs/release-notes-1.10.0.md)

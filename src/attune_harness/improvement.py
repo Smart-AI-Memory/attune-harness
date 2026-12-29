@@ -1,5 +1,6 @@
 """Review an explicit proposal against two local captured pytest runs."""
 
+import os
 from pathlib import Path, PurePosixPath
 
 from .review_contract import bounded_text, digest, fields
@@ -8,6 +9,8 @@ from .task_contract import read_task, safe_storage
 from .test_change import PROFILE
 from .test_execution import observe, validate_artifacts
 from .test_scope import check_copy, relative_path
+
+LISTED = 20  # How many unlisted paths to print. unlisted_count is always complete.
 
 
 def _measurement(directory, change):
@@ -83,6 +86,68 @@ def inspect(directory):
     if record["status"] != expected:
         raise ValueError("The retained improvement stage disagrees with the decision")
     return record
+
+
+def _unlisted(copied, recorded):
+    """Paths in a run's inputs that its capture never recorded. A link or junction counts without traversal."""
+    def fail(error):
+        raise error
+
+    if copied.is_symlink() or copied.is_junction():
+        raise ValueError(f"Execution input tree cannot be a symlink or junction: {copied}")
+
+    present = {name for name, info in recorded.items() if info is not None}
+    found = set()
+    for root, dirs, files in os.walk(copied, followlinks=False, onerror=fail):
+        base = Path(root)
+        keep = []
+        for name in dirs:
+            entry = base / name
+            if entry.is_symlink() or entry.is_junction():
+                found.add(entry.relative_to(copied).as_posix())
+            else:
+                keep.append(name)
+        dirs[:] = keep
+        for name in files:
+            found.add((base / name).relative_to(copied).as_posix())
+    return sorted(found - present)
+
+
+def _current_evidence(saved, change):
+    """Measure one captured run again and report whether it still supports the saved comparison.
+
+    Lost evidence is a result here, not a refusal: the reader has to see which run changed and why.
+    """
+    directory = Path(saved["directory"])
+    try:
+        current = _measurement(directory, change)
+        recorded = read_task(directory, for_inspection=True)["request"]["snapshot"]["files"]
+        unlisted = _unlisted(directory / "inputs", recorded)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        return {"confirmed": False, "detail": str(exc)}
+    if current != saved:
+        return {"confirmed": False, "detail": "This folder no longer holds the run that the review measured"}
+    return {"confirmed": True, "unlisted_files": unlisted[:LISTED], "unlisted_count": len(unlisted)}
+
+
+def reopen(directory):
+    """Read a cycle back: the saved record, plus what its evidence shows now. Writes nothing."""
+    record = inspect(directory)
+    runs = {side: _current_evidence(record[side], record["change"]) if record[side] else None
+            for side in ("baseline", "candidate")}
+    measured = [run for run in runs.values() if run]
+    confirmed = all(run["confirmed"] for run in measured)
+    next_action = None
+    if record["decision"] is not None:
+        if not confirmed:
+            next_action = ("Keep the recorded decision. To check its evidence again, "
+                           "restore the original files.")
+    elif not confirmed:
+        next_action = ("Restore the original files, then run attune-harness improve show again. "
+                       "If you cannot restore them, start a new cycle without --previous.")
+    elif any(run["unlisted_count"] for run in measured):
+        next_action = "Find out where the unlisted files came from before you decide."
+    return {**record, "evidence": {"confirmed": confirmed, **runs, "next_action": next_action}}
 
 
 def propose(directory, baseline, change, proposal, previous=None):
