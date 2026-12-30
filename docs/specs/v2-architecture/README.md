@@ -65,6 +65,41 @@ a maintenance release. Tasks T2 through T4 still require separate approval.
 | **`T3`: Archive finished saved-store experiment** | `trustworthy-evidence` `T3` | **Milestone 1 (`M1.1c`):** moves the finished experiment (9 workflows, 13 tests, 10 fixtures) to `experiments/platform/saved_store_t2/` early so lockfile updates no longer break retired proofs; supersedes deferring that cleanup to `M3.3`. |
 | **`T4`: Remove Ollama reviewer and `tiktoken`** | `trustworthy-evidence` `T4` (aligned with **D4**) | **Milestone 1 (`M1.2` or standalone after `T3`):** removes dead Ollama modules, `tiktoken`, and `requirements-tokens.lock` while leaving `grounded_review.py` helpers intact. |
 
+## Walk the local memory trial
+
+Use the [local configuration example](../../cli-guide.md#serve-local-memory-to-a-session)
+in `memory.json`. Set the personal root to the canonical absolute path of a
+new local directory with one regular file, `quartz.md`, containing
+`Quartz inspection policy.` Leave Redis unconfigured and keep the worker
+enabled. Use a fresh directory outside the root for the JSON files. Run
+each command from there with the candidate installation.
+
+| Command | What the owner refuses | How to verify the handoff |
+| --- | --- | --- |
+| `attune-harness memory --config memory.json serve` | [Unauthorized or linked roots](../../../src/attune_harness/memory_reader.py#L86-L125), [invalid limits or reader](../../../src/attune_harness/memory_serving.py#L125-L142) and [ineligible sources](../../../src/attune_harness/memory_serving.py#L145-L174). | Use the single personal root and default limits. Require a file banner with source `notes:quartz.md` and a version. [A skipped hook also exits 0](../../../src/attune_harness/memory_cli.py#L165-L189). |
+| `attune-harness memory --config memory.json recall quartz --k 1` | [Invalid result bound](../../../src/attune_harness/memory_reader.py#L404-L406), [blank query or missing retrieval dependency](../../../src/attune_harness/memory_reader.py#L606-L618) and [invalid context budget](../../../src/attune_harness/memory_context.py#L42-L54). | Query the filename stem with the same configuration, the pinned retrieval package and default context budget. Require `available` and one match for the source and version above. Save only `items[0].handle` as JSON in `handle.json`. |
+| `attune-harness memory --config memory.json resolve handle.json` | [Foreign authority, changed identity or stale version](../../../src/attune_harness/memory_reader.py#L446-L480). | Pass the complete handle from the previous step with the same configuration and unchanged file. Check the full text. Change the temporary file and verify that the old handle now fails. |
+| `attune-harness memory --config saved.json saved save --request request.json` | [Missing store configuration](../../../src/attune_harness/memory_saved_cli.py#L36-L49), [unsafe root](../../../src/attune_harness/memory_saved.py#L198-L215), [invalid record](../../../src/attune_harness/memory_saved.py#L107-L129) or [request ID conflict](../../../src/attune_harness/memory_saved.py#L366-L384). | Check writer independence in a separate empty local store. Use the files below and verify that `record.revision` is `1`. |
+
+In `saved.json`, set `saved.root` to an absolute path to the new writable
+directory outside repository metadata, with no symbolic links. For example,
+replace the path in `{"saved":{"root":"/absolute/path/to/saved"}}`.
+Use the following `request.json` once in that empty store.
+
+```json
+{
+  "request_id": "quartz-trial-1",
+  "kind": "memory",
+  "scope": {"kind": "global"},
+  "title": "Quartz",
+  "content": "Quartz inspection policy.",
+  "source": {"author": "tester", "reference": "quartz.md"}
+}
+```
+
+This check exercises the command handoffs. Measure latency and recall
+separately over the [one-week trial](tasks.md#prerequisite-gate-2-1-week-redis-free-local-memory-trial).
+
 ## Before and after target profile
 
 | Dimension | Baseline (`v1.10.0`) | Target (`v2.0.0`) |

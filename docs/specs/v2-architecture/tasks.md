@@ -137,8 +137,9 @@ live.*
   - Move all nine `plan_*.py` modules and `Authlib`/`joserfc`/`cryptography`/
     `certifi` into the independent in-repo package with entry points; remove
     every `if adapter == 'openai-plan':` branch from core.
-  - Add the path-filtered secondary CI job building and verifying both wheels'
-    `RECORD` hashes without polluting core's base `qualify_platform.py` lane.
+  - Run the [plugin checks](design.md#4-unified-transports-and-in-repo-plan-oauth-packaging-mitigating-w4)
+    against the actual Milestone 2 core wheel. Verify that a transport-only
+    change selects the job and that the core check runs independently.
 - **M2.3 — Consolidate `services/views/`, `MemoryIndex` seam, and `workflows/`:**
   - Consolidate status and evidence rendering into one `ViewModel` shared by CLI
     and GUI, and introduce the 1-method `MemoryIndex` seam (file-scan default).

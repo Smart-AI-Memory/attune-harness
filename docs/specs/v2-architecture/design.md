@@ -151,17 +151,26 @@ Define `Transport`, `TransportProvider`, and `FundingProvider` protocols in
   `os.killpg` path in [`src/attune_harness/plan_oauth.py`](../../../src/attune_harness/plan_oauth.py#L48-L65).
 - Package `packages/attune-harness-plan-oauth/` as a standard independent Python
   distribution with its own `pyproject.toml`
-  (`dependencies = ["attune-harness>=2.0,<3.0", "Authlib==1.9.3", "joserfc==1.8.0", "cryptography==50.0.2", "certifi==2026.10.23"]`)
+  (`dependencies = ["attune-harness>=1.13.0.dev0,<2.0", "Authlib==1.9.3", "joserfc==1.8.0", "cryptography==50.0.2", "certifi==2026.10.23"]`)
   declaring `project.entry-points."attune_harness.transports"` and
   `project.entry-points."attune_harness.funding"`.
-- **Clean qualification isolation:** Core
-  [`scripts/qualify_platform.py`](../../../scripts/qualify_platform.py#L27-L50)
-  continues verifying `attune-harness` alone with zero `cryptography`,
-  `certifi`, or `Authlib` in base. A lightweight path-filtered secondary CI job
-  (triggered on `packages/attune-harness-plan-oauth/**` or
-  `services/transports/**`) installs both built wheels into a fresh venv,
-  verifies both wheels' `RECORD` hashes, and runs the offline `plan-oauth` test
-  suite.
+  Use this range for the transitional Milestone 2 plugin. The lower bound
+  admits the first 1.13 development wheel with the M2.1 entry points. For
+  development and release candidate builds of the v2 plugin, use
+  `attune-harness>=2.0.0.dev0,<3.0`. Qualify the final v2 wheel pair again
+  with `attune-harness>=2.0,<3.0` before release.
+- **Qualify the plugin separately.** Keep the
+  [core wheel check](../../../scripts/qualify_platform.py#L27-L50)
+  independent of the plugin. Select the plugin job for changes under
+  `packages/attune-harness-plan-oauth/**` or
+  `src/attune_harness/services/transports/**`, or to the core
+  `pyproject.toml`. Test the filter with a change to
+  `src/attune_harness/services/transports/registry.py` alone.
+  Build both wheels from the same revision. In a fresh environment, install
+  both by file path in one resolver run with the locked dependencies.
+  Run `python -m pip check`, check both installed versions against the wheel
+  metadata, verify both `RECORD` files and run the offline plugin tests.
+  Reject a missing entry point, an incompatible pair or a substituted core.
 
 ### 5. Local-first memory, shared secret scanning, and `stdio` MCP
 
