@@ -186,6 +186,43 @@ def test_native_evidence_has_one_invocation(case, monkeypatch):
     assert len(calls)==2
 
 
+def test_gui_inspects_historical_paused_and_accepted_assessments(case, tmp_path, monkeypatch):
+    import test_work_contract as contracts
+    from attune_harness.gui_decisions import Decisions
+    from test_task_recovery import legacy_verify_task
+
+    feature_root = tmp_path / 'feature'
+    feature_root.mkdir()
+    work = contracts.work.__wrapped__(feature_root, monkeypatch)
+    feature = contracts.make(work)
+    paused = legacy_verify_task(case, 'paused')
+    accepted_dir = tmp_path / 'accepted'
+    draft(case, directory=accepted_dir)
+    accepted = accept_task(accepted_dir, response(accepted_dir))
+
+    directories = [work[2]['directory'], case[2], accepted_dir]
+    records = [path / 'record.json' for path in directories]
+    before = [path.read_bytes() for path in records]
+    cards = Decisions(directories)
+    try:
+        for _ in range(2):
+            feature_card, paused_card, accepted_card = cards.inspect()
+            assert feature_card['saved_request']['task_id'] == feature['request']['task_id']
+            assert feature_card['heading'] == 'Draft saved — ready for review'
+            assert paused_card['heading'] == 'Paused assessment'
+            assert accepted_card['heading'] == 'Accepted assessment'
+            for card, task in ((paused_card, paused), (accepted_card, accepted)):
+                assert card['status'] == task['status']
+                assert card['label'] == f"Task ID: {task['request']['task_id']}"
+                assert card['available'] is False
+            assert [path.read_bytes() for path in records] == before
+    finally:
+        cards.close()
+    with pytest.raises(ValueError, match='Execution differs from accepted task identity/profile'):
+        read_task(case[2])
+    assert [path.read_bytes() for path in records] == before
+
+
 def test_completed_assessment_card_tracks_reused_directory(case):
     from attune_harness.gui_decisions import Decisions
 
