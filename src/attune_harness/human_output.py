@@ -15,6 +15,7 @@ import json
 import re
 import sys
 
+from .assessment_view import _markdown, _text
 from .command_environment import notice_texts
 
 VERBS = ('plan', 'build', 'review', 'fix', 'test', 'resume')
@@ -38,6 +39,13 @@ def _record_code(value):
 
 def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> str:
     """One envelope as Markdown. It never prints nothing, and it never invents an outcome."""
+    def prose(value):
+        return f'<span style="white-space:pre-wrap">{_markdown(value, technical=False)}</span>'
+
+    return _report(envelope, opened_record, record_code_spans, prose)
+
+
+def _report(envelope, opened_record, record_code_spans, prose):
     presentation = envelope.get('presentation') if isinstance(envelope.get('presentation'), dict) else {}
     text = presentation.get('markdown') or envelope.get('markdown')
     lines = [text.rstrip()] if isinstance(text, str) and text.strip() else []
@@ -60,11 +68,11 @@ def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> s
         lines += ['', _literal(envelope['inspection_note'])]
     if envelope.get('task_profile') == 'assessment-intake-v1' and envelope.get('status') == 'cancelled':
         execution = envelope.get('execution') or {}
-        cancellation = execution.get('recovery', {}).get('cancellation') or {}
+        recovery = execution.get('recovery') or {}
+        cancellation = recovery.get('cancellation') or {}
         reason = cancellation.get('reason')
         if isinstance(reason, str) and reason:
-            lines += ['', '**Cancellation reason**', '']
-            lines.extend('    ' + line for line in reason.splitlines())
+            lines += ['', '**Cancellation reason**', '', prose(reason)]
     error = envelope.get('error')
     for notice in notice_texts(envelope):
         lines += ['', notice]
@@ -90,7 +98,7 @@ def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> s
 def document(envelope: dict, *, opened_record=None) -> str:
     """The same text as a self-contained HTML page, for ``status --format html`` on any task."""
     from .task_view import _document
-    body = html.escape(markdown(envelope, opened_record=opened_record, record_code_spans=False))
+    body = html.escape(_report(envelope, opened_record, record_code_spans=False, prose=_text))
     return _document(f'<pre>{body}</pre>', title='Task status')
 
 
