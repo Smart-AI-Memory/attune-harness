@@ -906,7 +906,8 @@ def test_import_origin_wrapped_fixture(import_project, origin_environment, wrapp
         helper = "from functools import lru_cache\n@lru_cache(None)\ndef read():\n    "
         helper += load.replace("\n", "\n    ") + "\n"
     else:
-        helper = "class Reader:\n    __name__ = 'read'\n    def __call__(self):\n        "
+        # Pytest accepts callable fixtures even if they cannot be hashed.
+        helper = "class Reader:\n    __name__ = 'read'\n    __hash__ = None\n    def __call__(self):\n        "
         helper += load.replace("\n", "\n        ") + "\nread = Reader()\n"
     put(packages, "origin_demo/helper.py", helper)
     put(packages, "origin_demo/plugin.py",
@@ -1203,9 +1204,33 @@ def test_import_origin_caught_exceptions_and_dynamic_original_root(
     (checkout / "lib/origin_probe").mkdir(parents=True)
     (checkout / "lib/origin_probe/logic.py").write_text("value = 1\n", encoding="utf-8")
 
+    # Python loads editable .pth entries before the observer starts.
+    editable = "editable/origin_probe/installed.py"
+    put(checkout, editable, "value = 1\n")
+    put(project, editable, "value = 1\n")
+    put(packages, "editable.pth", str(checkout / "editable") + "\n")
+    put(packages, "origin_probe/installed.py", "value = 42\n")
+
     put(packages, "origin_probe/__init__.py", "")
     put(packages, "origin_probe/logic.py", "value = 42\n")
     put(packages, "origin_probe/bad_syntax.py", "def broken(:\n")
+    put(packages, "origin_probe/first.py", "value = 42\n")
+    for child in ("view", "iterator"):
+        put(packages, f"origin_probe/{child}.py", "value = 42\n")
+        put(project, f"src/origin_probe/{child}.py", "value = 1\n")
+    put(packages, "origin_probe/sub/overlap.py", "def broken(:\n")
+    put(project, "src/origin_probe/overlap.py", "value = 1\n")
+    put(packages, "origin_probe/sub/__init__.py", "")
+    put(packages, "origin_probe/sub/bad_nested.py", "def broken(:\n")
+    put(project, "src/origin_probe/sub/bad_nested.py", "value = 1\n")
+    put(packages, "origin_probe/bad_lazy.py", "def broken(:\n")
+    put(project, "src/origin_probe/bad_lazy.py", "value = 1\n")
+    put(packages, "origin_probe/bad_star.py", "def broken(:\n")
+    put(project, "src/origin_probe/bad_star.py", "value = 1\n")
+    put(packages, "origin_probe/bad_view.py", "def broken(:\n")
+    put(project, "src/origin_probe/bad_view.py", "value = 1\n")
+    put(packages, "origin_probe/broken.py", "raise RuntimeError('second import failed')\n")
+    put(project, "src/origin_probe/first.py", "value = 1\n")
     put(project, "lib/origin_probe/logic.py", "value = 1\n")
     put(project, "src/origin_probe/bad_syntax.py", "value = 1\n")
 
@@ -1239,6 +1264,9 @@ def test_import_origin_caught_exceptions_and_dynamic_original_root(
         "import sys",
         "def test_ok(direct_json):",
         "    assert direct_json.loads('42') == 42",
+        f"    assert {str(checkout / 'editable')!r} in sys.path",
+        "    from origin_probe.installed import value",
+        "    assert value == 42",
     ]
     for _, stmt in api_cases:
         lines.extend([
@@ -1253,9 +1281,52 @@ def test_import_origin_caught_exceptions_and_dynamic_original_root(
         "    except RuntimeError:",
         "        pass",
         "    try:",
+        "        from origin_probe import first, broken",
+        "    except RuntimeError:",
+        "        assert sys.modules.pop('origin_probe.first').value == 42",
+        "    else:",
+        "        raise AssertionError('the second import should fail')",
+        "    try:",
         "        from origin_probe import bad_syntax",
         "    except SyntaxError:",
         "        pass",
+        "    try:",
+        "        __import__('origin_probe', fromlist={'bad_view'})",
+        "    except SyntaxError:",
+        "        pass",
+        "    import origin_probe",
+        "    origin_probe.__all__ = {'bad_star': None}.keys()",
+        "    try:",
+        "        __import__('origin_probe', fromlist=iter(('*',)))",
+        "    except SyntaxError:",
+        "        pass",
+        "    finally:",
+        "        del origin_probe.__all__",
+        "    def lazy_exports(name):",
+        "        if name == '__all__':",
+        "            return [lazy_child]",
+        "        raise AttributeError(name)",
+        f"    origin_probe.__path__.append({str(packages / 'origin_probe/sub')!r})",
+        "    origin_probe.__getattr__ = lazy_exports",
+        "    try:",
+        "        for lazy_child in ('bad_lazy', 'sub.bad_nested', 'overlap'):",
+        "            try:",
+        "                __import__('origin_probe', fromlist=('*',))",
+        "            except SyntaxError:",
+        "                pass",
+        "            else:",
+        "                raise AssertionError('the syntax error should propagate')",
+        "    finally:",
+        "        del origin_probe.__getattr__",
+        "        origin_probe.__path__.pop()",
+        "    for name, names in [('view', {'view': None, 'broken': None}.keys()),",
+        "                        ('iterator', iter(('iterator', 'broken')))]:",
+        "        try:",
+        "            __import__('origin_probe', fromlist=names)",
+        "        except RuntimeError:",
+        "            assert sys.modules.pop('origin_probe.' + name).value == 42",
+        "        else:",
+        "            raise AssertionError('the second import should fail')",
         f"    sys.path.insert(0, {str(checkout / 'lib')!r})",
         "    try:",
         "        from origin_probe.logic import value",
@@ -1297,6 +1368,13 @@ def test_import_origin_caught_exceptions_and_dynamic_original_root(
         original_root=checkout,
     )
 
+    # A later child failed, but the first already ran before cache cleanup.
+    for child in ("first", "view", "iterator", "bad_view", "bad_star", "bad_lazy", "sub/bad_nested", "overlap"):
+        _verify_fresh_and_saved(
+            project, report, [f"src/origin_probe/{child}.py"], "blocked",
+            interpreter=interpreter, original_root=checkout,
+        )
+
     # Child-module SyntaxError from `from origin_probe import bad_syntax` must
     # attribute to origin_probe.bad_syntax, not its parent package origin_probe.
     bad_syntax_path = str((packages / "origin_probe/bad_syntax.py").resolve())
@@ -1326,6 +1404,13 @@ def test_import_origin_caught_exceptions_and_dynamic_original_root(
     assert report["module_origins"]["origin_probe.logic"] == str(
         (packages / "origin_probe/logic.py").resolve()
     )
+    assert report["module_origins"]["origin_probe.installed"] == str(
+        (packages / "origin_probe/installed.py").resolve()
+    )
+    assert str(checkout / "editable") in report["external_roots"]
+    _verify_fresh_and_saved(
+        project, report, [editable], "blocked", interpreter=interpreter, original_root=checkout
+    )
     assert str((checkout / "lib").resolve()) in report["external_roots"]
     _verify_fresh_and_saved(
         project,
@@ -1335,4 +1420,3 @@ def test_import_origin_caught_exceptions_and_dynamic_original_root(
         interpreter=interpreter,
         original_root=checkout,
     )
-

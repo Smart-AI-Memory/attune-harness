@@ -21,6 +21,22 @@ import threading
 from types import FunctionType, MethodType, ModuleType
 
 
+class _RequestedChildren:
+    """Record dynamic from-list entries only as the importer consumes them."""
+
+    def __init__(self, source):
+        self.source = source
+        self.names = []
+
+    def __bool__(self):
+        return bool(self.source)
+
+    def __iter__(self):
+        for name in self.source:
+            self.names.append(name)
+            yield name
+
+
 class ImportObserver:
     """Separate the worker and pytest defaults from project and plugin imports."""
 
@@ -31,10 +47,6 @@ class ImportObserver:
         self._lock = threading.Lock()
         self.roots = set()
         self.seen_paths = set()
-        self.startup_paths = {
-            os.path.normcase(str(Path(entry).resolve()))
-            for entry in sys.path if isinstance(entry, str)
-        }
         self.external_roots = set()
         self.project_files = {}
         self.startup = {}
@@ -85,7 +97,7 @@ class ImportObserver:
             if current is None or id(current) in seen:
                 continue
             seen.add(id(current))
-            if current in self._wrappers:
+            if any(current is wrapper for wrapper in self._wrappers):
                 direct = True
                 continue
             pending.append(getattr_static(current, "__wrapped__", None))
@@ -140,7 +152,9 @@ class ImportObserver:
                     self.roots.add(path)
                 elif resolved.is_relative_to(self.root):
                     self.roots.add(resolved)
-                elif os.path.normcase(str(resolved)) not in self.startup_paths:
+                else:
+                    # Editable installs can add a live checkout via .pth before
+                    # this observer starts. The host maps only checkout roots.
                     self.external_roots.add(resolved)
 
     def _caller_context(self, frame):
@@ -245,7 +259,7 @@ class ImportObserver:
         return False
 
     @classmethod
-    def _syntax_error_module(cls, name, fromlist, path):
+    def _syntax_error_modules(cls, name, fromlist, path):
         candidates = []
         if isinstance(fromlist, (tuple, list)):
             for item in fromlist:
@@ -256,6 +270,20 @@ class ImportObserver:
                         for key in exports:
                             if isinstance(key, str) and key:
                                 candidates.append(f"{name}.{key}")
+                    elif isinstance(pkg, ModuleType) and path.suffix.lower() in (".py", ".pyw"):
+                        # A lazy or exhausted __all__ cannot be replayed. Recover
+                        # the qualified child directly from a package search root.
+                        child = path.parent if path.stem.lower() == "__init__" else path.with_suffix("")
+                        for entry in vars(pkg).get("__path__") or ():
+                            if not isinstance(entry, str):
+                                continue
+                            root = Path(entry).resolve()
+                            if child.is_relative_to(root):
+                                parts = child.relative_to(root).parts
+                                if parts and all(part.isidentifier() for part in parts):
+                                    # More than one search root can contain the
+                                    # file. Keep every plausible qualified name.
+                                    yield ".".join((name, *parts))
                 elif isinstance(item, str) and item:
                     candidates.append(f"{name}.{item}")
         current = name
@@ -264,15 +292,17 @@ class ImportObserver:
             current = current.rpartition(".")[0]
         for candidate in candidates:
             if cls._path_matches_module(path, candidate):
-                return candidate
-        return None
+                yield candidate
+                return
 
     def attribute_failed(self, frame, exc, name, fromlist=()):
         """Retain origins executed before a failed import was evicted from sys.modules."""
         attributed, pending = self._caller_context(frame)
         if not attributed and not pending:
             return
-        origins = set(self.imports(name, None, fromlist)) if name else set()
+        # A multi-item import can load earlier children before a later one
+        # raises. Capture their exports before the caller clears the cache.
+        origins = self.imports(name, sys.modules.get(name), fromlist) if name else set()
         observer_file = Path(__file__).resolve()
         tb = exc.__traceback__
         while tb is not None:
@@ -299,8 +329,7 @@ class ImportObserver:
             and not exc.filename.startswith("<")
         ):
             resolved = Path(exc.filename).resolve()
-            failed_module = self._syntax_error_module(name, fromlist, resolved)
-            if failed_module:
+            for failed_module in self._syntax_error_modules(name, fromlist, resolved):
                 origins.add((failed_module, resolved))
                 origins.update(self.imports(failed_module, None))
         self._record_origins(attributed, pending, origins)
@@ -357,8 +386,14 @@ class ImportObserver:
             def observe(name, globals=None, locals=None, fromlist=(), level=0):
                 # A captured module may run while pytest itself is importing.
                 self.observe_roots()
+                # Preserve the truth value and lazy behavior of custom iterables.
+                # Replaying a generator after import would lose earlier children.
+                requested = fromlist
+                if fromlist is not None and type(fromlist) not in (tuple, list):
+                    requested = _RequestedChildren(fromlist)
+                    fromlist = requested.names
                 try:
-                    module = load(name, globals, locals, fromlist, level)
+                    module = load(name, globals, locals, requested, level)
                 except BaseException as exc:
                     caller = sys._getframe(1)
                     target = name

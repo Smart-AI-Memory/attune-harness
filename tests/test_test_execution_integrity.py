@@ -352,7 +352,9 @@ def test_import_origin_rechecked_before_saved_pass_is_used(project, tmp_path, mo
     draft = test_change.create_test_task(project, directory, scope=[source], interpreter=sys.executable)
     # A genuine v1 request runs the original worker without the import observer.
     del draft['request']['runner']['import_observer_sha256']
-    RunStore(directory, existing=True).save(draft)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(draft)
     test_change.accept_test_task(directory, draft['checkpoint_digest'])
     calls = count_dispatches(monkeypatch)
     execute_task(directory, max_operations=1 if paused else None)
@@ -371,7 +373,9 @@ def test_import_origin_rechecked_before_saved_pass_is_used(project, tmp_path, mo
     metadata.update(bytes=path.stat().st_size, sha256=test_execution.file_hash(path))
     if not paused:
         run['result'] = result
-    RunStore(directory, existing=True).save(task)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(task)
     before = [(directory / name).read_bytes() for name in ('record.json', 'pytest.json')]
     for action, code in [('status', 0), ('resume', 2)]:
         assert main([action, str(directory)]) == code
@@ -507,7 +511,9 @@ def test_import_origin_requires_the_bound_observer_on_resume(project, tmp_path, 
             del observer['sha256']
         else:
             result['artifacts'].remove(observer)
-        RunStore(directory, existing=True).save(task)
+        store = RunStore(directory, existing=True)
+        with store.lease():
+            store.save(task)
         before = checkpoint.read_bytes()
         assert outcome(inspect_task(directory)) == outcome(execute_task(directory)) == 'blocked'
         assert len(calls) == 1 and checkpoint.read_bytes() == before
