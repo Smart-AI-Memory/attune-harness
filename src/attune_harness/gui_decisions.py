@@ -115,13 +115,15 @@ class Decisions:
                     except (ValueError, OSError, UnresolvedOperation) as exc:
                         item["note"] = str(exc)
                 if (record["task_profile"] == ASSESSMENT_PROFILE
-                        and record["status"] in ("completed", "paused", "cancelled", "running")):
+                        and record["status"] in ("completed", "paused", "cancelled")):
+                    item["heading"] = f"{record['status'].capitalize()} assessment"
+                    item["label"] = f"Task ID: {record['request']['task_id']}"
+                elif record["task_profile"] == ASSESSMENT_PROFILE and record["status"] == "running":
                     view = assessment_inspection(record)
                     item["status"] = view["status"]
                     item["heading"] = f"{view['status'].capitalize()} assessment"
-                    if view.get("inspection_note"):
-                        item["note"] = f"{view['inspection_note']} {item['note']}"
                     item["label"] = f"Task ID: {record['request']['task_id']}"
+                    item["note"] = f"{view['inspection_note']} {item['note']}"
                 item = annotate(item, selected_configurations(record))
             except (ValueError, OSError) as exc:
                 item = {"task": task, "label": "Unavailable saved task", "heading": "Saved task unavailable", "available": False,

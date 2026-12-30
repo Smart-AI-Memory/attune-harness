@@ -61,7 +61,9 @@ def test_browser_reports_interrupted_assessment_as_unresolved(case):
     # Model the persisted state left by an interrupted owner.
     task = execute_task(case[2], max_operations=2)
     task['status'] = task['execution']['status'] = 'running'
-    RunStore(case[2], existing=True).save(task)
+    store = RunStore(case[2], existing=True)
+    with store.lease():
+        store.save(task)
 
     path = case[2] / 'record.json'
     before = path.read_bytes()
