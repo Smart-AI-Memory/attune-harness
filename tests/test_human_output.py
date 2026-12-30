@@ -302,7 +302,11 @@ def test_cancelled_assessment_exports_the_saved_reason_as_literal_prose():
     assert 'Cancellation reason' in ''.join(parsed.text)
     assert parsed.blocks.count(reason) == 1
     assert not any(tag in ('code', 'pre', 'a', 'img') for tag, _ in parsed.tags)
-    assert html.escape('**Cancellation reason**\n\n' + reason) in document(envelope)
+    report = document(envelope)
+    assert '</pre><h2>Cancellation reason</h2>' in report
+    assert f'<p class="cancellation-reason">{html.escape(reason)}</p>' in report
+    assert '.cancellation-reason{white-space:pre-wrap}' in report
+    assert page(report, 'html').blocks.count(reason) == 1
     for export in (markdown, document):
         assert 'Cancellation reason' not in export(dict(envelope, status='paused'))
         assert 'Cancellation reason' not in export(dict(envelope, execution=None))

@@ -1,9 +1,8 @@
 """Read-only presentation of a completed assessment's recorded evidence."""
 
 import html
-import re
-import unicodedata
 
+from .assessment_text import display_text, markdown_text
 from .command_environment import notice_texts
 
 
@@ -88,36 +87,6 @@ def _sections(task):
         ]
 
 
-def _text(value):
-    """Show control codes visibly, preserving the saved text and intended layout."""
-    text = str(value).replace("\r\n", "\n").replace("\r", "\n")
-    return "".join("\\u%04x" % ord(c) if unicodedata.category(c) == "Cc" and c not in "\n\t"
-                   else c for c in text)
-
-
-def _markdown(value, technical):
-    text = _text(value)
-    if technical:
-        width = max((len(v) for v in re.findall(r"`+", text)), default=0) + 1
-        if "\n" not in text and text.strip():
-            marker = "`" * width
-            return marker + " " + text + " " + marker
-        fence = "`" * max(3, width)
-        return fence + "\n" + text + "\n" + fence
-    # Escape each line as literal prose, including leading indentation that could
-    # otherwise turn an answer into a code block. Preserve meaningful line breaks.
-    lines = []
-    for line in text.split("\n"):
-        escaped = html.escape(line, quote=False)
-        escaped = re.sub(r"([\\`*_{}\[\]()#+.!|~=$-])", r"\\\1", escaped)
-        prefix = re.match(r"[ \t]*", escaped).group()
-        escaped = "".join("&#32;" if c == " " else "&#9;" for c in prefix) + escaped[len(prefix):]
-        lines.append(escaped)
-    # Inline breaks keep leading, repeated and trailing blank lines visible;
-    # Markdown paragraph separators would collapse consecutive empty lines.
-    return "<br>".join(lines)
-
-
 def render(task, format):
     """Use only the record returned by the existing inspection owner; never dispatch."""
     sections = list(_sections(task))
@@ -126,14 +95,14 @@ def render(task, format):
         for title, rows in sections:
             lines.extend(["", "## " + title])
             for label, value, technical in rows:
-                lines.extend(["", "**" + label + ":**", "", _markdown(value, technical)])
+                lines.extend(["", "**" + label + ":**", "", markdown_text(value, technical)])
         return "\n".join(lines) + "\n"
     from .task_view import _document
     body = ['<header><p class="eyebrow">Attune Harness</p><h1>Assessment evidence</h1></header><article class="brief">']
     for title, rows in sections:
         body.append("<section><h2>" + html.escape(title) + "</h2><dl>")
         for label, value, technical in rows:
-            literal = _text(value)
+            literal = display_text(value)
             text = html.escape(literal)
             if technical:
                 text = "<code>" + text + "</code>"

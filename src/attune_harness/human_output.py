@@ -15,7 +15,7 @@ import json
 import re
 import sys
 
-from .assessment_view import _markdown, _text
+from .assessment_text import display_text, markdown_text
 from .command_environment import notice_texts
 
 VERBS = ('plan', 'build', 'review', 'fix', 'test', 'resume')
@@ -37,15 +37,26 @@ def _record_code(value):
     return f'{fence} {path} {fence}'
 
 
+def _cancellation_reason(envelope):
+    if envelope.get('task_profile') != 'assessment-intake-v1' or envelope.get('status') != 'cancelled':
+        return None
+    execution = envelope.get('execution') or {}
+    recovery = execution.get('recovery') or {}
+    cancellation = recovery.get('cancellation') or {}
+    reason = cancellation.get('reason')
+    return reason if isinstance(reason, str) else None
+
+
 def markdown(envelope: dict, *, opened_record=None, record_code_spans=True) -> str:
     """One envelope as Markdown. It never prints nothing, and it never invents an outcome."""
-    def prose(value):
-        return f'<span style="white-space:pre-wrap">{_markdown(value, technical=False)}</span>'
+    report = _report(envelope, opened_record, record_code_spans)
+    if reason := _cancellation_reason(envelope):
+        prose = markdown_text(reason, technical=False)
+        report += f'\n**Cancellation reason**\n\n<span style="white-space:pre-wrap">{prose}</span>\n'
+    return report
 
-    return _report(envelope, opened_record, record_code_spans, prose)
 
-
-def _report(envelope, opened_record, record_code_spans, prose):
+def _report(envelope, opened_record, record_code_spans):
     presentation = envelope.get('presentation') if isinstance(envelope.get('presentation'), dict) else {}
     text = presentation.get('markdown') or envelope.get('markdown')
     lines = [text.rstrip()] if isinstance(text, str) and text.strip() else []
@@ -66,13 +77,6 @@ def _report(envelope, opened_record, record_code_spans, prose):
     if (envelope.get('operation') == 'review' and envelope.get('status') == 'unresolved'
             and envelope.get('persisted_status') == 'running' and envelope.get('inspection_note')):
         lines += ['', _literal(envelope['inspection_note'])]
-    if envelope.get('task_profile') == 'assessment-intake-v1' and envelope.get('status') == 'cancelled':
-        execution = envelope.get('execution') or {}
-        recovery = execution.get('recovery') or {}
-        cancellation = recovery.get('cancellation') or {}
-        reason = cancellation.get('reason')
-        if isinstance(reason, str) and reason:
-            lines += ['', '**Cancellation reason**', '', prose(reason)]
     error = envelope.get('error')
     for notice in notice_texts(envelope):
         lines += ['', notice]
@@ -98,8 +102,12 @@ def _report(envelope, opened_record, record_code_spans, prose):
 def document(envelope: dict, *, opened_record=None) -> str:
     """The same text as a self-contained HTML page, for ``status --format html`` on any task."""
     from .task_view import _document
-    body = html.escape(_report(envelope, opened_record, record_code_spans=False, prose=_text))
-    return _document(f'<pre>{body}</pre>', title='Task status')
+    report = _report(envelope, opened_record, record_code_spans=False)
+    body = f'<pre>{html.escape(report)}</pre>'
+    if reason := _cancellation_reason(envelope):
+        body += '<h2>Cancellation reason</h2>'
+        body += f'<p class="cancellation-reason">{html.escape(display_text(reason))}</p>'
+    return _document(body, title='Task status')
 
 
 def run(dispatch) -> int:
