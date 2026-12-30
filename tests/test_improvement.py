@@ -132,11 +132,18 @@ def test_skipped_candidate_names_the_incomplete_checks(project, tmp_path, capsys
     report = json.loads((candidate / "pytest.json").read_bytes())
     assert (report["passed"], report["failed"], report["skipped"], report["calls"]) == (1, 0, 1, 2)
 
+    before = (cycle / "record.json").read_bytes()
     error = command(capsys, "assess", "--cycle", cycle, "--candidate", candidate,
                     "--checkpoint", opened["checkpoint_digest"], code=2)
     assert "1 skipped, 0 deselected" in error["detail"]
     assert "capture the Test again in a fresh task directory" in error["detail"]
-    assert command(capsys, "show", "--cycle", cycle) == opened
+    assert (cycle / "record.json").read_bytes() == before
+    shown = command(capsys, "show", "--cycle", cycle)
+    if "evidence" in shown:
+        assert shown.pop("evidence") == {
+            "confirmed": True, "baseline": {"confirmed": True, "unlisted_files": [], "unlisted_count": 0},
+            "candidate": None, "next_action": None}
+    assert shown == opened
 
 
 def test_show_points_back_to_the_proposal_without_creating_a_cycle(tmp_path, capsys):
