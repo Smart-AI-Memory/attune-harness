@@ -34,20 +34,28 @@ def _terminate_child(child):
     import os
     import signal
     import subprocess
+    import sys
+    failure = sys.exception()
     if child.poll() is None:
-        for attempt in range(2):
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            # The child may be exiting. Never signal a group again after
+            # wait() reaps its leader and releases the process ID for reuse.
             try:
-                os.killpg(child.pid, signal.SIGKILL)
-                break
-            except ProcessLookupError:
-                break
-            except PermissionError:
-                if attempt:
-                    break
+                child.wait(timeout=0.1)
+            except subprocess.TimeoutExpired:
                 try:
-                    child.wait(timeout=0.1)
-                except subprocess.TimeoutExpired:
-                    raise
+                    child.kill()
+                    child.wait(timeout=1)
+                except (OSError, subprocess.TimeoutExpired):
+                    message = 'Could not confirm plan helper termination'
+                    if failure is None:
+                        raise FeatureUnavailable(message) from None
+                    failure.add_note(message)
+            return
     child.wait()
 
 

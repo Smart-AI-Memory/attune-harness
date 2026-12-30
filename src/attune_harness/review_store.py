@@ -5,6 +5,7 @@ import json
 import math
 import os
 import tempfile
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -70,6 +71,7 @@ class RunStore:
             self.directory.mkdir()  # Exclusive creation of new runs.
         self.path = self.directory / 'record.json'
         self._lease_token = None
+        self._publication = threading.Lock()
 
     @contextmanager
     def lease(self, *, retry_seconds: float | None = None):
@@ -117,13 +119,21 @@ class RunStore:
             self._lease_token = token
             yield
         finally:
-            if token is not None and self._lease_token is token:
-                self._lease_token = None
+            if token is not None:
+                # A worker can save on behalf of the thread holding the lease.
+                # Keep the OS lock until publication and cleanup have finished.
+                with self._publication:
+                    self._lease_token = None
             os.close(fd)
 
     def save(self, record: dict) -> None:
-        if self._lease_token is None:
-            raise PersistenceError('Run record save requires an active writer lease')
+        token = self._lease_token
+        with self._publication:
+            if token is None or token is not self._lease_token:
+                raise PersistenceError('Run record save requires an active writer lease')
+            self._save_leased(record)
+
+    def _save_leased(self, record: dict) -> None:
         temporary = None
         failed = False
         try:
@@ -152,9 +162,9 @@ class RunStore:
             failed = True
             raise
         finally:
-            if temporary is not None and temporary.exists():
+            if temporary is not None:
                 try:
-                    temporary.unlink()
+                    temporary.unlink(missing_ok=True)
                 except OSError as exc:
                     if not failed:
                         raise PersistenceError(f'Run record cleanup failed: {exc}') from exc

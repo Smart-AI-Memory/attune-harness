@@ -154,6 +154,11 @@ class RetrievalSession:
             self.check_scope()
             import jsonschema
             jsonschema.validate(result, self.contributions[portable]['output_schema'] if running else OUTPUT_SCHEMA)
+        except PersistenceError:
+            # A nested retrieval journal failed after the pending receipt.
+            # Stop dispatch and preserve the original error and pending state.
+            self.persistence_failed = True
+            raise
         except Exception as exc:
             from .plugin_runtime import PluginUnresolved
             event.update(state='unresolved' if running or isinstance(exc, PluginUnresolved) else 'failed', error={'type': type(exc).__name__, 'detail': str(exc)})
@@ -161,8 +166,7 @@ class RetrievalSession:
                 event['plugin_receipt'] = exc.receipt
             elif running and result is not None:
                 event['plugin_receipt'] = result['extension']['plugin']
-            if not self.persistence_failed:
-                self.save()
+            self.save()
             raise
         event.update(state='completed', result=result)
         self.save()
