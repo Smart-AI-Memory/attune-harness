@@ -8,8 +8,8 @@ milestones; it does not by itself authorize code changes, merges, workflow
 dispatches, live paid calls, or package publication.
 
 Use [design.md](design.md) for layer rules, Effects v2 safeguards, plugin
-packaging seams, and CI fitness tests, and [tasks.md](tasks.md) for the ordered
-11-PR / 3-Milestone implementation plan. For independent evaluation of the
+packaging seams, and CI fitness tests, and [tasks.md](tasks.md) for the
+three implementation milestones. For independent evaluation of the
 user-facing 2.0 experience, see
 [Review Harness 2.0](../../harness-2.0-review.md).
 
@@ -44,18 +44,18 @@ removing structural drag accumulated during v1:
 | **D2.2** | **Anthropic native memory (`memory_native.py`)** | Drop [`src/attune_harness/memory_native.py`](../../../src/attune_harness/memory_native.py), the `memory-native` extra, and its separate Anthropic-SDK qualification split in v2.0. Any future model-proposed memory updates run over the unified Layer 3 `Transport`. |
 | **D2.3** | **Plan OAuth (`plan_*.py`)** | Move all nine `plan_*.py` modules and their `Authlib`, `joserfc`, `cryptography`, and `certifi` dependencies into an in-repo optional entry-point package (`packages/attune-harness-plan-oauth/`) behind Layer 3 `TransportProvider` and `FundingProvider` hooks, qualified by a path-filtered secondary CI wheel job. Quarantine as-is during Milestone 2; relax the exact CPython `3.12.2` lock and run separately authorized S6 live qualification in a post-refactor slice. |
 | **D3** | **Effects v2** | Replace full `.git/` recursive packfile hashing with a Git-aware control-plane, scoped working-tree, and ignored-executable/config verification profile (`effects-v2`) plus linked Git worktree support and module-origin checks so **`fix`** and **`build`** run cleanly on `attune-harness` itself and large repositories. Add host-normalized patch/hunk replies alongside whole-file mode. |
-| **D4** | **Browser GUI & unreachable Ollama reviewer** | Remove unreachable [`src/attune_harness/gui_build.py`](../../../src/attune_harness/gui_build.py) (done in M1.1 / PR #547) and keep the local companion focused on forms and read-only inspection until the unified `ExecutionKernel` and `ViewModel` land. Align with `trustworthy-evidence` `T4` to remove the unreachable local Ollama reviewer (`ollama.py`, `ollama_review.py`, `llama_tokens.py`, `passage_review.py`), `tiktoken`, and `requirements-tokens.lock` while keeping `grounded_review.py` text/source helpers intact. |
+| **D4** | **Browser GUI & unreachable Ollama reviewer** | Remove the unreachable `src/attune_harness/gui_build.py` module in M1.1 ([PR #547](https://github.com/Smart-AI-Memory/attune-harness/pull/547)) and keep the local companion focused on forms and read-only inspection until the unified `ExecutionKernel` and `ViewModel` land. Align with `trustworthy-evidence` `T4` to remove the unreachable local Ollama reviewer (`ollama.py`, `ollama_review.py`, `llama_tokens.py`, `passage_review.py`), `tiktoken`, and `requirements-tokens.lock` while keeping `grounded_review.py` text/source helpers intact. |
 | **D5** | **Memory, Redis, MCP, and SQLite** | 1. Remove unfinished `memory_hydration_*` writer groundwork after salvaging [`src/attune_harness/memory_hydration_secrets.py`](../../../src/attune_harness/memory_hydration_secrets.py)'s secrets-only mode, span-scoped placeholder exemptions, and cycle-safe nested walker into shared Layer 1 `core/secrets.py` (keeping PII scrubbing opt-in).<br>2. Run a 1-week Redis-free local trial of **`memory serve`** across daily sessions (measuring hook latency, recall sufficiency, and writer independence), then remove Redis memory (`memory_redis.py`, `memory_saved_index.py`, Redis scratch, and the `redis` extra) in v2.0.<br>3. Add a local `stdio` **`mcp serve --memory`** profile under the unified MCP server and rely on private Git sync for cross-machine portability (no internet-facing HTTP/auth MCP server in core).<br>4. Defer SQLite FTS5 through Milestones 1–2; define a Layer 3 `MemoryIndex` seam so a rebuildable local `.gitignore`d SQLite FTS5 index (Option C1) can plug in later only if measured scan latency or ranking requires it. |
 | **CLI** | **v2.0 verb consolidation** | Preserve every capability, JSON envelope, and exit-code contract while consolidating duplicate lifecycle verbs (34 top-level verbs to ~20 coherent commands, retaining **`roundtable`** as a thin alias to **`consult`** `--mode roundtable` and enforcing a zero-stale-verb CI gate on docs/skills/training). |
 
 ## Trust-before-restructure gate and reconciliation with `trustworthy-evidence`
 
-Establishing trust in `v1.10.x` evidence takes precedence over accelerating
-structural module moves: a cleaner `v2.0` layout has no value if verification
-can still report a false pass. This specification therefore reconciles the
-in-flight `v1.10.1` trust repairs (PR #545 and PR #544) and the four tasks
-drafted in `docs/specs/trustworthy-evidence/tasks.md` (bundled in PR #545) into
-one unified roadmap:
+Verify the `v1.10.x` evidence checks before moving modules in M1.2.
+[PR #545](https://github.com/Smart-AI-Memory/attune-harness/pull/545) added
+the lost-evidence check and the [four evidence tasks](https://github.com/Smart-AI-Memory/attune-harness/blob/514c533463b9368b4cd1526196b7bd88bb939d8f/docs/specs/trustworthy-evidence/tasks.md).
+[PR #544](https://github.com/Smart-AI-Memory/attune-harness/pull/544) covers
+imports from the wrong checkout. Test both changes together before evaluating
+a maintenance release. Tasks T2 through T4 still require separate approval.
 
 | Item | Origin | Disposition in unified roadmap |
 | --- | --- | --- |

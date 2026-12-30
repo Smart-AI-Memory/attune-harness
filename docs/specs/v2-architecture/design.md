@@ -3,8 +3,8 @@
 This document defines the five-layer target package structure, service seams,
 risk mitigations (`W1`–`W5`), CLI consolidation map, and mechanical CI fitness
 tests for the v2.0 redesign. See [README.md](README.md) for the approved
-decision record and [tasks.md](tasks.md) for the ordered 11-PR / 3-Milestone
-migration sequence.
+decision record and [tasks.md](tasks.md) for the migration sequence
+across three milestones.
 
 ## Five-layer acyclic topology
 

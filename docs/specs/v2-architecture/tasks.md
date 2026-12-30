@@ -20,8 +20,9 @@ Finish establishing trust in `v1.10` evidence before relocating modules in
    `test_scope.check_copy()` and `improvement._unlisted()`.
 2. **PR #544:** Block pytest passes that imported the wrong copy of a changed
    module, including non-main-thread (`ThreadPoolExecutor`) imports, caught
-   import exceptions evicted from `sys.modules`, and dynamic original-checkout
-   `sys.path` roots.
+   import exceptions evicted from `sys.modules`, and original checkout paths
+   added at startup by an editable install or temporarily at import time.
+   Check both fresh results and saved evidence.
 3. **Evaluate a narrow `v1.10.1` maintenance release** from `main` carrying
    these evidence-integrity repairs (without dead-code churn or module moves).
 
@@ -61,7 +62,7 @@ lease/persistence/auth fixes and CI ratchets, closes `trustworthy-evidence`
     add explicit `anyio.CancelScope(shield=True)` in
     [`src/attune_harness/mcp_server.py`](../../../src/attune_harness/mcp_server.py#L218-L220).
   - Delete unreachable
-    [`src/attune_harness/gui_build.py`](../../../src/attune_harness/gui_build.py)
+    `src/attune_harness/gui_build.py`
     and its `/build/` routes (retaining `_development_profile()` until
     `/snapshot` tests migrate; deferring the scheduled `1.11.0` removal of
     legacy full parent environment inheritance until version opens `1.11.0`).
