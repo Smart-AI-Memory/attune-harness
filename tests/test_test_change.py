@@ -1101,6 +1101,66 @@ def _verify_fresh_and_saved(
         assert expected in test_execution.verify_saved_pass(directory, req, saved)
 
 
+def test_import_origin_runtime_external_package_under_nondefault_root(import_project, tmp_path):
+    project = import_project
+    checkout = (tmp_path / "checkout").resolve()
+    site = (tmp_path / "runtime-site").resolve()
+    put(site, "runtime_probe/__init__.py", "")
+    put(site, "runtime_flat.py", "value = 42\n")
+    put(site, "runtime_probe/logic.py", "value = 'installed'\n")
+    put(site, "runtime_probe/nested/__init__.py", "value = 'installed'\n")
+    source = "lib/runtime_probe/logic.py"
+    package = "components/python/runtime_probe/nested/__init__.py"
+    unrelated = "lib/other/logic.py"
+    rival = "src/runtime_probe/logic.py"
+    initializer = "lib/runtime_probe/__init__.py"
+    flat = "lib/runtime_flat.py"
+    sibling = "lib/runtime_probe/runtime_flat.py"
+    deeper = "app/sub/runtime_flat.py"
+    put(project, "app/__init__.py", "")
+    put(project, deeper, "value = 1\n")
+    for name in (source, package, unrelated, rival, initializer, flat, sibling):
+        put(project, name, "value = 'captured'\n")
+    put(
+        project, "tests/test_logic.py",
+        "import sys\n"
+        "def test_value():\n"
+        f"    sys.path.insert(0, {str(site)!r})\n"
+        "    try:\n"
+        "        import runtime_flat\n"
+        "        assert runtime_flat.value == 42\n"
+        "        from runtime_probe import logic, nested\n"
+        "        assert logic.value == nested.value == 'installed'\n"
+        "        sys.modules.pop('runtime_probe.nested')\n"
+        "    finally:\n"
+        "        sys.path.pop(0)\n",
+    )
+    report = check_worker(project, unrelated, "1 not observed")
+    assert str(site) in report["external_roots"]
+    assert "lib" not in report["import_roots"]
+    assert report["module_origins"]["runtime_probe.logic"] == str(site / "runtime_probe/logic.py")
+    assert report["earlier_origins"]["runtime_probe.nested"] == [
+        str(site / "runtime_probe/nested/__init__.py")
+    ]
+    assert report["module_origins"]["runtime_probe"] == str(site / "runtime_probe/__init__.py")
+    assert report["module_origins"]["runtime_flat"] == str(site / "runtime_flat.py")
+    for changed in (source, package, initializer, flat):
+        _verify_fresh_and_saved(project, report, [changed], "blocked", original_root=checkout)
+
+    # Do not confuse the package member with the separate top-level module.
+    for changed in (sibling, deeper):
+        _verify_fresh_and_saved(project, report, [changed], "1 not observed")
+    # Require the complete qualified name and its exact path under a recorded root.
+    origins = report["module_origins"]
+    for alternate in (
+        {"external_roots": [str(site.parent)]},
+        {"startup_only": [*report["startup_only"], "runtime_probe.logic"]},
+        {"module_origins": {**origins, "runtime_probe.logic": str(project / rival)}},
+        {"module_origins": {**origins, "runtime_probe.logic": str(site / "other/logic.py")}},
+    ):
+        _verify_fresh_and_saved(project, {**report, **alternate}, [source], "1 not observed")
+
+
 def test_import_origin_thread_pool_executor_and_missing_optional(import_project, tmp_path):
     project = import_project
     missing_data = (tmp_path / "missing_data.txt").resolve()

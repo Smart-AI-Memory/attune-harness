@@ -105,10 +105,33 @@ def _origin_path(value: str) -> Path:
     return Path(os.path.normpath(value))
 
 
+def _external_package_conflict(
+    source: str, observed: dict, external_roots: set[Path], captured: set[Path], copied: Path
+) -> bool:
+    """Check a possible package shadow without inferring a checkout import root."""
+    parts = Path(source).parts
+    for start in range(1, len(parts)):
+        # Do not strip an explicit package prefix to match an unrelated
+        # top-level import with the same basename.
+        if copied.joinpath(*parts[:start], "__init__.py") in captured:
+            break
+        relative = Path(*parts[start:])
+        module = relative.parent if relative.name == "__init__.py" else relative.with_suffix("")
+        if not module.parts or not all(p.isidentifier() for p in module.parts):
+            continue
+        for location in observed.get(".".join(module.parts), ()):
+            if location in captured:
+                continue
+            if any(root / relative == location for root in external_roots):
+                return True
+    return False
+
+
 def _import_summary(request: dict, copied: Path, report: dict) -> str:
     """Check changed names against all captured paths, including unchanged rivals."""
     origins = report["module_origins"]
     roots = {Path("."), Path("src")}
+    external_roots = set()
     startup = set()
     earlier = {}
     if "import_observer_sha256" in request["runner"]:
@@ -136,6 +159,7 @@ def _import_summary(request: dict, copied: Path, report: dict) -> str:
         original_root = request["snapshot"].get("root")
         for entry in external:
             ext_path = _origin_path(entry)
+            external_roots.add(ext_path)
             if original_root and ext_path.is_relative_to(Path(original_root)):
                 rel = ext_path.relative_to(Path(original_root))
                 if rel != Path("."):
@@ -177,6 +201,10 @@ def _import_summary(request: dict, copied: Path, report: dict) -> str:
                     verified = True
                 else:
                     uncertain = True
+        # A test may add only the external root. An exact qualified path can
+        # conflict with the change, but cannot establish which copy was intended.
+        if external_roots and _external_package_conflict(source, observed, external_roots, captured, copied):
+            raise ValueError(f"Possible changed module loaded outside captured inputs: {source}")
         if uncertain or not names:
             ambiguous += 1
         elif verified:
