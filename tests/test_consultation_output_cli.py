@@ -159,7 +159,9 @@ def test_unresolved_journal_is_not_hidden_by_readable_projection(tmp_path, capsy
 def test_old_running_status_retains_persisted_status_and_checkpoint(tmp_path, capsys, monkeypatch, operation, view):
     _, directory, record, _ = prepare(tmp_path, operation)
     record['status'] = 'running'
-    RunStore(directory, existing=True).save(record)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(record)
     original = (directory / 'record.json').read_bytes()
     saved = c.load(directory)
     original_evidence = c.inspect_evidence(directory)
@@ -216,7 +218,9 @@ def test_missing_summary_is_visible_without_rewriting_the_checkpoint(tmp_path, m
     _, directory, initial, _ = prepare(tmp_path, 'source-review')
     _, done = last_reply_checkpoint(directory, initial, monkeypatch, objection)
     if terminal:
-        RunStore(directory, existing=True).save({**done, 'answers': []})
+        store = RunStore(directory, existing=True)
+        with store.lease():
+            store.save({**done, 'answers': []})
     before = (directory / 'record.json').read_bytes()
     stored = c.load(directory)
     assert not stored['answers']
@@ -250,7 +254,9 @@ def test_conflicting_approval_is_disclosed_before_inspection_or_resume(tmp_path,
     done = c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=objection)
     done['answers'][0]['answer']['verdict'] = 'approve'
     done['status'] = 'running'
-    RunStore(directory, existing=True).save(done)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(done)
     before = (directory / 'record.json').read_bytes()
     for view in ('status', 'evidence'):
         for options in ([], ['--format', 'markdown']):

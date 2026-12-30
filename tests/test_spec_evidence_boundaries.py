@@ -59,7 +59,9 @@ def test_changed_evidence_refuses_spec_binding_without_rewriting_history(
         # Keep the completed journal intact; forge only its convenience summary.
         record["execution"]["result"] = copy.deepcopy(record["execution"]["result"])
         record["execution"]["result"]["outcome"] = "failed"
-        RunStore(directory, existing=True).save(record)
+        store = RunStore(directory, existing=True)
+        with store.lease():
+            store.save(record)
     before = (directory / "record.json").read_bytes()
     with pytest.raises(ValueError):
         spec_handoff.check_test_evidence(binding)

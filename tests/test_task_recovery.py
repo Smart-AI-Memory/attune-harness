@@ -239,7 +239,9 @@ def save_legacy_profile(directory, task, verify):
     profile['verify'] = verify
     if 'rag' in profile:
         profile['rag'] = '1.2.0'
-    RunStore(directory, existing=True).save(task)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(task)
 
 
 def legacy_verify_task(case, state, *, verify='0.6.0', pause_after=2):
@@ -285,7 +287,9 @@ def test_legacy_verify_voyage_status_requires_a_profile_without_rag(voyage_revie
         assert_legacy_inspection_only(case[2], task, capsys, patch)
 
     profile['rag'] = '1.2.0'
-    RunStore(case[2], existing=True).save(task)
+    store = RunStore(case[2], existing=True)
+    with store.lease():
+        store.save(task)
     before = (case[2] / 'record.json').read_bytes()
     assert main(['status', str(case[2])]) == 2
     assert json.loads(capsys.readouterr().out)['error']['detail'] == 'Execution differs from accepted task identity/profile'
@@ -388,7 +392,9 @@ def test_legacy_verify_status_retains_identity_and_integrity_checks(case, capsys
         task['acceptance']['request_digest'] = '0' * 64
     elif damage == 'owner':
         task['record_path'] = execution['record_path'] = str(case[2] / 'foreign.json')
-    RunStore(case[2], existing=True).save(task)
+    store = RunStore(case[2], existing=True)
+    with store.lease():
+        store.save(task)
     if damage == 'checkpoint':
         task['checkpoint_digest'] = '0' * 64
         (case[2] / 'record.json').write_text(json.dumps(task), encoding='utf-8')

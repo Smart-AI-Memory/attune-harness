@@ -441,7 +441,9 @@ def test_reconcile_guards_refuse_before_durable_mutation(tmp_path, monkeypatch, 
         explicit = False
     else:
         record['status'] = guard
-        RunStore(directory, existing=True).save(record)
+        store = RunStore(directory, existing=True)
+        with store.lease():
+            store.save(record)
         checkpoint = record['checkpoint_digest']
     before = bytes_of(directory)
     monkeypatch.setattr(c, 'dispatch', no_dispatch)
@@ -524,7 +526,9 @@ def test_full_reconciliation_history_is_validated_on_load_before_resume(tmp_path
         history['evidence']['retry_basis'] = 'unknown'
     else:
         history.pop('previous')
-    RunStore(directory, existing=True).save(reopened)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(reopened)
     before = bytes_of(directory)
     with pytest.raises(ValueError):
         c.load(directory)

@@ -30,11 +30,38 @@ def tls_bundle():
     return certifi.where()
 
 
+def _terminate_child(child):
+    import os
+    import signal
+    import subprocess
+    import sys
+    failure = sys.exception()
+    if child.poll() is None:
+        try:
+            os.killpg(child.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        except PermissionError:
+            # The child may be exiting. Never signal a group again after
+            # wait() reaps its leader and releases the process ID for reuse.
+            try:
+                child.wait(timeout=0.1)
+            except subprocess.TimeoutExpired:
+                try:
+                    child.kill()
+                    child.wait(timeout=1)
+                except (OSError, subprocess.TimeoutExpired):
+                    message = 'Could not confirm plan helper termination'
+                    if failure is None:
+                        raise FeatureUnavailable(message) from None
+                    failure.add_note(message)
+            return
+    child.wait()
+
+
 def request(url, deadline, form=None):
     """Supervise auth I/O, including DNS, without writing credentials to disk."""
-    import os
     from pathlib import Path
-    import signal
     import subprocess
     import sys
     parts = urlsplit(url)
@@ -59,15 +86,12 @@ def request(url, deadline, form=None):
     except Exception:
         raise FeatureUnavailable('Plan authorization transport failed') from None
     finally:
-        if child.poll() is None:
-            os.killpg(child.pid, signal.SIGKILL)
-        child.wait()
+        _terminate_child(child)
+
 
 def open_browser(url, deadline):
     """Launch through a supervised child; the consent URL travels over stdin."""
-    import os
     from pathlib import Path
-    import signal
     import subprocess
     import sys
     remaining(deadline)
@@ -87,10 +111,7 @@ def open_browser(url, deadline):
     except Exception:
         raise FeatureUnavailable('Could not open the plan consent browser') from None
     finally:
-        if child.poll() is None:
-            try: os.killpg(child.pid, signal.SIGKILL)
-            except ProcessLookupError: pass
-        child.wait()
+        _terminate_child(child)
 
 
 class OAuthClient:

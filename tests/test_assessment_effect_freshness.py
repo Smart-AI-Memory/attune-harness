@@ -114,7 +114,9 @@ def test_tampered_projection_is_not_a_freshness_exception(case, mutation):
         value['request']['repair']['source_assessment']['effect_scope_digest'] = '0'*64
     else:
         (case[2]/'record.json').unlink()
-    RunStore(directory, existing=True).save(value)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(value)
     with pytest.raises((ValueError, FileNotFoundError, UnresolvedOperation)):
         execute_task(directory, exchange_factory=factory)
     assert len(calls) == 1

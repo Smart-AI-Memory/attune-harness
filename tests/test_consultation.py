@@ -387,7 +387,9 @@ def test_replayed_stopped_turn_is_visible_and_remains_stopped(tmp_path, outcome)
     def stopped(*args):
         return {**completed(), 'status': outcome, 'answer': None}
     done = c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=stopped)
-    RunStore(directory, existing=True).save({**done, 'status': 'running', 'answers': []})
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save({**done, 'status': 'running', 'answers': []})
     resumed = c.run(directory, initial['contract_digest'], allow_external=True,
                     dispatcher=lambda *args: pytest.fail('replayed a stopped turn'))
     assert resumed['status'] == outcome

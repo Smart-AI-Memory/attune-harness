@@ -249,8 +249,9 @@ def test_openai_work_readers_refuse_consistently_corrupted_configuration_evidenc
                 corrupt(nested)
 
     corrupt(completed)
-    with RunStore(directory, existing=True).lease():
-        RunStore(directory, existing=True).save(completed)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(completed)
     count = len(api.calls)
     with pytest.raises(ValueError, match='[Ff]unding'):
         read_task(directory)

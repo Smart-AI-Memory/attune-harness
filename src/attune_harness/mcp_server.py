@@ -154,6 +154,11 @@ class RetrievalSession:
             self.check_scope()
             import jsonschema
             jsonschema.validate(result, self.contributions[portable]['output_schema'] if running else OUTPUT_SCHEMA)
+        except PersistenceError:
+            # A nested retrieval journal failed after the pending receipt.
+            # Stop dispatch and preserve the original error and pending state.
+            self.persistence_failed = True
+            raise
         except Exception as exc:
             from .plugin_runtime import PluginUnresolved
             event.update(state='unresolved' if running or isinstance(exc, PluginUnresolved) else 'failed', error={'type': type(exc).__name__, 'detail': str(exc)})
@@ -217,7 +222,8 @@ def create_server(scope: RetrievalSession):
                 jsonschema.validate(arguments, scope.contributions.get(scope.names[params.name], {}).get('input_schema', RETRIEVE_SCHEMA))
                 # Shield started work until its durable receipt settles. Cancellation
                 # may suppress the response; it cannot turn a started read into no-op.
-                result = await anyio.to_thread.run_sync(scope.invoke, params.name, arguments)
+                with anyio.CancelScope(shield=True):
+                    result = await anyio.to_thread.run_sync(scope.invoke, params.name, arguments)
                 return CallToolResult(content=[TextContent(text=json.dumps(result))], structured_content=result)
             except Exception as exc:
                 return CallToolResult(content=[TextContent(text=f'{type(exc).__name__}: {exc}')], is_error=True)

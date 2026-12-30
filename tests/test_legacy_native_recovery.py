@@ -32,7 +32,9 @@ def blocked(work):
     # Reproduce the historical journal: older hosts did not retain this field.
     record['build']['events'][-1].pop('native_failure', None)
     from attune_harness.review_store import RunStore
-    RunStore(case[1], existing=True).save(record)
+    store = RunStore(case[1], existing=True)
+    with store.lease():
+        store.save(record)
     observation = {
         'schema_version': 1, 'task_id': record['request']['task_id'],
         'checkpoint': record['checkpoint_digest'],
@@ -116,7 +118,9 @@ def test_legacy_recovery_preserves_authority_and_eligibility(work, change):
         else:
             event['native_failure'] = {'failure': 'timeout_effects_unknown', 'process_stopped': False}
         from attune_harness.review_store import RunStore
-        RunStore(case[1], existing=True).save(record)
+        store = RunStore(case[1], existing=True)
+        with store.lease():
+            store.save(record)
     with pytest.raises((ValueError, RuntimeError)):
         reconcile(case, supplied, path)
     assert read_task(case[1]) == record

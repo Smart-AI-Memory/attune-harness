@@ -164,7 +164,9 @@ def test_edited_handoff_binding_cannot_authorize_test_dispatch(journey, capsys, 
         draft['request']['selection']['scope'] = value
     else:
         draft['request']['source_task'][field] = value
-    RunStore(directory, existing=True).save(draft)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(draft)
     edited = read_task(directory)
     before = (directory / 'record.json').read_bytes()
     producer_before = (producer / 'record.json').read_bytes()

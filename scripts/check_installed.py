@@ -1,7 +1,6 @@
 """Exercise real CLI journeys against an installed wheel outside its source tree."""
 
 import argparse
-import importlib.metadata
 import json
 import os
 import subprocess

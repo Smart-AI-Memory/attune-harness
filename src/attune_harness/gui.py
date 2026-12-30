@@ -95,10 +95,8 @@ class CompanionServer(HTTPServer):
 
     def __init__(self, tasks, *, port=0, edit=False, allow_build_commands=False):
         self.forms_only = not _development_profile()
-        if allow_build_commands and self.forms_only:
+        if allow_build_commands:
             raise FeatureUnavailable(BUILD_UNAVAILABLE)
-        if allow_build_commands and not edit:
-            raise ValueError("Command builds require explicit edit mode")
         paths = tuple(Path(path) for path in tasks)
         if not paths or len(paths) > task_view.MAX_SAVED_TASKS:
             raise ValueError('Register between one and 20 saved tasks')
@@ -117,15 +115,10 @@ class CompanionServer(HTTPServer):
         if edit or self.forms_only:
             from .gui_decisions import Decisions
             self.decisions = Decisions(paths)
-        if allow_build_commands:
-            from .gui_build import Builds
-            self.builds = Builds(self.decisions)
         super().__init__(('127.0.0.1', port), Handler)
         self.origin = f'http://127.0.0.1:{self.server_port}'
 
     def server_close(self):
-        if self.builds is not None:
-            self.builds.close()
         if self.decisions is not None:
             self.decisions.close()
         super().server_close()
@@ -234,12 +227,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == '/workspace':
             tasks = self.server.decisions.inspect() if self.server.decisions else []
-            if self.server.builds is not None:
-                for task in tasks:
-                    try:
-                        task['build'] = self.server.builds.inspect(task['task'])
-                    except (ValueError, OSError, RuntimeError) as exc:
-                        task['build'] = {'available': False, 'running': False, 'note': str(exc)}
             return self.send_json({'editable': self.server.editable, 'tasks': tasks})
         try:
             entries = task_view.inspect_saved_tasks(self.server.tasks[0], self.server.tasks[1:])
@@ -266,15 +253,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         self._unread_post = True
         self.close_connection = True
+        if not self.boundary() or not self.authenticated():
+            return
         if self.server.forms_only and self.path not in ('/decision/open', '/decision/restore', '/decision/submit', '/browser/open'):
             return self.send(404, 'No such forms action; browser execution is unavailable in this forms-only release')
         if not self.server.editable and self.path != '/browser/open':
             return self.send(405, 'This workspace is read-only; no action was performed')
-        if not self.boundary() or not self.authenticated():
-            return
         if self.headers.get_all('Origin') != [self.server.origin]:
             return self.send(403, 'Same-origin browser action required')
-        if self.path not in ('/decision/open', '/decision/restore', '/decision/submit', '/build/preview', '/build/start', '/browser/open'):
+        if self.path not in ('/decision/open', '/decision/restore', '/decision/submit', '/browser/open'):
             return self.send(404, 'No such companion action')
         lengths = self.headers.get_all('Content-Length')
         if (self.headers.get_all('Transfer-Encoding') or len(lengths or []) != 1
@@ -299,17 +286,10 @@ class Handler(BaseHTTPRequestHandler):
                 expected |= set(payload) & {'replace', 'view'}
             elif self.path == '/decision/restore':
                 expected |= {'decision', 'view'}
-            elif self.path == '/build/start':
-                expected |= {'grant', 'confirmed'}
             if not isinstance(payload, dict) or set(payload) != expected:
                 raise ValueError('Unsupported action fields')
             if self.path == '/browser/open':
                 result = self.server.open_browser(**payload)
-            elif self.path.startswith('/build/'):
-                if self.server.builds is None:
-                    raise ValueError('Relaunch with --edit --allow-build-commands to enable explicit command grants')
-                owner = self.server.builds.preview if self.path == '/build/preview' else self.server.builds.start
-                result = owner(**payload)
             elif self.path == '/decision/open':
                 result = self.server.decisions.open(**payload)
             elif self.path == '/decision/restore':
@@ -331,7 +311,7 @@ def main(argv=None):
     parser.add_argument('--launch-json', action='store_true',
                         help='Emit one private launch record as JSON; do not open an external browser')
     args = parser.parse_args(argv)
-    if args.allow_build_commands and not _development_profile():
+    if args.allow_build_commands:
         print(BUILD_UNAVAILABLE, file=sys.stderr)
         return 2
     try:
@@ -348,7 +328,7 @@ def main(argv=None):
                 'type': 'attune-harness.browser-launch', 'version': 1,
                 'origin': server.origin, 'launch_url': server.launch_url,
                 'editable': args.edit, 'task_count': len(args.task),
-                'execution_enabled': server.builds is not None,
+                'execution_enabled': False,
             }), flush=True)
         else:
             print(f'{mode} companion at {server.origin}; Ctrl-C stops the listener.', flush=True)

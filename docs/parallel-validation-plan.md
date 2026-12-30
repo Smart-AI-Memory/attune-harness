@@ -278,9 +278,8 @@ records the exact installed build; development-profile tests are labeled as such
 
 Existing automated starting points include [release boundary tests](../tests/test_gui_release.py),
 [decisions](../tests/test_gui_decisions.py), [client behavior](../tests/test_gui_client.py),
-[saved requests](../tests/test_gui_saved_request.py),
-[navigation](../tests/test_gui_browser_navigation.py) and
-[development build tests](../tests/test_gui_build.py). Their presence does not
+[saved requests](../tests/test_gui_saved_request.py) and
+[navigation](../tests/test_gui_browser_navigation.py). Their presence does not
 mean this plan ran them. Record real browser accessibility and failure/recovery
 observations beside automated evidence, not in its place.
 

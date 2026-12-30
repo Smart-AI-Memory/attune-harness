@@ -139,14 +139,15 @@ def test_store_failure_preserves_previous_record(tmp_path, monkeypatch):
     from attune_harness import review_store
     store = RunStore(tmp_path / 'run')
     before = {'schema_version': 1, 'operation': 'review', 'status': 'running', 'future_field': {'keep': True}}
-    store.save(before)
-    def fail(*args):
-        raise OSError('disk full')
-    monkeypatch.setattr(review_store.os, 'replace', fail)
-    with pytest.raises(PersistenceError):
-        store.save({**before, 'status': 'completed'})
+    with store.lease():
+        store.save(before)
+        def fail(*args):
+            raise OSError('disk full')
+        monkeypatch.setattr(review_store.os, 'replace', fail)
+        with pytest.raises(PersistenceError):
+            store.save({**before, 'status': 'completed'})
     assert json.loads(store.path.read_text(encoding='utf-8')) == before
-    assert list(store.directory.iterdir()) == [store.path]
+    assert {p.name for p in store.directory.iterdir()} == {'record.json', '.writer.lock'}
     inspected = inspect_run(store.directory)
     assert inspected['status'] == 'unresolved'
     assert inspected['future_field'] == before['future_field']

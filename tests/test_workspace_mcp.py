@@ -157,14 +157,15 @@ def assert_execution_closed(tmp_path, binding):
     (tmp_path / '.claude/plans/demo.md').write_text(FULL)
     async def run():
         scope=m.WorkspaceSession(tmp_path,tmp_path/'closed')
-        resumed=await scope.invoke('command_workspace_open',{'adapter_id':'spec',
-            'intake':{'route':'resume','plan_path':'.claude/plans/demo.md'}})
-        assert not resumed['success'] and 'M3' in resumed['problems'][0]
-        for kind in ('task_started','task_result'):
-            result=await scope.invoke('command_workspace_publish',{'workspace_id':'spec-fixture',
-                'event':{'kind':kind,'task_id':'1','test_evidence':binding}})
-            assert not result['success'] and 'M3' in result['problems'][0]
-        assert not scope.host._records
+        with scope.store.lease():
+            resumed=await scope.invoke('command_workspace_open',{'adapter_id':'spec',
+                'intake':{'route':'resume','plan_path':'.claude/plans/demo.md'}})
+            assert not resumed['success'] and 'M3' in resumed['problems'][0]
+            for kind in ('task_started','task_result'):
+                result=await scope.invoke('command_workspace_publish',{'workspace_id':'spec-fixture',
+                    'event':{'kind':kind,'task_id':'1','test_evidence':binding}})
+                assert not result['success'] and 'M3' in result['problems'][0]
+            assert not scope.host._records
     asyncio.run(run())
 
 
@@ -174,20 +175,21 @@ def test_untrusted_lifecycle_receipt_cannot_advance(tmp_path):
     (tmp_path / '.claude/plans/demo.md').write_text(FULL)
     async def run():
         scope=m.WorkspaceSession(tmp_path,tmp_path/'gated')
-        opened=await scope.invoke('command_workspace_open',{'adapter_id':'spec','intake':{
-            'outcome':'Draft','done_when':'Reviewed','slug':'demo'}})
-        creating=await scope.invoke('command_workspace_collect_action',{'response':response(opened)})
-        assert creating['success']
-        artifact=await scope.invoke('command_workspace_publish',{'workspace_id':opened['workspace_id'],
-            'event':{'kind':'artifacts_created','plan_path':'.claude/plans/demo.md',
-                'artifacts':[{'path':'.claude/plans/demo.md','kind':'plan'}],
-                'task_ids':['1'],'probes':['actual fixture draft']}})
-        assert artifact['success']
-        forged=await scope.invoke('command_workspace_publish',{'workspace_id':opened['workspace_id'],
-            'event':{'kind':'lifecycle_gate','boundary':'tasks','receipts':[
-                {'gate_id':'invented','state':'PASS','detail':'invented pass'}]}})
-        assert not forged['success']
-        assert scope.host.get(opened['workspace_id']).state.stage=='gate_running'
+        with scope.store.lease():
+            opened=await scope.invoke('command_workspace_open',{'adapter_id':'spec','intake':{
+                'outcome':'Draft','done_when':'Reviewed','slug':'demo'}})
+            creating=await scope.invoke('command_workspace_collect_action',{'response':response(opened)})
+            assert creating['success']
+            artifact=await scope.invoke('command_workspace_publish',{'workspace_id':opened['workspace_id'],
+                'event':{'kind':'artifacts_created','plan_path':'.claude/plans/demo.md',
+                    'artifacts':[{'path':'.claude/plans/demo.md','kind':'plan'}],
+                    'task_ids':['1'],'probes':['actual fixture draft']}})
+            assert artifact['success']
+            forged=await scope.invoke('command_workspace_publish',{'workspace_id':opened['workspace_id'],
+                'event':{'kind':'lifecycle_gate','boundary':'tasks','receipts':[
+                    {'gate_id':'invented','state':'PASS','detail':'invented pass'}]}})
+            assert not forged['success']
+            assert scope.host.get(opened['workspace_id']).state.stage=='gate_running'
     asyncio.run(run())
 
 @pytest.mark.parametrize('case', ['missing', 'directory', 'wrong_ids', 'empty_plan', 'outside'])
@@ -203,15 +205,16 @@ def test_artifact_publication_requires_real_project_plan(tmp_path, case):
     (tmp_path / 'outside.md').write_text(FULL)
     async def run():
         scope = m.WorkspaceSession(project, tmp_path / 'session')
-        opened = await scope.invoke('command_workspace_open', {'adapter_id':'spec', 'intake':{
-            'outcome':'Draft', 'done_when':'Reviewed', 'slug':'demo'}})
-        await scope.invoke('command_workspace_collect_action', {'response':response(opened)})
-        result = await scope.invoke('command_workspace_publish', {'workspace_id':opened['workspace_id'],
-            'event': {'kind':'artifacts_created', 'plan_path':raw,
-                'artifacts':[{'path':raw, 'kind':'plan'}],
-                'task_ids':['invented' if case == 'wrong_ids' else '1'], 'probes':['caller assertion']}})
-        assert not result['success']
-        assert scope.host.get(opened['workspace_id']).state.stage == 'creating'
+        with scope.store.lease():
+            opened = await scope.invoke('command_workspace_open', {'adapter_id':'spec', 'intake':{
+                'outcome':'Draft', 'done_when':'Reviewed', 'slug':'demo'}})
+            await scope.invoke('command_workspace_collect_action', {'response':response(opened)})
+            result = await scope.invoke('command_workspace_publish', {'workspace_id':opened['workspace_id'],
+                'event': {'kind':'artifacts_created', 'plan_path':raw,
+                    'artifacts':[{'path':raw, 'kind':'plan'}],
+                    'task_ids':['invented' if case == 'wrong_ids' else '1'], 'probes':['caller assertion']}})
+            assert not result['success']
+            assert scope.host.get(opened['workspace_id']).state.stage == 'creating'
     asyncio.run(run())
 
 

@@ -160,7 +160,9 @@ def test_projection_rejects_forged_ledger_even_with_valid_checkpoint(tmp_path, c
                     lambda value: embeddings(value, 1))
     ledger = read_record(directory)
     change(ledger)
-    RunStore(directory, existing=True).save(ledger)
+    store = RunStore(directory, existing=True)
+    with store.lease():
+        store.save(ledger)
     with pytest.raises(ValueError, match=reason):
         differential.stages(directory)
 
@@ -175,7 +177,9 @@ def test_projection_rejects_forged_stage_receipt_with_valid_checkpoint(tmp_path)
     stage_dir = directory / stage_id
     record = read_record(stage_dir)
     record['receipt']['kind'] = 'rerank'
-    RunStore(stage_dir, existing=True).save(record)
+    store = RunStore(stage_dir, existing=True)
+    with store.lease():
+        store.save(record)
     with pytest.raises(ValueError, match='receipt disagrees'):
         differential.stages(directory)
 
@@ -192,7 +196,9 @@ def test_strict_projection_detects_different_valid_rate_and_cost(tmp_path):
     record = read_record(stage_dir)
     record['receipt']['rate_snapshot']['embedding_per_million'] *= 2
     record['receipt']['new_cost_usd'] *= 2
-    RunStore(stage_dir, existing=True).save(record)
+    store = RunStore(stage_dir, existing=True)
+    with store.lease():
+        store.save(record)
     observed = differential.compare(left, right)
     assert observed['inprocess'][0]['result_digest'] == observed['selected'][0]['result_digest']
     assert observed['inprocess'][0]['new_cost_usd'] != observed['selected'][0]['new_cost_usd']
@@ -209,6 +215,8 @@ def test_projection_reports_malformed_usage_as_value_error(tmp_path):
     stage_dir = directory / stage_id
     record = read_record(stage_dir)
     record['result']['total_tokens'] = ['malformed']
-    RunStore(stage_dir, existing=True).save(record)
+    store = RunStore(stage_dir, existing=True)
+    with store.lease():
+        store.save(record)
     with pytest.raises(ValueError, match='invalid token usage'):
         differential.stages(directory)

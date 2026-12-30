@@ -3,7 +3,6 @@
 from pathlib import Path
 
 from .features import print_json_report, report
-from .review_contract import digest
 
 
 def add_commands(sub):

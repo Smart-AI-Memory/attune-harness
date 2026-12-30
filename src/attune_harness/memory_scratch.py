@@ -60,7 +60,6 @@ from datetime import datetime, timedelta, timezone
 from importlib import metadata
 from pathlib import Path
 from typing import Protocol, runtime_checkable
-from urllib.parse import unquote
 
 from .features import replace_file
 from .memory_redis import MemoryRedisUnavailable, open_client, validate_config as validate_redis

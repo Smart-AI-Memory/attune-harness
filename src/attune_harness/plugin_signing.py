@@ -21,7 +21,6 @@ version line (D29.1). No dependency is added.
 
 import base64
 import binascii
-import copy
 import os
 import re
 import shutil
