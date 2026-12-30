@@ -46,7 +46,7 @@ def task_statuses(tasks: list[DecomposedTask], state: SpecState | None) -> list[
         task_id = task.task_id
         if task_id in completed:
             bound = bindings.get(task_id)
-            if bound is not None and (counts[task_id] != 1 or bound != digest(task.to_dict())):
+            if counts[task_id] != 1 or (bound is not None and bound != digest(task.to_dict())):
                 statuses.append("stale")
             else:
                 statuses.append("done")

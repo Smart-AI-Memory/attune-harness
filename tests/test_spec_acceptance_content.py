@@ -111,3 +111,19 @@ def test_summary_uses_current_bound_text_and_preserves_legacy_completion(tmp_pat
         assert main(['spec', 'present', 'progress', '--plan', str(plan)]) == 0
         assert progress in capsys.readouterr().out
         assert plan.read_bytes() == content
+
+
+@pytest.mark.parametrize("bound", [False, True])
+def test_duplicate_completed_id_cannot_complete_two_rows(tmp_path, capsys, bound):
+    from attune_harness.cli import main
+
+    plan = tmp_path / "plan.md"
+    plan.write_text(FULL)
+    save_state(SpecState(str(plan), completed=["1"], task_receipts=[receipt()] if bound else []))
+    plan.write_text(FULL + plan.read_text())
+    before = plan.read_bytes()
+    assert main(["spec", "present", "progress", "--plan", str(plan)]) == 0
+    assert "0/2" in capsys.readouterr().out
+    assert main(["spec", "present", "tasks", "--plan", str(plan)]) == 0
+    assert capsys.readouterr().out.count("| stale | 1 |") == 2
+    assert plan.read_bytes() == before
