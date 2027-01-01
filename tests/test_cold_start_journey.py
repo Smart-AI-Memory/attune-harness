@@ -383,6 +383,32 @@ def test_malformed_registry_names_the_input(home, command):
     assert not task.exists()
 
 
+@pytest.mark.parametrize('command', ['plan', 'review'])
+def test_invalid_registry_schema_names_the_input(home, command):
+    config = home / 'réglages participants.json'
+    invalid_schema = b'{"schema_version": "1", "participants": {}}'
+    config.write_bytes(invalid_schema)
+    task = home.parent / 'invalid-registry-task'
+    if command == 'plan':
+        request = home / 'request.json'
+        request.write_text(json.dumps({'intent': {'goal': 'Repair addition'}}), encoding='utf-8')
+        args = ['--request', str(request), '--project', '.']
+    else:
+        (home / 'guide.md').write_text('# Guide\n', encoding='utf-8')
+        args = ['--goal', 'Check the guide', '--document', 'guide.md']
+
+    code, envelope, output = harness(
+        [command, *args, '--task-dir', str(task), '--config', str(config)], home
+    )
+
+    assert code == 2 and envelope['error']['type'] == 'ValueError', output
+    detail = envelope['error']['detail']
+    assert str(config.resolve()) in detail, output
+    assert 'Requires integer schema_version 1' in detail, output
+    assert config.read_bytes() == invalid_schema
+    assert not task.exists()
+
+
 # First-run journey T4: a path refusal says how the path was read.
 
 def test_path_refusal_explains_resolution(home):

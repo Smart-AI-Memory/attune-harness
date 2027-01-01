@@ -78,8 +78,8 @@ def test_all_current_routes_and_contents_links_work(
         elif page.parent.name == "get-started":
             assert "<h1>Get started with Harness</h1>" in text
         elif page.parent.name == "dependencies":
-            assert "Guidance target: <strong>Harness 1.9.0</strong> preparation" in text
-            assert "attune-harness[redis]==1.9.0" in text
+            assert "Guidance target: <strong>Harness 1.10.0</strong> preparation" in text
+            assert "attune-harness[redis]==1.10.0" in text
             assert "attune-harness[redis]==1.5.1" not in text
         else:
             assert (
@@ -147,15 +147,16 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     start = (root / "get-started/index.html").read_text()
     assert '<h1>Get started with Harness</h1>' in start
     assert '<meta name="robots" content="index,follow">' in start
+    assert "Harness 1.10.0 is published on PyPI" in start
     assert 'class="help-version-note"' not in start
     for topic in ("get-started", "dependencies", "troubleshooting", "ai-tools-and-integrations"):
         current = (root / topic / "index.html").read_text()
         assert "/blob/v1.9.0/" not in current
         assert "/tree/v1.9.0" not in current
     dependencies = (root / "dependencies/index.html").read_text()
-    assert "published <strong>Harness 1.9.0</strong>" in dependencies
+    assert "published <strong>Harness 1.10.0</strong>" in dependencies
     assert 'content="index,follow"' in dependencies
-    assert "Current release: Harness <strong>1.9.0</strong>" in start
+    assert "Current release: Harness <strong>1.10.0</strong>" in start
     assert '<details class="help-contents"><summary>On this page</summary>' in start
     install = start.index('<h2 id="install-harness">')
     verify = start.index('<h2 id="check-a-local-result">')
@@ -175,6 +176,17 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     assert "attune-harness==1.5.1" not in start
     landing = (root / "index.html").read_text()
     archive = (root / "archive/index.html").read_text()
+    assert "/releases/latest" not in landing
+    guide = "/blob/c5dce60f1670efe21073fc6ef868401c3906710b/docs"
+    assert f"{guide}/release-notes-1.10.0.md" in landing
+    assert f"{guide}/installation.md#install-1100-with-pipx-or-a-virtual-environment" in start
+    assert f"{guide}/installation.md#upgrade-and-keep-a-rollback-path" in start
+    assert "https://pypi.org/project/attune-harness/1.10.0/#files" in landing
+    assert "/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#check-a-local-result" in start
+    windows = unescape(start[start.index('id="powershell-on-windows"'):start.index('id="macos-or-linux"')])
+    assert r"Join-Path (uv tool dir) 'attune-harness\Scripts\python.exe'" in windows
+    assert windows.index('& $harnessPython -c') < windows.index('& $harnessPython -m attune_harness')
+    assert "win-amd64" in windows and "1.10.0" in windows
     assert '<p class="help-course-action"><a class="help-featured-nav" ' + practice_link in landing
     assert 'href="/harness/help/1-7-0-preparation/"' not in landing
     assert 'href="/harness/help/1-7-0-preparation/"' in archive
@@ -183,7 +195,7 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     assert (root / "release-1.6.0.json").read_bytes() == (
         ROOT / "help/release-1.6.0.json"
     ).read_bytes()
-    assert "uv tool install --python 3.12 'attune-harness==1.9.0'\n" in unescape(start)
+    assert "uv tool install --python 3.12 'attune-harness==1.10.0'\n" in unescape(start)
     assert 'href="/harness/help/get-started/" aria-current="page"' in start
     assert '<p class="help-prompt-label">Example prompt</p>' in start
     assert '<p data-copy-prompt>Use Harness to help me plan an update' in start

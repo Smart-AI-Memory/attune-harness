@@ -37,7 +37,10 @@ def load_task_registry(path):
         raise json.JSONDecodeError(
             f"Invalid JSON in participant registry {path}: {exc.msg}", exc.doc, exc.pos
         ) from exc
-    value = validate_registry(parsed, path, minimum_participants=1)
+    try:
+        value = validate_registry(parsed, path, minimum_participants=1)
+    except ValueError as exc:
+        raise ValueError(f'Invalid participant registry {path}: {exc}') from exc
     return value, {'path': str(path), 'sha256': hashlib.sha256(raw.encode('utf-8')).hexdigest()}
 
 

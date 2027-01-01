@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Check the captured runs again when you reopen a review with **`improve show`**.
+  A new `evidence` block names a run that is missing or has changed, lists files
+  that the capture didn't record, and suggests the next step. In 1.10.0, `show`
+  could repeat a saved pass after its test report was deleted. Existing output
+  keys, exit codes and saved records stay the same. See
+  [Review a measured improvement](docs/cli-guide.md#review-a-measured-improvement).
+
+## 1.10.0
+
+Requires Python 3.12 or later. See the [release notes](docs/release-notes-1.10.0.md)
+and [readiness record](docs/release-readiness-1.10.0.md).
+
+- Identify the saved revision in assessment draft exports.
+- Reject an explicitly empty participant before MCP workspace startup.
+- Retain legacy command environment inheritance through 1.10.0. The earliest
+  removal is 1.11.0.
 - Update Attune RAG from 1.2.0 to 1.2.2 for retrieval and file memory.
   The published Harness 1.9.0 still requires RAG 1.2.0. Use **`status`** to
   [inspect earlier assessments and repairs](docs/recovery-workflow.md#operator-commands)

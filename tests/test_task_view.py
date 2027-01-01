@@ -461,6 +461,20 @@ def test_oversized_projection_refuses_instead_of_truncating(work, monkeypatch):
         task_view.inspect(work[2]["directory"])
 
 
+def test_assessment_draft_exports_identify_the_saved_revision(work, capsys):
+    directory = work[2]["directory"]
+    record = task_contract.create_task(work[0], work[1], goal="Check opening", directory=directory)
+    for revision in (1, 2):
+        if revision == 2:
+            task_contract.revise_task(directory, checkpoint=record["checkpoint_digest"],
+                                      answers={"goal": "Check ending"})
+        saved = files_under(directory)
+        for fmt in ("markdown", "html"):
+            assert main(["status", str(directory), "--format", fmt]) == 0
+            assert f"**Saved revision:** {revision}" in capsys.readouterr().out
+        assert files_under(directory) == saved
+
+
 def test_other_profile_renders_its_envelope_and_corrupt_record_fails_visibly(work, capsys):
     """Since first-run journey T5 every task renders; only a record that cannot be read refuses."""
     directory = work[2]["directory"]

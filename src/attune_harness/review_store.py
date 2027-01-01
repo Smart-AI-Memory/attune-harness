@@ -126,10 +126,11 @@ class RunStore:
         try:
             if 'recovery' in record:
                 record['checkpoint_digest'] = checkpoint_digest(record)
-            payload = json.dumps(record, ensure_ascii=False, allow_nan=False, indent=2) + '\n'
-            if len(payload.encode('utf-8')) > 8 * 1024 * 1024:
+            # Publish the exact bytes checked here, without Windows newline translation.
+            payload = (json.dumps(record, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode('utf-8')
+            if len(payload) > 8 * 1024 * 1024:
                 raise ValueError('Run record exceeds 8 MiB')
-            with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=self.directory, delete=False) as stream:
+            with tempfile.NamedTemporaryFile(mode='wb', dir=self.directory, delete=False) as stream:
                 temporary = Path(stream.name)
                 stream.write(payload)
                 stream.flush()
