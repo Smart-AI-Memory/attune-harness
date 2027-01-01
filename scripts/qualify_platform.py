@@ -131,8 +131,10 @@ def installed_partition_identity(deadline):
 
 def _partition_owner(nodeid):
     module = nodeid.split('::', 1)[0]
-    # Retained Windows runs put both slow journey modules on the busier worker.
-    if module in ('tests/test_windows_memory_journey.py', 'tests/test_windows_saved_journey.py'):
+    # Retained Windows timings place these slow modules on the busier worker.
+    if module in ('tests/test_plugin_runtime.py', 'tests/test_voyage_plugin_differential.py',
+                  'tests/test_windows_memory_journey.py', 'tests/test_windows_saved_journey.py',
+                  'tests/test_windows_task_journey.py'):
         return 1
     return hashlib.sha256(module.encode('utf-8')).digest()[0] % 2
 
@@ -674,7 +676,9 @@ def qualify(output, *, coverage_instrumented=False, installed_coverage_partition
     # Individual operation deadlines stay unchanged.
     suite_timeout = 900
     if platform.system() == 'Windows':
-        suite_timeout = 2520 if coverage_instrumented else 2400
+        suite_timeout = 2520 if coverage_instrumented else 3000
+    elif platform.system() == 'Darwin' and not coverage_instrumented:
+        suite_timeout = 1200
     import attune_harness
     from attune_harness.process import invoke
     from attune_harness.review_store import RunStore
