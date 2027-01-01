@@ -278,7 +278,9 @@ def test_saved_print_restores_scroll_after_repeated_beforeprint(work):
     contracts.make(work)
     entries = task_view.inspect_saved_tasks(work[2]['directory'], [])
     rendered = task_view.render_saved_tasks(entries, 'html')
-    script, = re.findall(r'<script>(.*?)</script>', rendered, re.S)
+    script = task_view._REPLY_SCRIPT
+    assert rendered.count('<script>') == 1
+    assert rendered.count(f'<script>{script}</script>') == 1
     runner = r"""
 const assert = require('node:assert/strict');
 const window = new EventTarget();
