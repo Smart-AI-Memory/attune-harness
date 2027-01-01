@@ -271,6 +271,49 @@ def test_dom_snapshot_stdin_is_utf8_even_with_cp1252_default(work, monkeypatch):
     test_dom_briefing_selection_focus_repeat_and_fresh_document(work)
 
 
+def test_saved_print_restores_scroll_after_repeated_beforeprint(work):
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('Node.js is required to run the saved snapshot script')
+    contracts.make(work)
+    entries = task_view.inspect_saved_tasks(work[2]['directory'], [])
+    rendered = task_view.render_saved_tasks(entries, 'html')
+    script = task_view._REPLY_SCRIPT
+    assert rendered.count('<script>') == 1
+    assert rendered.count(f'<script>{script}</script>') == 1
+    runner = r"""
+const assert = require('node:assert/strict');
+const window = new EventTarget();
+const home = {id: 'saved-tasks', parentElement: {setAttribute() {}}};
+const document = {
+  getElementById: id => id === home.id ? home : null,
+  querySelectorAll: () => [],
+  addEventListener() {}
+};
+// Support both scrollTo(x, y) and scrollTo({left, top}).
+window.scrollTo = (x, y) => {
+  const {left, top} = typeof x === 'object' ? x : {left: x, top: y};
+  window.scrollX = left;
+  window.scrollY = top;
+};
+const script = require('node:fs').readFileSync(0, 'utf8');
+require('node:vm').runInNewContext(script, {window, document, location: {hash: ''}});
+const position = () => [window.scrollX, window.scrollY];
+for (const [x, y] of [[17, 320], [43, 780]]) {
+  window.scrollTo(x, y);
+  for (let i = 0; i < 2; i++) {
+    window.dispatchEvent(new Event('beforeprint'));
+    assert.deepEqual(position(), [0, 0]);
+  }
+  window.dispatchEvent(new Event('afterprint'));
+  assert.deepEqual(position(), [x, y]);
+}
+"""
+    result = subprocess.run([node, '-e', runner], input=script, text=True, encoding='utf-8',
+                            capture_output=True, timeout=15)
+    assert result.returncode == 0, result.stderr
+
+
 def test_dom_modified_clicks_hash_changes_and_print_cascade(work):
     node = shutil.which('node')
     if not node or subprocess.run([node, '-e', "require('jsdom')"], capture_output=True).returncode:
