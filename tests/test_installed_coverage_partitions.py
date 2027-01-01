@@ -204,8 +204,10 @@ def test_real_children_retain_installed_identity_post_k_union_subtests_and_names
         output / f'shard-{fixture_project["probe_owner"]}' / 'plugin-probe.json').read_bytes()
 
 
-def test_windows_journey_modules_run_once_on_the_lighter_installed_shard(fixture_project, tmp_path, monkeypatch):
-    modules = ('test_windows_memory_journey.py', 'test_windows_saved_journey.py')
+def test_windows_slow_modules_run_once_on_the_lighter_installed_shard(fixture_project, tmp_path, monkeypatch):
+    modules = ('test_plugin_runtime.py', 'test_voyage_plugin_differential.py',
+               'test_windows_memory_journey.py', 'test_windows_saved_journey.py',
+               'test_windows_task_journey.py')
     for name in modules:
         module = fixture_project['tests'] / name
         module.write_text(
