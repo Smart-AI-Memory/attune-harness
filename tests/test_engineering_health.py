@@ -77,6 +77,19 @@ def test_import_from_named_package_points_to_package_even_if_child_exists():
     assert report["all_imports"]["edges"] == 2
 
 
+def test_private_child_module_is_not_an_imported_private_symbol():
+    report = health.analyze(
+        {
+            "__init__": "",
+            "p.__init__": "from .. import a",
+            "p._helper": "",
+            "a": "from .p import _helper\nfrom attune_harness.p import _helper",
+        }
+    )
+    assert report["all_imports"]["cyclic_groups"] == [["a", "p.__init__"]]
+    assert report["private_names"] == report["relative_private_names"] == 0
+
+
 def test_duplicate_module_name_is_incomplete():
     with pytest.raises(ValueError, match="Duplicate module"):
         health.analyze({"x": "", "x.__init__": ""})
@@ -93,7 +106,8 @@ def test_unresolved_internal_dependency_is_incomplete():
         health.analyze({"one": "from .missing import thing"})
 
 
-def test_committed_snapshot_excludes_working_changes(tmp_path):
+@pytest.fixture
+def checkout(tmp_path):
     repo = tmp_path / "checkout"
     package = repo / health.PACKAGE
     package.mkdir(parents=True)
@@ -109,7 +123,7 @@ def test_committed_snapshot_excludes_working_changes(tmp_path):
                 "-c",
                 "core.autocrlf=false",
                 "-c",
-                "core.hooksPath=/dev/null",
+                f"core.hooksPath={tmp_path / 'empty-hooks'}",
                 "-c",
                 "user.name=Fixture",
                 "-c",
@@ -125,22 +139,67 @@ def test_committed_snapshot_excludes_working_changes(tmp_path):
     git("init", "-q")
     git("add", ".")
     git("commit", "-qm", "Reference")
+    return repo, git
+
+
+def test_committed_snapshot_excludes_working_changes(checkout, tmp_path):
+    repo, git = checkout
+    package = repo / health.PACKAGE
     revision = git("rev-parse", "HEAD")
-    source.write_bytes(b"value = 2\n")
+    (package / "a.py").write_bytes(b"value = 2\n")
     git("commit", "-qam", "Later change")
-    config.write_bytes(b"broken")
+    (repo / "pyproject.toml").write_bytes(b"broken")
     (package / "untracked.py").write_bytes(b"value = 3\n")
     target = tmp_path / "snapshot"
     metadata, paths = health.snapshot(repo, revision, target)
     assert metadata == {
         "revision": revision,
         "source_tree": git("rev-parse", revision + ":src/attune_harness"),
+        "package": "src/attune_harness",
+        "config_path": "pyproject.toml",
+        "config_blob": git("rev-parse", revision + ":pyproject.toml"),
     }
     assert paths == ["src/attune_harness/a.py"]
     assert (target / paths[0]).read_bytes() == b"# first line\nvalue = 1\n"
     assert (target / "pyproject.toml").read_bytes() == b"[tool.ruff]\n"
     with pytest.raises(FileExistsError):
         health.snapshot(repo, "HEAD", target)
+
+
+@pytest.mark.parametrize("name", ["pyproject.toml", "src/attune_harness/a.py"])
+def test_symlink_blob_is_never_analyzed_as_file_contents(checkout, tmp_path, name):
+    repo, git = checkout
+    # Use a real Git symlink entry without requiring OS symlink privileges.
+    oid = git("rev-parse", "HEAD:" + name)
+    git("update-index", "--cacheinfo", f"120000,{oid},{name}")
+    git("commit", "-qm", "Link")
+    with pytest.raises(ValueError, match="regular file"):
+        health.snapshot(repo, "HEAD", tmp_path / "snapshot")
+
+
+@pytest.mark.parametrize(
+    "name", ["ruff.toml", "src/.ruff.toml", "src/attune_harness/ruff.toml"]
+)
+def test_standalone_ruff_config_is_never_silently_ignored(checkout, tmp_path, name):
+    repo, git = checkout
+    (repo / name).write_bytes(b"line-length = 90\n")
+    git("add", name)
+    git("commit", "-qm", "Additional Ruff configuration")
+    with pytest.raises(ValueError, match="configuration"):
+        health.snapshot(repo, "HEAD", tmp_path / "snapshot")
+
+
+@pytest.mark.parametrize("setting", ["force-exclude = true", 'extend = "other.toml"'])
+def test_unsupported_source_selection_or_config_refuses_measurement(
+    checkout, tmp_path, setting
+):
+    repo, git = checkout
+    (repo / "pyproject.toml").write_text(
+        "[tool.ruff]\n" + setting + "\n", encoding="utf-8"
+    )
+    git("commit", "-qam", "Change Ruff scope")
+    with pytest.raises(ValueError, match="configuration"):
+        health.snapshot(repo, "HEAD", tmp_path / "snapshot")
 
 
 def test_lint_findings_are_advisory_and_paths_are_relative(tmp_path, monkeypatch):

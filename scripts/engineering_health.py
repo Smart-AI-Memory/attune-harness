@@ -10,13 +10,43 @@ import re
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 PACKAGE = "src/attune_harness"
+CONFIG = "pyproject.toml"
 RULES = "C90,F,B,SIM,TID,PLC0415"
 
 
 def git(root, *args):
     return subprocess.check_output(["git", *args], cwd=root)
+
+
+def tracked_inputs(root, commit):
+    """Accept only regular sources and one self-contained Ruff configuration."""
+    entries = git(
+        root, "ls-tree", "-rz", commit, "--", CONFIG, "ruff.toml", ".ruff.toml", "src"
+    )
+    blobs = {}
+    for entry in entries.decode().split("\0"):
+        if not entry:
+            continue
+        metadata, name = entry.split("\t", 1)
+        mode, kind, oid = metadata.split()
+        in_package = name.startswith(PACKAGE + "/")
+        path = Path(name)
+        if name != CONFIG:
+            if (
+                in_package or path.parent in (Path("."), Path("src"))
+            ) and path.name in (CONFIG, "ruff.toml", ".ruff.toml"):
+                raise ValueError(f"Unsupported additional configuration: {name}")
+            if not in_package or not name.endswith(".py"):
+                continue
+        if kind != "blob" or mode not in ("100644", "100755"):
+            raise ValueError(f"Expected a regular file: {name}")
+        blobs[name] = oid
+    if CONFIG not in blobs:
+        raise ValueError("Missing pyproject.toml configuration")
+    return blobs
 
 
 def snapshot(root, revision, destination):
@@ -27,18 +57,29 @@ def snapshot(root, revision, destination):
         .strip()
     )
     tree = git(root, "rev-parse", f"{commit}:{PACKAGE}").decode().strip()
-    files = git(root, "ls-tree", "-rz", "--name-only", commit, "--", PACKAGE)
-    paths = sorted(p for p in files.decode().split("\0") if p.endswith(".py"))
+    blobs = tracked_inputs(root, commit)
+    paths = sorted(name for name in blobs if name != CONFIG)
     if not paths:
         raise ValueError("No tracked Python sources")
-    for name in ["pyproject.toml", *paths]:
+    for name in [CONFIG, *paths]:
         path = destination / name
         if not path.resolve().is_relative_to(destination.resolve()):
             raise ValueError("Unexpected source path")
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as output:
-            output.write(git(root, "show", f"{commit}:{name}"))
-    return {"revision": commit, "source_tree": tree}, paths
+            output.write(git(root, "cat-file", "blob", blobs[name]))
+    with (destination / CONFIG).open("rb") as stream:
+        tool = tomllib.load(stream).get("tool", {})
+    ruff = tool.get("ruff", {}) if isinstance(tool, dict) else None
+    if not isinstance(ruff, dict) or "extend" in ruff or ruff.get("force-exclude"):
+        raise ValueError("Unsupported Ruff configuration for a fixed source selection")
+    return {
+        "revision": commit,
+        "source_tree": tree,
+        "package": PACKAGE,
+        "config_path": CONFIG,
+        "config_blob": blobs[CONFIG],
+    }, paths
 
 
 def reachable(start, edges):
@@ -93,8 +134,9 @@ def internal_targets(node, module, modules):
             return
     for alias in node.names:
         candidate = ".".join(filter(None, (base, alias.name)))
-        if node.module in (None, "attune_harness") and candidate in modules:
-            yield candidate, None
+        if candidate in modules:
+            target = candidate if node.module in (None, "attune_harness") else base
+            yield target, None
         else:
             yield base or "__init__", alias.name
 
@@ -159,7 +201,7 @@ def lint(root, paths, *, expanded=False):
         "ruff",
         "check",
         "--config",
-        "pyproject.toml",
+        CONFIG,
         "--no-cache",
         "--no-fix",
         "--output-format",

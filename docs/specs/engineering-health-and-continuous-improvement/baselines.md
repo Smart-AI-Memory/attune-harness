@@ -43,6 +43,8 @@ It provides no full-suite, installed-wheel, platform or live-provider verdict.
    Count it as internal if at least one imported target is in the package.
    Count private names per imported alias using the original leading underscore.
    Exclude module targets and self-imports from that private-name count.
+   For example, if `p/_helper.py` exists, `from .p import _helper` adds
+   an edge to `p` and contributes zero private symbols.
 4. Build a directed graph with a vertex per package file, including
    `__init__`. Resolve relative and absolute package imports. For
    `from . import x`, use the module `x` if present, otherwise the package
@@ -85,6 +87,13 @@ JSON report. Findings leave the exit code at 0. Missing inputs, unresolved
 internal modules, failed analyzers or unreadable results produce an error on
 stderr and exit 2. The script requires no network access or changes to CI.
 
+The report records the package path, source tree and Git blob ID of the
+root `pyproject.toml`. Only regular Git files can supply Python sources and
+configuration. The method requires a self-contained root configuration.
+It refuses additional Ruff configuration files along the package path,
+nested project configurations, `extend` and `force-exclude = true`.
+Review the method before comparing revisions that require those features.
+
 ## Measurement design
 
 Read committed Git blobs at one resolved commit for both AST analysis and
@@ -104,8 +113,13 @@ stop measurement instead of producing a partial scorecard.
 Two clean checkouts of the reference commit, also the T1 implementation
 base, produced byte-identical JSON on macOS with CPython 3.12.2 and Ruff
 0.14.4. Both used source tree `ae86f715bd2e589f5fbfe34d594b179327fb8693`.
-The report SHA-256 was
+The initial report SHA-256 was
 `03e8f2e524630b853087f5719949aff253731b8ab3d9227186ebaeec975ce41a`.
+After adding the package and configuration fields, two clean readings
+of the same reference produced SHA-256
+`80b3dc21d02ce27c0fb77d22467310822482624bfc9c8f49a5bd465c9278a687`.
+Both identified `src/attune_harness` and `pyproject.toml` blob
+`7818d17b6dbbd2a7043a2b47bcc8c949a9824f27`. All earlier fields were identical.
 Every source count and the four complexity scores matched the table.
 All five groups matched the earlier NetworkX membership. Configured checks
 reported zero findings. The 788 advisory findings break down as follows.
