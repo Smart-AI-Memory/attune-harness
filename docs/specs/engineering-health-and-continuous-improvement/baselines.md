@@ -92,6 +92,10 @@ root `pyproject.toml`. Only regular Git files can supply Python sources and
 configuration. The method requires a self-contained root configuration.
 It refuses additional Ruff configuration files along the package path,
 nested project configurations, `extend` and `force-exclude = true`.
+Before counting findings, the script checks Ruff's directory selection
+against the tracked Python files in the snapshot. If the two sets differ,
+the script exits with code 2 and emits no report. Exclusions that affect
+only files outside the package leave the measurement unchanged.
 Review the method before comparing revisions that require those features.
 
 ## Measurement design

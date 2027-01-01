@@ -196,6 +196,17 @@ def analyze(sources):
     }
 
 
+def verify_ruff_selection(root, paths):
+    """Refuse comparisons when Ruff's directory scan picks different files."""
+    listing = subprocess.check_output(
+        ["ruff", "check", "--config", CONFIG, "--no-cache", "--show-files", PACKAGE],
+        cwd=root,
+    )
+    selected = {Path(line) for line in listing.decode().splitlines()}
+    if selected != {root / path for path in paths}:
+        raise ValueError("Ruff file selection differs from the tracked Python sources")
+
+
 def lint(root, paths, *, expanded=False):
     command = [
         "ruff",
@@ -250,6 +261,7 @@ def measure(root, revision):
     with tempfile.TemporaryDirectory() as temporary:
         directory = Path(temporary).resolve()
         result, paths = snapshot(root, revision, directory)
+        verify_ruff_selection(directory, paths)
         sources = {}
         for path in paths:
             name = ".".join(Path(path).relative_to(PACKAGE).with_suffix("").parts)

@@ -3,6 +3,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
@@ -200,6 +201,51 @@ def test_unsupported_source_selection_or_config_refuses_measurement(
     git("commit", "-qam", "Change Ruff scope")
     with pytest.raises(ValueError, match="configuration"):
         health.snapshot(repo, "HEAD", tmp_path / "snapshot")
+
+
+@pytest.mark.parametrize("selection", [[], ["other.py"], ["a.py", "other.py"]])
+def test_mismatched_ruff_selection_stops_before_reporting(
+    checkout, monkeypatch, selection
+):
+    repo, _ = checkout
+    original = subprocess.check_output
+
+    def output(command, *, cwd):
+        if command[0] == "git":
+            return original(command, cwd=cwd)
+        if command == ["ruff", "--version"]:
+            return b"ruff 0.14.4"
+        assert "--show-files" in command and command[-1] == health.PACKAGE
+        return "".join(
+            f"{cwd / health.PACKAGE / path}\n" for path in selection
+        ).encode()
+
+    monkeypatch.setattr(subprocess, "check_output", output)
+    monkeypatch.setattr(health, "lint", lambda *a, **kw: pytest.fail("partial scope"))
+    with pytest.raises(ValueError, match="Ruff file selection"):
+        health.measure(repo, "HEAD")
+
+
+@pytest.mark.skipif(shutil.which("ruff") is None, reason="Local report requires Ruff")
+@pytest.mark.parametrize("setting", ["exclude", "extend-exclude"])
+def test_ruff_exclusions_cannot_hide_scope_drift(checkout, setting):
+    repo, git = checkout
+    package = repo / health.PACKAGE
+    (package / "ignored.py").write_bytes(b"import os\n")
+    config = repo / "pyproject.toml"
+    config.write_text(f'[tool.ruff]\n{setting} = ["ignored.py"]\n', encoding="utf-8")
+    git("add", ".")
+    git("commit", "-qm", "Exclude one package source")
+    with pytest.raises(ValueError, match="Ruff file selection"):
+        health.measure(repo, "HEAD")
+
+    config.write_text(f'[tool.ruff]\n{setting} = ["other.py"]\n', encoding="utf-8")
+    git("commit", "-qam", "Exclude only unrelated files")
+    report = health.measure(repo, "HEAD")
+    assert report["source"]["files"] == 2
+    assert (
+        report["configured"]["by_rule"] == report["advisory"]["by_rule"] == {"F401": 1}
+    )
 
 
 def test_lint_findings_are_advisory_and_paths_are_relative(tmp_path, monkeypatch):
