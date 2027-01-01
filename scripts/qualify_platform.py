@@ -677,6 +677,8 @@ def qualify(output, *, coverage_instrumented=False, installed_coverage_partition
     suite_timeout = 900
     if platform.system() == 'Windows':
         suite_timeout = 2520 if coverage_instrumented else 3000
+    elif platform.system() == 'Darwin' and not coverage_instrumented:
+        suite_timeout = 1200
     import attune_harness
     from attune_harness.process import invoke
     from attune_harness.review_store import RunStore

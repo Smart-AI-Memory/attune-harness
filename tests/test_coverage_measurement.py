@@ -320,6 +320,8 @@ def test_platform_timeout_preserves_qualification_boundary(tmp_path, monkeypatch
     expected_timeout = 900
     if system == 'Windows':
         expected_timeout = 2520 if instrumented else 3000
+    elif system == 'Darwin' and not instrumented:
+        expected_timeout = 1200
     original_xml = (b'<testsuites><testsuite tests="1" failures="0" errors="0" skipped="0">'
                     b'<testcase name="synthetic completed case"/></testsuite></testsuites>')
     original_log = b'original pytest output retained across controller timeout\n'
@@ -385,8 +387,9 @@ def test_installed_library_job_budget_keeps_windows_suite_headroom():
     job = yaml.safe_load(workflow.read_text())['jobs']['installed-library']
     # The hosted budget includes setup/evidence time outside the child budget.
     # Both Windows Server versions must have 50 minutes of child headroom;
-    # POSIX remains at 20 minutes.
-    assert job['timeout-minutes'] == "${{ startsWith(matrix.os, 'windows-') && 60 || 20 }}"
+    # macOS has 30 minutes including evidence time; Linux stays at 20.
+    assert job['timeout-minutes'] == (
+        "${{ startsWith(matrix.os, 'windows-') && 60 || matrix.os == 'macos-latest' && 30 || 20 }}")
     assert set(job['strategy']['matrix']['os']) == {
         'ubuntu-latest', 'macos-latest', 'windows-2022', 'windows-2025'}
     assert job['strategy']['matrix']['python'] == ['3.12']
