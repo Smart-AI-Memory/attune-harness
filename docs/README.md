@@ -31,6 +31,7 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 - [Harness 1.8.0 release notes](release-notes-1.8.0.md): Compatibility, memory changes and release limits
 - [Harness 1.8.0 readiness record](release-readiness-1.8.0.md): Candidate scope, documentation review and remaining release gates
 
+- [Engineering health and continuous improvement](specs/engineering-health-and-continuous-improvement/README.md) covers the [baseline method](specs/engineering-health-and-continuous-improvement/baselines.md), [validation criteria](specs/engineering-health-and-continuous-improvement/validation.md), [decisions](specs/engineering-health-and-continuous-improvement/decisions.md) and [Phase 1 tasks](specs/engineering-health-and-continuous-improvement/tasks.md).
 - [Trustworthy evidence specification](specs/trustworthy-evidence/README.md): Draft. Report lost evidence in `improve show`, test its refusals and remove two unused parts. Only T1 is authorized
 - [Trustworthy evidence tasks](specs/trustworthy-evidence/tasks.md): Draft. Four ordered tasks in the format that `plan` imports
 
