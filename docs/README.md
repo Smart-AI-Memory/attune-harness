@@ -18,6 +18,8 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 
 ## Project and technical references
 
+- [Harness 1.10.0 release notes](release-notes-1.10.0.md)
+- [Harness 1.10.0 readiness record](release-readiness-1.10.0.md)
 - [Harness 1.9.0 release notes](release-notes-1.9.0.md)
 - [Harness 1.9.0 readiness record](release-readiness-1.9.0.md)
 
@@ -28,6 +30,9 @@ Run `scripts/check_doc_links.py` to check tracked local links and index coverage
 
 - [Harness 1.8.0 release notes](release-notes-1.8.0.md): Compatibility, memory changes and release limits
 - [Harness 1.8.0 readiness record](release-readiness-1.8.0.md): Candidate scope, documentation review and remaining release gates
+
+- [Trustworthy evidence specification](specs/trustworthy-evidence/README.md): Draft. Report lost evidence in `improve show`, test its refusals and remove two unused parts. Only T1 is authorized
+- [Trustworthy evidence tasks](specs/trustworthy-evidence/tasks.md): Draft. Four ordered tasks in the format that `plan` imports
 
 - [Failure-and-recovery comparison specification](specs/failure-recovery-comparison/README.md) covers Harness, Superpowers, and native Claude Code. The offline controls are complete. Live work requires separate approval.
 - [Comparison design](specs/failure-recovery-comparison/design.md): Fixed scenarios, fair configurations, independent verdict and recovery evidence

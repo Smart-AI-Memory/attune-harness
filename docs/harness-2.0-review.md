@@ -49,9 +49,12 @@ questions. If you help during a first-use trial, record where you intervened.
 
 Use a separate disposable trial after assessment and before any decision.
 Set aside the candidate's original `pytest.json`. [Reopen the same cycle](cli-guide.md#review-a-measured-improvement)
-with **`improve show`**. The saved `all_protected_checks_passed` value describes
-the earlier comparison. It can remain true when a report is missing.
+with **`improve show`**. Expect `confirmed: false` under `evidence`, and the
+missing path in `detail` under `evidence.candidate`. The saved
+`all_protected_checks_passed` value describes the earlier comparison. It can
+remain true when a report is missing.
 
+The remaining steps check that answer without relying on Harness.
 For both `baseline` and `candidate`, locate each `artifacts` entry by its
 `path` under that result's `directory`. Compare the file's byte count and
 SHA-256 with `bytes` and `sha256`. For each path in `implementation`, compare
@@ -65,13 +68,14 @@ reappears, record the path and withhold the decision. Compare sizes and
 hashes only for entries that describe a file.
 
 An unlisted `tests/conftest.py` can affect a rerun even when every listed hash
-matches. Preserve unexplained files and their paths. Withhold the decision
+matches. Confirm that `unlisted_files` under `evidence` names it.
+Preserve unexplained files and their paths. Withhold the decision
 until you can account for them. Their presence alone doesn't show that the
 original run used them.
 
 If a required file is missing or differs, record the path, mark verification
 blocked and withhold the decision. Restore the original report and repeat
-the checks.
+the checks. Expect `confirmed: true` when you run **`improve show`** again.
 Confirm that the cycle's `checkpoint_digest` stayed the same and the
 decision is still pending.
 
@@ -83,7 +87,8 @@ blocked or untested. Distinguish a CLI process from an actual fresh assistant
 session. State which network and provider controls were exercised. Preserve a
 failed first run alongside any successful retry.
 
-For task 3, verify the captured tests before relying on a saved pass. In a
+For task 3, verify the captured tests before relying on a saved pass. Record
+what **`improve show`** prints under `evidence`. Then check it independently. In a
 separate disposable trial, open each result’s `record.json` in its task
 directory. For each entry in `request.snapshot.files`, check its path under
 that directory’s `inputs` folder. If the entry records a file, compare its

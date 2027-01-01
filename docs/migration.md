@@ -1,14 +1,14 @@
 # Move from Attune AI to Harness
 
-Updated on December 4, 2026, for Harness 1.9.0 preparation.
+Updated on December 23, 2026, for Harness 1.10.0 preparation.
 
-Harness 1.9.0 requires Python 3.12 or later. Check its
-[release readiness](release-readiness-1.9.0.md), then follow the
+Harness 1.10.0 requires Python 3.12 or later. Check its
+[release readiness](release-readiness-1.10.0.md), then follow the
 [installation guide](installation.md) to select an isolated runtime and check a
 local result.
 
-To evaluate 1.9.0 before publication, follow the
-[candidate wheel procedure](installation.md#check-the-190-candidate).
+To evaluate 1.10.0 before publication, follow the
+[candidate wheel procedure](installation.md#check-the-1100-candidate).
 The candidate retains legacy command environment inheritance. Keep the
 existing writer and hooks for Redis publication and session startup.
 
@@ -25,9 +25,9 @@ observations.
 
 <a id="prepare-to-upgrade-to-181"></a>
 
-## Prepare to upgrade to 1.9.0
+## Prepare to upgrade to 1.10.0
 
-Install Harness 1.9.0 in a separate Python 3.12 environment using
+Install Harness 1.10.0 in a separate Python 3.12 environment using
 [Upgrade and keep a rollback path](installation.md#upgrade-and-keep-a-rollback-path).
 Keep the previous runtime, original participant registry, memory sources, writer
 and hook settings, and saved tasks. Check the needed workflow before changing
@@ -37,7 +37,7 @@ The [1.6.0 release record](../help/release-1.6.0.json) identifies that older
 release's source and artifacts. Version 1.5.1 retains its Python 3.10 minimum.
 
 Command environment filtering is opt-in. Without an `environment` policy,
-command participants retain full parent inheritance through 1.9.0. See the
+command participants retain full parent inheritance through 1.10.0. See the
 [current deprecation schedule](command-environments.md#migrate-legacy-configurations).
 Add named-variable grants through the participant configuration's existing
 preparation and acceptance flow. Keep the original registry for 1.5.1 because

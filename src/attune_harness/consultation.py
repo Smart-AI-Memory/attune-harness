@@ -9,7 +9,7 @@ from time import monotonic
 from . import Task
 from .adapters import Attempt, JsonParticipant
 from .antigravity import AntigravityExchange
-from .consultation_evidence import assessment, claims
+from .consultation_evidence import answer_view, assessment, claims, saved_answers as _saved_answers
 from .consultation_snapshot import capture, validate as validate_snapshot
 from .native import NativeError, NativeExchange, validate_reasoning_effort
 from .participant_funding import require_admission, validate as validate_funding, model_key, FundingRefused
@@ -17,8 +17,7 @@ from .process import invoke
 from .recovery import RecoveryCursor, ReviewPaused, validate_events
 from .review_contract import bounded_text, canonical, digest, fields, parse_json
 from .review_store import RunStore, read_record, checkpoint_digest, PersistenceError
-from .command_environment import (invocation as command_environment, validate as validate_environment,
-                                  annotate, selected_configurations)
+from .command_environment import invocation as command_environment, validate as validate_environment
 
 PROFILE = 'model-consultation-v1'
 NATIVE_RESPONSE_PROFILE = 'consultation-answer-v1'
@@ -144,9 +143,23 @@ def validate_record(record, directory):
     validate_events(record, kinds=('consultation_turn',))
     from .consultation_recovery import validate_history
     validate_history(record)
+    for event in record['events']:
+        if event['state'] != 'completed':
+            continue
+        turn = owned_turn(record, event['operation_key'])
+        if event.get('request_digest') != digest(turn) or event.get('effect_class') != 'unknown':
+            raise ValueError('Saved operation does not match the reconstructed request')
+        result = event.get('result')
+        if not isinstance(result, dict) or result.get('status') not in ('completed', 'failed', 'cancelled'):
+            raise ValueError('Invalid saved consultation result')
+        # Failed turns can retain an answer. It does not change their status.
+        if result['status'] == 'completed' or result.get('answer') is not None:
+            _validate_answer(result.get('answer'), contract['snapshot'])
+    view = answer_view(record)
     decisions = record.get('citation_assessments', [])
     if not isinstance(decisions, list) or len(decisions) > 128:
         raise ValueError('Invalid citation assessment list')
+    anchors = {(row['round'], row['participant'], row['citation']) for row in claims(view)} if decisions else set()
     for item in decisions:
         fields(item, ('round', 'participant', 'citation', 'decision', 'note', 'snapshot_digest',
                       'prior_checkpoint', 'authority'))
@@ -157,13 +170,16 @@ def validate_record(record, directory):
                 or not isinstance(item['prior_checkpoint'], str) or len(item['prior_checkpoint']) != 64):
             raise ValueError('Invalid retained citation assessment')
         bounded_text(item['note'], 'host citation assessment', 2048)
-        if not any(all(row[k] == item[k] for k in ('round', 'participant', 'citation')) for row in claims(record)):
+        if (item['round'], item['participant'], item['citation']) not in anchors:
             raise ValueError('Unknown retained citation assessment')
     return record
 
 
 def answer(raw, snapshot):
-    value = parse_json(raw, 32768)
+    return _validate_answer(parse_json(raw, 32768), snapshot)
+
+
+def _validate_answer(value, snapshot):
     fields(value, ('verdict', 'summary', 'evidence'))
     if value['verdict'] not in ('approve', 'request_changes', 'recommend', 'disagree', 'uncertain'):
         raise ValueError('Unsupported participant verdict')
@@ -302,14 +318,6 @@ def dispatch(config, turn, cwd, cancel, *, admission=None):
 JOIN_GRACE_SECONDS = 2
 
 
-def _saved_answers(record):
-    events = {event['operation_key']: event for event in record['events']}
-    config = record['contract']['configuration']
-    return [{'round': number, 'participant': name, **copy.deepcopy(events[f'{number}:{name}']['result'])}
-            for number in range(config['rounds']) for name in config['participants']
-            if events.get(f'{number}:{name}', {}).get('state') == 'completed']
-
-
 def owned_turn(record, key):
     """Reconstruct a consultation request only from its accepted owner state."""
     config = record['contract']['configuration']
@@ -410,8 +418,10 @@ def run(directory, accepted, *, allow_external=False, allow_native=False, allow_
         cursor = RecoveryCursor(record, store, max_operations, dispatch_origin=origin)
         record['status'] = 'running'
         record.pop('error', None)
+        # finish() saves each event before the batch updates its summary.
+        # A fully replayed round has no pending batch to do that work.
+        record['answers'] = _saved_answers(record)
         store.save(record)
-        answers = []
         try:
             for round_number in range(config['rounds']):
                 pending = []
@@ -434,11 +444,14 @@ def run(directory, accepted, *, allow_external=False, allow_native=False, allow_
                             from .recovery import UnresolvedOperation
                             raise UnresolvedOperation('Consultation turn may have executed; reconcile before resume')
                     if event is not None and event['state'] == 'completed':
-                        _, result = cursor.begin(key, 'consultation_turn', effect_class='unknown',
-                                                 request_digest=digest(turn))
-                        answers.append({'round': round_number, 'participant': name, **result})
+                        cursor.begin(key, 'consultation_turn', effect_class='unknown',
+                                     request_digest=digest(turn))
                     else:
                         pending.append((name, participant, turn))
+                if any(a['status'] == 'cancelled' for a in record['answers']):
+                    record['status'] = 'cancelled'
+                    store.save(record)
+                    return record
                 while pending:
                     if cancel.is_set():
                         record['status'] = 'cancelled'
@@ -478,23 +491,13 @@ def run(directory, accepted, *, allow_external=False, allow_native=False, allow_
                                          effect_class='unknown', request_digest=digest(turn))
                     interrupted, unresolved = _round_batch(cursor, admitted, dispatcher, store.directory, cancel,
                                                            funding_admissions)
-                    for name, _, _, event in admitted:
-                        if event['state'] == 'completed':
-                            answers.append({'round': round_number, 'participant': name, **copy.deepcopy(event['result'])})
                     pending = pending[count:]
-                    replayed = {(a['round'], a['participant']) for a in answers}
-                    # Keep later saved answers if cancellation interrupts journal replay.
-                    record['answers'] = answers + [a for a in record['answers']
-                        if (a['round'], a['participant']) not in replayed]
-                    # Configuration order is stable even when replies arrive out of order.
-                    order = {name: index for index, name in enumerate(config['participants'])}
-                    record['answers'].sort(key=lambda a: (a['round'], order[a['participant']]))
-                    answers.sort(key=lambda a: (a['round'], order[a['participant']]))
+                    record['answers'] = _saved_answers(record)
                     if unresolved:
                         record['status'] = 'unresolved'
                         store.save(record)
                         return record
-                    if interrupted or cancel.is_set() or any(a['status'] == 'cancelled' for a in answers):
+                    if interrupted or cancel.is_set() or any(a['status'] == 'cancelled' for a in record['answers']):
                         record['status'] = 'cancelled'
                         store.save(record)
                         return record
@@ -505,7 +508,7 @@ def run(directory, accepted, *, allow_external=False, allow_native=False, allow_
                     record['answers'] = _saved_answers(record)
                     store.save(record)
                     return record
-                stopped = [a for a in answers if a['round'] == round_number]
+                stopped = [a for a in record['answers'] if a['round'] == round_number]
                 if any(a['status'] != 'completed' for a in stopped):
                     record['status'] = 'partial' if any(a['status'] == 'completed' for a in stopped) else 'failed'
                     store.save(record)
@@ -543,6 +546,7 @@ def reconcile(directory, checkpoint, round_number, participant, *, retry_refused
     store = RunStore(Path(directory), existing=True)
     with store.lease():
         record = load(directory)
+        record['answers'] = _saved_answers(record)
         return reconcile_turn(record, store, checkpoint, round_number, participant, retry_refused=retry_refused)
 
 
@@ -555,6 +559,7 @@ def abandon(directory, checkpoint):
             raise ValueError('Stale checkpoint')
         if record['status'] in ('completed', 'cancelled'):
             raise ValueError('Consultation is already terminal')
+        record['answers'] = _saved_answers(record)
         record['abandonment'] = {'effects': 'unknown', 'prior_checkpoint': checkpoint,
                                  'previous_status': record['status']}
         record['status'] = 'cancelled'
@@ -563,16 +568,8 @@ def abandon(directory, checkpoint):
 
 
 def inspect_evidence(directory):
-    record = load(directory)
-    result = {'schema_version': 1, 'operation': record['operation'], 'status': record['status'],
-            'contract_digest': record['contract_digest'], 'checkpoint_digest': record['checkpoint_digest'],
-            'snapshot_digest': record['contract']['snapshot']['digest'], 'claims': claims(record),
-            'authority': 'inspection_only'}
-    from .funding_output import summaries
-    funding = summaries(record)
-    if funding:
-        result['funding'] = funding
-    return annotate(result, selected_configurations(record))
+    from .consultation_output import evidence_view
+    return evidence_view(load(directory), raw_status=True)
 
 
 def assess_citation(directory, checkpoint, round_number, participant, citation, decision, note):
@@ -606,6 +603,7 @@ def assess_citations(directory, checkpoint, decisions):
                 items.append(item)
             except ValueError as exc:
                 raise ValueError(f'Citation decision {index}: {exc}') from None
+        record['answers'] = _saved_answers(record)
         record['citation_assessments'] = existing + items
         store.save(record)
         return record

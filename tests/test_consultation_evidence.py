@@ -7,6 +7,7 @@ import pytest
 
 from attune_harness.consultation_evidence import assessment, claims, lines
 from attune_harness.command_environment import NOTICE
+from test_openai_funding import api  # Offline transport fixture with synthetic credentials.
 
 
 def record():
@@ -308,3 +309,98 @@ def test_cli_single_and_batch_options_are_exclusive(tmp_path, capsys, extra, mes
     assert main(args) == 2
     assert message in json.loads(capsys.readouterr().out)['error']['detail']
     assert (directory / 'record.json').read_bytes() == saved
+
+
+def test_recovered_assessments_keep_their_round_and_participant(tmp_path, monkeypatch):
+    from attune_harness import consultation as c
+    from attune_harness.review_store import RunStore
+    from test_consultation import prepared, objection, last_reply_checkpoint
+
+    _, directory, initial = prepared(tmp_path, 'roundtable')
+    last_reply_checkpoint(directory, initial, monkeypatch, objection)
+    interrupted = c.load(directory)
+    assessed = c.assess_citation(directory, interrupted['checkpoint_digest'], 1, 'critic',
+                                 0, 'rejected', 'Counterexample')
+    # A legacy record may already contain assessments alongside a stale summary.
+    RunStore(directory, existing=True).save({**assessed, 'answers': assessed['answers'][:1]})
+    before = (directory / 'record.json').read_bytes()
+    rows = c.inspect_evidence(directory)['claims']
+    assert [(r['round'], r['participant'], r['support']) for r in rows] == [
+        (0, 'reviewer', 'unchecked'), (0, 'critic', 'unchecked'),
+        (1, 'reviewer', 'unchecked'), (1, 'critic', 'rejected')]
+    assert rows[-1]['assessments'] == assessed['citation_assessments']
+    assert (directory / 'record.json').read_bytes() == before
+    resumed = c.run(directory, initial['contract_digest'], allow_external=True,
+                    dispatcher=lambda *args: pytest.fail('unexpected dispatch'))
+    assert resumed['citation_assessments'] == assessed['citation_assessments']
+    assert c.inspect_evidence(directory)['claims'] == rows
+
+
+def test_recovery_uses_only_the_current_retry_and_keeps_configured_order(tmp_path, monkeypatch):
+    from attune_harness import consultation as c
+    from test_consultation import last_reply_checkpoint, objection
+    from test_consultation_partial import stopped
+
+    directory, initial, partial, _ = stopped(tmp_path)
+    reopened = c.reconcile(directory, partial['checkpoint_digest'], 0, 'reviewer', retry_refused=True)
+    assert [a['participant'] for a in c.answer_view(reopened)['answers']] == ['critic']
+    _, final = last_reply_checkpoint(directory, initial, monkeypatch, objection)
+    interrupted = c.load(directory)
+    assert interrupted['events'][0]['attempts'] == 2
+    assert interrupted['recovery']['reconciliations'][0]['previous']['result']['status'] == 'failed'
+    assert [a['participant'] for a in interrupted['answers']] == ['critic']
+    assert [a['participant'] for a in c.answer_view(interrupted)['answers']] == ['reviewer', 'critic']
+    assert [r['participant'] for r in c.inspect_evidence(directory)['claims']] == ['reviewer']
+    assert c.run(directory, initial['contract_digest'], allow_external=True,
+                 dispatcher=lambda *args: pytest.fail('unexpected retry')) == final
+
+
+@pytest.mark.parametrize('change', ['duplicate', 'wrong_round', 'assignment', 'request', 'citation'])
+def test_recovery_rejects_inconsistent_saved_turns_before_display(tmp_path, change):
+    from attune_harness import consultation as c
+    from attune_harness.review_store import RunStore
+    from test_consultation import prepared, objection
+
+    _, directory, initial = prepared(tmp_path)
+    record = c.run(directory, initial['contract_digest'], allow_external=True, dispatcher=objection)
+    event = record['events'][0]
+    if change == 'duplicate':
+        record['answers'] *= 2
+    elif change == 'wrong_round':
+        record['answers'][0]['round'] = False
+    else:
+        record['answers'] = []
+        if change == 'assignment':
+            event['result']['participant'] = 'another-seat'
+        elif change == 'request':
+            event['request_digest'] = '0' * 64
+        else:
+            event['result']['answer']['evidence'][0]['line'] = 123
+    RunStore(directory, existing=True).save(record)
+    before = (directory / 'record.json').read_bytes()
+    with pytest.raises(ValueError):
+        c.inspect_evidence(directory)
+    assert (directory / 'record.json').read_bytes() == before
+
+
+def test_funded_reply_recovery_preserves_usage_without_another_call(tmp_path, api, monkeypatch):
+    from attune_harness import consultation as c
+    from attune_harness.review_contract import canonical
+    from test_consultation import last_reply_checkpoint
+    from test_openai_funding import KEY_NAME, prepare
+
+    directory, initial = prepare(tmp_path)
+    _, done = last_reply_checkpoint(directory, initial, monkeypatch, c.dispatch, allow_api_spend=True)
+    assert len(api.calls) == 1
+    assert done['events'][0]['funding']['dispatch_outcome'] == 'completed'
+    assert done['answers'][0]['identity']['usage']['state'] == 'reported'
+
+    def unexpected(*args, **kwargs):
+        pytest.fail('Recovery attempted another funded admission')
+
+    monkeypatch.delenv(KEY_NAME)
+    monkeypatch.setattr('attune_harness.participant_funding.admit', unexpected)
+    assert len(c.inspect_evidence(directory)['claims']) == 1
+    restored = c.run(directory, initial['contract_digest'], allow_external=True, allow_api_spend=True)
+    assert len(api.calls) == 1
+    assert canonical(restored) == canonical(done)

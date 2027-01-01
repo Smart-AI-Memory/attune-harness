@@ -103,9 +103,11 @@ The failing fixture has `calc.py` return `a - b` and a protected test asserting
 ### File-memory reads
 
 Use `attune-harness memory --config ROOTS_CONFIG` as the prefix.
-The [fixture producers](fixtures.md) specify the matching authority and content;
-document-tier tests install the pinned `attune-rag==1.2.0`. Raw-only no-dependency
-qualification remains a separate success profile.
+The [fixture producers](fixtures.md) specify the matching authority and content.
+For document-tier tests, install the exact `attune-rag` version pinned in
+[pyproject.toml](../../../pyproject.toml) for the checkout under test. The
+approved baseline used 1.2.0. Raw-only qualification without dependencies
+remains a separate success profile.
 
 | Command in order | Refusal owner and source | How the previous artifact satisfies it; remaining Windows work |
 |---|---|---|

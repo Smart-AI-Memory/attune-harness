@@ -6,21 +6,21 @@ Updated on December 20, 2026.
 
 ## Installation
 
-The installation instructions below describe Harness 1.9.0. Features marked
-**2.0 preview only** require the wheel identified in the
-[2.0 review brief](harness-2.0-review.md), not the published 1.9.0 wheel.
-For 1.9.0 prepublication checks, use the exact wheel named
-in the [1.9.0 readiness record](release-readiness-1.9.0.md). The
-[published 1.8.0 release](https://github.com/Smart-AI-Memory/attune-harness/releases/tag/v1.8.0)
-retains its source and verified distributions. For an existing installation,
+The installation instructions below describe Harness 1.10.0. Before publication,
+follow the [candidate wheel procedure](installation.md#check-the-1100-candidate)
+and check the [readiness record](release-readiness-1.10.0.md).
+
+For the published [Harness 1.9.0 release](https://pypi.org/project/attune-harness/1.9.0/),
+see the [1.9.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/installation.md).
+For other installed versions,
 check `attune-harness COMMAND --help` and use the guide for that release.
 Historical walkthroughs retain their original version and runtime.
 
-After [PyPI lists 1.9.0](https://pypi.org/project/attune-harness/1.9.0/), install
+After [PyPI lists 1.10.0](https://pypi.org/project/attune-harness/1.10.0/), install
 it in its own environment:
 
 ```sh
-uv tool install --python 3.12 'attune-harness==1.9.0'
+uv tool install --python 3.12 'attune-harness==1.10.0'
 ```
 
 The base carries the forms, verification, local retrieval, review, test, MCP and
@@ -28,7 +28,7 @@ acceptance dependencies. Add Redis or Voyage when you need those integrations;
 `all` includes both and excludes `plan-oauth` and experimental native memory.
 The separate [participant funding guide](participant-funding.md) describes
 explicit OpenAI API funding and the `openai-plan` software profile, its exact
-runtime limits and outstanding live qualification. Harness 1.9.0 requires
+runtime limits and outstanding live qualification. Harness 1.10.0 requires
 Python 3.12 or later. Earlier releases retain their original Python minimum.
 The [installation guide](installation.md) covers executable checks, alternatives,
 optional profiles, selection of the managed Python interpreter for module and
@@ -229,6 +229,10 @@ To try those steps without a model call, use the local calculator example below.
 
 Before you begin:
 
+- Run `git --version` in the shell you’ll use for practice before creating any
+  files. If the shell can’t find Git, open a terminal with Git on its PATH or
+  [install Git](https://git-scm.com/install). Run `git --version` again, then
+  continue with the same practice directory.
 - Use one [selected runtime](installation.md#select-python-for-module-and-fixture-examples)
   containing Harness and pytest. Activate it so both `attune-harness` and `python`
   use that environment. Run `python -m pytest --version` before creating the
@@ -311,11 +315,16 @@ matches the **`--interpreter`** path you supplied. Run
 Restore pytest in the original environment and repeat the check.
 A passing arithmetic demo doesn't check pytest.
 
-Run one command at a time. Stop after the preview and inspect `request.config.path`
-in the saved `record.json`. It should point to the tutorial registry you selected.
+Run one command at a time. For step 2, use the **`plan`** command in this guide
+with the tutorial registry you selected. The preview command printed by
+**`init`** uses the project's `participants.json`. If that file doesn't exist,
+step 1 creates it with review-only participants.
+
+Stop after the preview and inspect `request.config.path` in the saved
+`record.json`. If it points to a different registry, stop before accepting.
 When you approve the plan, copy its current `checkpoint_digest` into
-`<preview-checkpoint>`. The final two commands
-are separate execution and inspection steps.
+`<preview-checkpoint>`. The final two commands are separate execution and
+inspection steps.
 
 <!-- journey: plan-starter -->
 ```sh
@@ -353,6 +362,15 @@ Preview and `--accept` remain separate steps.
 | Accept with **`plan --accept`** | `accepted`; acceptance receipt retained | Acceptance applies to this checkpoint. Changed requirements need a revised draft and acceptance. |
 | Start with **`build`** | `completed` when the work and checks finish | `--allow-external` permits the configured local command subprocesses in this example. It is a separate execution decision; it grants no paid-model permission. |
 | Inspect with **`status`** | Saved status and evidence | Confirm completion, file changes, protected check results and any blocking finding. A successful inspection exit alone does not establish successful work. |
+
+If **`init`** reports `File exists` or `WinError 183` for `~/harness-tasks`,
+check whether that path is a file. If it is, keep the file and choose a new
+task directory outside your calculator checkout, such as
+`~/calculator-tasks/starter-plan`. Repeat step 1 with the new `--task-dir`.
+In step 2, use the returned `.work.json` path for `--request`. Replace
+`~/harness-tasks/starter-plan` with your new task directory in every
+calculator command from step 2 onward, including **`status`** and the
+[draft correction commands](#correct-the-calculator-draft).
 
 If preview reports `Not a regular input file` for the path after `--config`,
 check whether the task directory exists. If it doesn't, keep the original
@@ -448,7 +466,9 @@ build, review and status journey in `scripts/check_installed.py` (`FREEZE` and
 
 A task directory may not sit behind a symlink. That rules out `/tmp` on macOS,
 which links to `/private/tmp`; the refusal names the link and the resolved path
-to use instead.
+to use instead. If **`status`** refuses a symlink to a saved task, confirm the
+original task directory in your saved receipt. Run `attune-harness status TASK_DIR`
+with that directory instead of the symlink.
 
 ### Resolve unmapped legacy task context
 
@@ -940,9 +960,29 @@ digests differ or you can't verify a match, stop and review the current request.
 Check that `status` and `presentation.current_result.outcome` both read `draft`
 and that `checkpoint_digest` still matches the preview. Status can exit 0 and
 report a saved draft while the current result is `blocked`. If the current
-result is missing or blocked, stop and read its detail and next action. Use the
-matching checkpoint for `--checkpoint` only after these checks. The request
-digest identifies the request and cannot authorize execution.
+result is missing or blocked, stop and read its detail and next action. If a
+captured file was temporarily missing, restore the original file, reopen the
+same draft, and repeat the checks. If the intended inputs changed, create a new
+preview and review it before accepting.
+
+Use the matching checkpoint for `--checkpoint` only after these checks. The
+request digest identifies the request and cannot authorize execution.
+
+Before accepting, check pytest through the **Command interpreter** in the
+saved status. Copy the path from rendered Markdown or use its decoded value
+from the JSON status evidence. Static HTML and raw Markdown can display
+escaped characters in a path.
+
+In Bash or zsh, run `IFS= read -r test_python`, paste the exact path without
+surrounding quotes, and press Enter. Then run:
+
+```sh
+"$test_python" -m pytest --version
+```
+
+If the executable or pytest is unavailable, stop before accepting. Check the
+project setup for that interpreter. After recovery, reopen the same draft and
+repeat the request, checkpoint, and pytest checks.
 
 When you're ready to start the captured tests, run **`test`** with `--accept`.
 This records acceptance and starts the captured run in the same command. In
@@ -1141,8 +1181,8 @@ check `problems` for the affected root before changing the query.
 
 ### Serve local memory to a session
 
-**2.0 preview only.** The published 1.9.0 wheel does not serve local file roots
-through this command. The Redis-configured route is documented below.
+Harness 1.10.0 serves local file roots when Redis is not configured.
+If you configured Redis, Harness continues to use it.
 
 Configure the file roots that the receiving agent may read. For example, a
 memory configuration for one local directory can contain:
@@ -1435,8 +1475,7 @@ the visible reference; the full saved goal and definitions remain available
 without JavaScript. Snapshot inspection time and caller-report time are separate.
 ## Review a measured improvement
 
-**2.0 preview only.** The published 1.9.0 wheel does not include the
-`improve` command.
+The `improve` command requires Harness 1.10.0 or later.
 
 Use `attune-harness improve` when a captured pytest run reports a failing
 test and you want to evaluate one proposed change. You choose the test,
@@ -1495,13 +1534,35 @@ release uses its own workflow.
    work. If you cannot confirm the folder or the review, stop before
    recording a decision.
 
+   **`improve show`** measures both captured runs again and reports the result
+   under `evidence`. Read it before you rely on the saved comparison:
+
+   - `confirmed: true` means that both runs still match the review.
+   - `confirmed: false` means that a run is missing or has changed. Read
+     `detail` under `baseline` or `candidate`, then follow `next_action`. The
+     saved `assessment` still describes the earlier comparison, so
+     `all_protected_checks_passed` can remain `true`.
+   - `unlisted_files` names files in a run's `inputs` folder that the capture
+     didn't record. They can change a rerun. Find out where they came from
+     before you decide.
+
+   To restore a missing cycle or captured Test folder, copy it unchanged from a
+   trusted backup to its recorded path. Stop if restoring would overwrite
+   existing work. If you only have an exported summary, leave the decision
+   pending.
+
+   Don't use **`status`** to check the original run. It compares a captured Test
+   with the current project, so it reports the original as `blocked` after you
+   prepare the candidate.
+
+   Harness 1.10.0 doesn't print `evidence`. With that version, check the byte
+   count and SHA-256 of each saved file against its `artifacts` entry.
+
    If `all_protected_checks_passed` is `false`, stop before recording
    `accept`. A lower failure count can include a newly failing check.
-   Compare the failed test IDs in the two saved `stdout.txt` artifacts.
-   Resolve each artifact path from its `baseline.directory` or
-   `candidate.directory`, and check its byte count and SHA-256 against
-   the corresponding `artifacts` entry before relying on it. Keep both
-   captured Test directories unchanged.
+   Compare the failed test IDs in the two saved `stdout.txt` artifacts, in the
+   `baseline.directory` and `candidate.directory` folders. Keep both captured
+   Test directories unchanged.
    If the saved output omits failed test IDs, leave the decision pending.
    Identify the pytest option that hides failed test IDs. In a disposable
    checkout, change only that reporting option. For example, replace `-rN`

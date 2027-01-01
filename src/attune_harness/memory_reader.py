@@ -36,6 +36,7 @@ from .memory_controls import (
     provenance_fields, scan_instructions, staleness,
 )
 from .paths import _protected, validate_file_path
+from .retrieval import RAG_VERSION
 from .review_contract import bounded_text, digest, fields, parse_json, versioned
 
 TIERS = ("raw", "personal", "curated")
@@ -44,7 +45,6 @@ SNAPSHOT_FILES = 4096
 SNAPSHOT_BYTES = 64 * 1024 * 1024
 RAW_TTL_SECONDS = 30 * 24 * 3600
 RECENCY_HALF_LIFE_SECONDS = 259200  # three days, as the file stash scores it
-RAG_VERSION = "1.2.0"
 SIDECARS = ("summaries_by_path.json", ".verdicts.jsonl")
 CAPABILITIES = {
     "read": list(TIERS),

@@ -1,5 +1,5 @@
-For Harness 1.9.0, use the [CLI guide](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/cli-guide.md)
-and [supported workflows](https://github.com/Smart-AI-Memory/attune-harness/blob/86fb16f64940d6805430daf77eb8f377ab78398f/docs/supported-journeys.md).
+For Harness 1.10.0, use the [CLI guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/cli-guide.md)
+and [supported workflows](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/supported-journeys.md).
 The command examples on this page document 1.5.1.
 
 ## Typical use

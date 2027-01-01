@@ -3,6 +3,7 @@
 from collections import OrderedDict
 import copy
 import hashlib
+import json
 import time
 from pathlib import Path
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
@@ -30,7 +31,16 @@ def answer_names(plan, *, repair=False):
 def load_task_registry(path):
     path = Path(path).resolve()
     raw = read_text(path, 131072)
-    value = validate_registry(parse_json(raw), path, minimum_participants=1)
+    try:
+        parsed = parse_json(raw)
+    except json.JSONDecodeError as exc:
+        raise json.JSONDecodeError(
+            f"Invalid JSON in participant registry {path}: {exc.msg}", exc.doc, exc.pos
+        ) from exc
+    try:
+        value = validate_registry(parsed, path, minimum_participants=1)
+    except ValueError as exc:
+        raise ValueError(f'Invalid participant registry {path}: {exc}') from exc
     return value, {'path': str(path), 'sha256': hashlib.sha256(raw.encode('utf-8')).hexdigest()}
 
 
@@ -78,7 +88,14 @@ def profile_defaults(path, project_root, plan, registry):
 
 def safe_storage(directory):
     directory = Path(directory).absolute()
-    refuse_symlinked('Task storage', directory)
+    try:
+        refuse_symlinked('Task storage', directory)
+    except ValueError as error:
+        error.status_next_action = (
+            'Find the original task directory in your saved receipt. '
+            'Confirm the path, then run attune-harness status on that directory.'
+        )
+        raise
     if any(p in ('.git', '.hg', '.svn') for p in directory.parts):
         raise ValueError('Task storage cannot use repository metadata')
     return directory.resolve()

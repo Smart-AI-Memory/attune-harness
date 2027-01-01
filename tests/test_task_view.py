@@ -7,6 +7,7 @@ import json
 from argparse import Namespace
 from datetime import datetime
 from html.parser import HTMLParser
+from pathlib import Path
 
 import pytest
 import test_work_build as builds
@@ -293,6 +294,24 @@ def test_json_status_is_byte_identical_to_existing_owner(work, capsys):
         assert "Export every finding" in capsys.readouterr().out
 
 
+def test_feature_status_shortcut_keeps_json_error_and_matches_readable_guidance(work, capsys, monkeypatch):
+    contracts.make(work)
+    directory = work[2]["directory"]
+    before = files_under(directory)
+    is_symlink = Path.is_symlink
+    monkeypatch.setattr(Path, "is_symlink", lambda path: path == directory or is_symlink(path))
+    assert main(["status", str(directory)]) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["blocking"] is True and refusal["status"] == "failed"
+    assert refusal["error"]["type"] == "ValueError"
+    assert "original task directory in your saved receipt" in refusal["next_action"]
+    assert main(["status", str(directory), "--format", "markdown"]) == 2
+    readable = json.loads(capsys.readouterr().out)
+    assert readable["next_action"] == refusal["next_action"]
+    assert readable["error"] == refusal["error"]
+    assert files_under(directory) == before
+
+
 def test_completed_planning_is_not_completed_build(work):
     contracts.make(work)
     result = plan_work(work[2]["directory"], exchange_factory=plans.Scripted)
@@ -440,6 +459,20 @@ def test_oversized_projection_refuses_instead_of_truncating(work, monkeypatch):
     monkeypatch.setattr(task_view, "MAX_VIEW_BYTES", 32)
     with pytest.raises(ValueError, match="JSON|json"):
         task_view.inspect(work[2]["directory"])
+
+
+def test_assessment_draft_exports_identify_the_saved_revision(work, capsys):
+    directory = work[2]["directory"]
+    record = task_contract.create_task(work[0], work[1], goal="Check opening", directory=directory)
+    for revision in (1, 2):
+        if revision == 2:
+            task_contract.revise_task(directory, checkpoint=record["checkpoint_digest"],
+                                      answers={"goal": "Check ending"})
+        saved = files_under(directory)
+        for fmt in ("markdown", "html"):
+            assert main(["status", str(directory), "--format", fmt]) == 0
+            assert f"**Saved revision:** {revision}" in capsys.readouterr().out
+        assert files_under(directory) == saved
 
 
 def test_other_profile_renders_its_envelope_and_corrupt_record_fails_visibly(work, capsys):

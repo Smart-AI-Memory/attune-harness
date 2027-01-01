@@ -460,6 +460,35 @@ def test_symlink_parent_rejected_before_creating_task(project, tmp_path):
     assert not (target / "task").exists()
 
 
+@pytest.mark.parametrize("component", ["directory", "parent"])
+def test_status_refuses_task_shortcut_and_points_to_original(project, tmp_path, capsys, component):
+    directory, task = create(project, tmp_path)
+    record = directory / "record.json"
+    saved = record.read_bytes()
+    link = tmp_path / "shortcut"
+    target = directory if component == "directory" else directory.parent
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except OSError as error:
+        if getattr(error, "winerror", None) == 1314:
+            pytest.skip("Creating symlinks requires Windows privileges")
+        raise
+    shortcut = link if component == "directory" else link / directory.name
+
+    assert main(["status", str(shortcut)]) == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["status"] == "failed"
+    assert refusal["error"]["type"] == "ValueError"
+    assert "cannot traverse a symlink" in refusal["error"]["detail"]
+    assert "original task directory in your saved receipt" in refusal["next_action"]
+    assert str(shortcut) not in refusal["next_action"]
+    assert "checkpoint_digest" not in refusal
+
+    assert main(["status", str(directory)]) == 0
+    assert json.loads(capsys.readouterr().out)["checkpoint_digest"] == task["checkpoint_digest"]
+    assert record.read_bytes() == saved
+
+
 def test_change_scope_distinguishes_clean_files_and_staged_deletions(project, tmp_path):
     put(project, "src/demo/clean.py", "value = 1\n")
     subprocess.run(["git", "-C", str(project), "add", "."], check=True)
@@ -664,3 +693,790 @@ def test_cancel_before_dispatch_has_no_observed_tests(project, tmp_path):
     assert outcome(cancelled) == "cancelled"
     assert "pytest" not in cancelled["presentation"]["current_result"]
     assert "pytest.json" not in cancelled["presentation"]["markdown"]
+
+
+@pytest.fixture
+def import_project(tmp_path):
+    """Small captured tree for cases that only vary the worker's import behavior."""
+    return (tmp_path / "inputs").resolve()
+
+
+def check_worker(project, source, expected, *, interpreter=sys.executable, plugins=()):
+    """Run an isolated real pytest worker, then check fresh and retained evidence."""
+    from attune_harness import test_execution
+    from attune_harness.review_contract import digest
+
+    directory = project.parent
+    path = directory / "pytest.json"
+    files = {p.relative_to(project).as_posix(): {} for p in project.rglob("*") if p.is_file()}
+    request = {
+        "snapshot": {"files": files},
+        "runner": {"interpreter": str(interpreter),
+                   "import_observer_sha256": test_execution.file_hash(test_execution.IMPORT_OBSERVER)},
+        "selection": {"changed_files": [source], "selected": ["tests/test_logic.py"]},
+        "task_id": "import",
+    }
+    argv = [
+        str(interpreter), "-B", str(test_execution.IMPORT_OBSERVER), str(test_execution.WORKER),
+        str(project), str(path), digest(request), digest(request["snapshot"]), "import:pytest:1",
+        "--rootdir", str(project), "-p", "no:cacheprovider",
+        *(arg for plugin in plugins for arg in ("-p", plugin)), "-q", "tests/test_logic.py",
+    ]
+    subprocess.run(argv, cwd=project, env=test_execution.execution_environment(), check=True, timeout=60)
+    evidence = path.read_bytes()
+    report = json.loads(evidence)
+    assert report["passed"] == report["calls"] == 1 and report["exit_code"] == 0
+    # Model a saved pass, including the exact artifact binding. A conflicting
+    # import must invalidate both the live observation and that saved pass.
+    saved = {
+        "artifacts": [{"path": path.name, "bytes": len(evidence), "sha256": test_execution.file_hash(path)}],
+        "pytest": {k: v for k, v in report.items() if k != "module_origins"},
+        "process": {"argv": argv, "returncode": 0},
+    }
+    if expected == "blocked":
+        with pytest.raises(ValueError, match="outside captured inputs") as error:
+            test_execution.observe(path, request, project)
+        assert source in str(error.value)
+        with pytest.raises(ValueError, match="outside captured inputs"):
+            test_execution.verify_saved_pass(directory, request, saved)
+    else:
+        assert test_execution.observe(path, request, project) == report
+        assert expected in test_execution.verify_saved_pass(directory, request, saved)
+    assert path.read_bytes() == evidence
+    return report
+
+
+@pytest.fixture
+def origin_environment(tmp_path):
+    import os
+    from pathlib import Path
+    import venv
+
+    # A regular installed package takes precedence over a local namespace
+    # portion, even with the captured project first on sys.path.
+    env = tmp_path / "env"
+    venv.EnvBuilder(with_pip=False, symlinks=os.name != "nt").create(env)
+    interpreter = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    packages = Path(subprocess.check_output(
+        [str(interpreter), "-c", "import sysconfig; print(sysconfig.get_path('purelib'))"],
+        text=True,
+    ).strip())
+    assert packages.is_relative_to(env)
+    put(packages, "pytest-libraries.pth", str(Path(pytest.__file__).parent.parent) + "\n")
+    put(packages, "origin_demo/__init__.py", "")
+    return interpreter, packages
+
+
+@pytest.mark.parametrize(
+    "prefix", ["", "src/", "lib/", "tests/", "temporary/"]
+)
+@pytest.mark.parametrize("external", [True, False])
+def test_import_origin_with_same_named_installed_package(
+    request, tmp_path, prefix, external, origin_environment
+):
+    from pathlib import Path
+
+    # Keep both flat and src layouts end to end with a real Git repository.
+    project = request.getfixturevalue("project" if prefix in ("", "src/") else "import_project")
+    interpreter, packages = origin_environment
+    installed = put(packages, "origin_demo/logic.py", "value = 'installed'\n")
+    if prefix == "lib/":
+        put(project, "pytest.ini", "[pytest]\npythonpath = lib\n")
+    source = prefix + "origin_demo/logic.py"
+    put(project, source, "value = 'captured'\n")
+    if not external:
+        put(project, prefix + "origin_demo/__init__.py", "")
+    if prefix == "temporary/":
+        put(project, "tests/test_logic.py",
+            "import sys\nfrom pathlib import Path\n"
+            "def test_value():\n"
+            "    sys.path.insert(0, str(Path('temporary').resolve()))\n"
+            "    try:\n"
+            "        from origin_demo.logic import value\n"
+            "        assert value in ('installed', 'captured')\n"
+            "    finally:\n"
+            "        sys.path.pop(0)\n")
+    else:
+        put(project, "tests/test_logic.py",
+            "from origin_demo.logic import value\n"
+            "def test_value():\n    assert value in ('installed', 'captured')\n")
+    if prefix not in ("", "src/"):
+        report = check_worker(project, source, "blocked" if external else "1 matched", interpreter=interpreter)
+        expected = installed if external else project / source
+        assert Path(report["module_origins"]["origin_demo.logic"]) == expected.resolve()
+        if prefix == "temporary/":
+            assert "temporary" in report["import_roots"]
+        return
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=str(interpreter)
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    expected = installed if external else directory / "inputs" / source
+    assert Path(report["module_origins"]["origin_demo.logic"]) == expected.resolve()
+    assert outcome(result) == ("blocked" if external else "passed")
+    assert test_change.exit_code(result) == (2 if external else 0)
+    assert outcome(inspect_task(directory)) == outcome(result)
+    assert outcome(execute_task(directory)) == outcome(result)
+
+
+@pytest.mark.parametrize("cleanup", ["remove", "replace", "captured"])
+def test_import_origin_after_cache_cleanup(project, tmp_path, origin_environment, cleanup):
+    interpreter, packages = origin_environment
+    source = "src/origin_demo/logic.py"
+    installed = put(packages, "origin_demo/logic.py", "value = 'installed'\n")
+    put(project, source, "value = 'captured'\n")
+    if cleanup == "captured":
+        put(project, "src/origin_demo/__init__.py", "")
+    expected = "captured" if cleanup == "captured" else "installed"
+    body = (
+        "import importlib, sys\nfrom pathlib import Path\n"
+        "def test_value():\n"
+        "    from origin_demo.logic import value\n"
+        f"    assert value == {expected!r}\n"
+        "    sys.modules.pop('origin_demo.logic')\n"
+    )
+    if cleanup == "replace":
+        body += (
+            "    import origin_demo\n"
+            "    origin_demo.__path__.insert(0, str(Path('src/origin_demo').resolve()))\n"
+            "    assert importlib.import_module('origin_demo.logic').value == 'captured'\n"
+        )
+    put(project, "tests/test_logic.py", body)
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(project, directory, scope=[source], interpreter=str(interpreter))
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    path = directory / "pytest.json"
+    evidence = path.read_bytes()
+    report = json.loads(evidence)
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    captured = (directory / "inputs" / source).resolve()
+    final = report["module_origins"].get("origin_demo.logic")
+    assert final == (str(captured) if cleanup == "replace" else None)
+    checkpoint = (directory / "record.json").read_bytes()
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        current = task["presentation"]["current_result"]
+        if cleanup == "captured":
+            assert current["outcome"] == "passed"
+            assert "1 matched" in current["detail"]
+        else:
+            assert current["outcome"] == "blocked"
+            assert "outside captured inputs" in current["detail"]
+    origin = captured if cleanup == "captured" else installed.resolve()
+    assert report["earlier_origins"]["origin_demo.logic"] == [str(origin)]
+    assert (directory / "record.json").read_bytes() == checkpoint
+    assert path.read_bytes() == evidence
+
+
+@pytest.mark.parametrize(("source", "delegated"), [
+    pytest.param("src/origin_demo/logic.py", False, id="src/origin_demo/logic.py"),
+    pytest.param("json.py", False, id="json.py"),
+    pytest.param("json.py", True, id="delegated"),
+])
+def test_import_origin_explicit_plugin(import_project, origin_environment, source, delegated):
+    project = import_project
+    interpreter, packages = origin_environment
+    load = "    import json\n    return json.loads('42')\n"
+    if delegated:
+        put(packages, "origin_demo/helper.py", "def load():\n" + load)
+        load = "    from .helper import load\n    return load()\n"
+    put(packages, "origin_demo/logic.py",
+        "import pytest\n@pytest.fixture\ndef plugin_value():\n" + load)
+    put(project, source, "value = 1\n")
+    put(project, "tests/test_logic.py", "def test_value(plugin_value): assert plugin_value == 42\n")
+    check_worker(project, source, "blocked", interpreter=interpreter, plugins=["origin_demo.logic"])
+
+
+@pytest.mark.parametrize("wrapper", ["callable", "lru_cache"])
+@pytest.mark.parametrize("cleanup", [True, False])
+def test_import_origin_wrapped_fixture(import_project, origin_environment, wrapper, cleanup):
+    interpreter, packages = origin_environment
+    if cleanup:
+        source = "src/origin_demo/logic.py"
+        put(packages, "origin_demo/logic.py", "value = 42\n")
+        load = "import sys\nfrom origin_demo.logic import value\nsys.modules.pop('origin_demo.logic')\nreturn value"
+    else:
+        source = "json.py"
+        load = "import json\nreturn json.loads('42')"
+    if wrapper == "lru_cache":
+        helper = "from functools import lru_cache\n@lru_cache(None)\ndef read():\n    "
+        helper += load.replace("\n", "\n    ") + "\n"
+    else:
+        # Pytest accepts callable fixtures even if they cannot be hashed.
+        helper = "class Reader:\n    __name__ = 'read'\n    __hash__ = None\n    def __call__(self):\n        "
+        helper += load.replace("\n", "\n        ") + "\nread = Reader()\n"
+    put(packages, "origin_demo/helper.py", helper)
+    put(packages, "origin_demo/plugin.py",
+        "import pytest\nfrom .helper import read\nplugin_value = pytest.fixture(name='plugin_value')(read)\n")
+    put(import_project, source, "value = 1\n")
+    put(import_project, "tests/test_logic.py", "def test_ok(plugin_value): assert plugin_value == 42\n")
+    report = check_worker(
+        import_project, source, "blocked", interpreter=interpreter, plugins=["origin_demo.plugin"]
+    )
+    if cleanup:
+        assert "origin_demo.logic" not in report["module_origins"]
+        assert report["earlier_origins"]["origin_demo.logic"] == [str((packages / "origin_demo/logic.py").resolve())]
+    else:
+        assert "json" not in report["startup_only"]
+
+
+@pytest.mark.parametrize("registration", ["hook", "addopts", "conftest", "partial"])
+def test_import_origin_registered_plugin(import_project, origin_environment, registration):
+    project = import_project
+    interpreter, packages = origin_environment
+    put(project, "json.py", "value = 1\n")
+    plugins = []
+    if registration == "partial":
+        plugins.append("origin_demo.logic")
+        put(packages, "origin_demo/helper.py", "def load():\n    import json\n    return json.loads('42')\n")
+        put(packages, "origin_demo/logic.py",
+            "import pytest\nfrom functools import partial\nfrom .helper import load\n"
+            "callback = partial(load)\ncallback.__name__ = 'plugin_value'\n"
+            "plugin_value = pytest.fixture(callback)\n")
+        put(project, "tests/test_logic.py", "def test_ok(plugin_value): assert plugin_value == 42\n")
+    elif registration == "hook":
+        plugins.append("origin_demo.logic")
+        put(packages, "origin_demo/helper.py",
+            "def pytest_runtest_setup(item):\n    import json\n    assert json.loads('42') == 42\n")
+        put(packages, "origin_demo/logic.py", "from .helper import pytest_runtest_setup\n")
+        put(project, "tests/test_logic.py", "def test_ok(): assert True\n")
+    else:
+        if registration == "addopts":
+            put(project, "pytest.ini", "[pytest]\naddopts = -p origin_demo.logic\n")
+        else:
+            put(project, "conftest.py", "pytest_plugins = ['origin_demo.logic']\n")
+        put(packages, "origin_demo/logic.py",
+            "import pytest, json\n@pytest.fixture\ndef plugin_value(): return json.loads('42')\n")
+        put(project, "tests/test_logic.py", "def test_ok(plugin_value): assert plugin_value == 42\n")
+    check_worker(project, "json.py", "blocked", interpreter=interpreter, plugins=plugins)
+
+
+@pytest.mark.parametrize("prefix", ["", "src/"])
+@pytest.mark.parametrize(
+    "use", ["unrelated", "collection", "helper", "dynamic", "importorskip", "exec", "exec_dict", "run_path", "dunder"]
+)
+def test_import_origin_preloaded_json(import_project, prefix, use):
+    project = import_project
+    source = prefix + "json.py"
+    put(project, source, "value = 42\n")
+    put(project, "helper.py", "from json import loads\n")
+    body = {
+        "unrelated": "def test_ok(): assert 2 + 2 == 4\n",
+        "dunder": "import importlib\ndef test_ok(): assert importlib.__import__('json').loads('42') == 42\n",
+        "importorskip": "import pytest\ndef test_ok(): assert pytest.importorskip('json').loads('42') == 42\n",
+        "exec": "def test_ok(): exec('import json')\n",
+        "exec_dict": "def test_ok(): exec('import json', {})\n",
+        "run_path": "import runpy\ndef test_ok(): assert runpy.run_path('helper.py')['loads']('42') == 42\n",
+        "collection": "import json\ndef test_ok(): assert json.loads('42') == 42\n",
+        "helper": "def test_ok():\n    import helper\n    assert helper.loads('42') == 42\n",
+        "dynamic": "def test_ok():\n    from importlib import import_module\n"
+                   "    assert import_module('json').loads('42') == 42\n",
+    }
+    put(project, "tests/test_logic.py", body[use])
+    report = check_worker(project, source, "1 not observed" if use == "unrelated" else "blocked")
+    assert report["module_origins"]["json"].endswith("__init__.py")
+    assert ("json" in report["startup_only"]) == (use == "unrelated")
+
+
+@pytest.mark.parametrize("used", [False, True, "wildcard", "builtins", "importlib"])
+def test_import_origin_default_pytest_plugins(import_project, used):
+    project = import_project
+    source = "src/xml/etree/ElementTree.py"
+    put(project, source, "# namespace shadowed by the standard library\n")
+    body = "def test_ok(): assert 2 + 2 == 4\n"
+    if used in ("builtins", "importlib"):
+        body = (
+            f"import {used}\n"
+            "def test_ok():\n"
+            f"    mod = {used}.__import__('etree.ElementTree', {{'__package__': 'xml'}}, level=1)\n"
+            "    assert mod.ElementTree.fromstring('<x/>').tag == 'x'\n"
+        )
+    elif used:
+        target = "*" if used == "wildcard" else "ElementTree"
+        body = f"from xml.etree import {target}\ndef test_ok(): assert ElementTree\n"
+    put(project, "tests/test_logic.py", body)
+    check_worker(project, source, "blocked" if used else "1 not observed")
+
+
+def test_import_origin_absolute_pythonpath(project, tmp_path):
+    source = "lib/demo_original/logic.py"
+    put(project, source, "value = 42\n")
+    put(project, "lib/demo_original/__init__.py", "")
+    put(project, "pytest.ini", f"[pytest]\npythonpath = {(project / 'lib').as_posix()!r}\n")
+    put(project, "tests/test_logic.py",
+        "from demo_original.logic import value\ndef test_ok(): assert value == 42\n")
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=sys.executable
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        assert outcome(task) == "blocked"
+        assert "pythonpath" in task["presentation"]["current_result"]["detail"]
+
+
+def test_import_origin_original_checkout_at_runtime(project, tmp_path):
+    source = "lib/origin_probe/logic.py"
+    put(project, source, "value = 42\n")
+    put(project, "tests/test_logic.py",
+        "import sys\ndef test_ok():\n"
+        f"    sys.path.insert(0, {str(project / 'lib')!r})\n"
+        "    try:\n"
+        "        from origin_probe.logic import value\n"
+        "        assert value == 42\n"
+        "    finally:\n"
+        "        sys.path.pop(0)\n")
+    directory = tmp_path / "check"
+    draft = test_change.create_test_task(
+        project, directory, scope=[source], interpreter=sys.executable
+    )
+    test_change.accept_test_task(directory, draft["checkpoint_digest"])
+    result = execute_task(directory)
+    report = json.loads((directory / "pytest.json").read_bytes())
+    assert report["passed"] == 1 and report["exit_code"] == 0
+    assert report["module_origins"]["origin_probe.logic"] == str((project / source).resolve())
+    for task in (result, inspect_task(directory), execute_task(directory)):
+        assert outcome(task) == "blocked"
+        assert source in task["presentation"]["current_result"]["detail"]
+
+
+def test_import_origin_nested_conftest(import_project):
+    project = import_project
+    put(project, "conftest.py", "# root\n")
+    put(project, "tests/conftest.py", "# nested\n")
+    put(project, "tests/test_logic.py", "def test_ok(): assert True\n")
+    report = check_worker(project, "conftest.py", "1 ambiguous")
+    assert report["module_origins"]["conftest"] == str((project / "tests/conftest.py").resolve())
+
+
+def _verify_fresh_and_saved(
+    project, report, changed_files, expected, *, interpreter=sys.executable, original_root=None
+):
+    """Exercise both fresh observe() and saved verify_saved_pass() without extra subprocesses."""
+    from attune_harness import test_execution
+    from attune_harness.review_contract import digest
+
+    directory = project.parent
+    files = {p.relative_to(project).as_posix(): {} for p in project.rglob("*") if p.is_file()}
+    snapshot = {"files": files}
+    if original_root is not None:
+        snapshot["root"] = str(original_root)
+    req = {
+        "snapshot": snapshot,
+        "runner": {
+            "interpreter": str(interpreter),
+            "import_observer_sha256": test_execution.file_hash(test_execution.IMPORT_OBSERVER),
+        },
+        "selection": {"changed_files": list(changed_files), "selected": ["tests/test_logic.py"]},
+        "task_id": "import",
+    }
+    bound = {
+        **report,
+        "token": digest(req),
+        "manifest": digest(req["snapshot"]),
+        "cwd": str(project),
+        "operation": "import:pytest:1",
+    }
+    path = directory / "pytest.json"
+    evidence = json.dumps(bound).encode("utf-8")
+    path.write_bytes(evidence)
+    saved = {
+        "artifacts": [{"path": path.name, "bytes": len(evidence), "sha256": test_execution.file_hash(path)}],
+        "pytest": {k: v for k, v in bound.items() if k != "module_origins"},
+        "process": {"argv": [str(interpreter)], "returncode": 0},
+    }
+    if expected == "blocked":
+        with pytest.raises(ValueError, match="outside captured inputs") as err:
+            test_execution.observe(path, req, project)
+        assert changed_files[0] in str(err.value)
+        with pytest.raises(ValueError, match="outside captured inputs"):
+            test_execution.verify_saved_pass(directory, req, saved)
+    else:
+        assert test_execution.observe(path, req, project) == bound
+        assert expected in test_execution.verify_saved_pass(directory, req, saved)
+
+
+def test_import_origin_runtime_external_package_under_nondefault_root(import_project, tmp_path):
+    project = import_project
+    checkout = (tmp_path / "checkout").resolve()
+    site = (tmp_path / "runtime-site").resolve()
+    put(site, "runtime_probe/__init__.py", "")
+    put(site, "runtime_flat.py", "value = 42\n")
+    put(site, "runtime_probe/logic.py", "value = 'installed'\n")
+    put(site, "runtime_probe/nested/__init__.py", "value = 'installed'\n")
+    source = "lib/runtime_probe/logic.py"
+    package = "components/python/runtime_probe/nested/__init__.py"
+    unrelated = "lib/other/logic.py"
+    rival = "src/runtime_probe/logic.py"
+    initializer = "lib/runtime_probe/__init__.py"
+    flat = "lib/runtime_flat.py"
+    sibling = "lib/runtime_probe/runtime_flat.py"
+    deeper = "app/sub/runtime_flat.py"
+    put(project, "app/__init__.py", "")
+    put(project, deeper, "value = 1\n")
+    for name in (source, package, unrelated, rival, initializer, flat, sibling):
+        put(project, name, "value = 'captured'\n")
+    put(
+        project, "tests/test_logic.py",
+        "import sys\n"
+        "def test_value():\n"
+        f"    sys.path.insert(0, {str(site)!r})\n"
+        "    try:\n"
+        "        import runtime_flat\n"
+        "        assert runtime_flat.value == 42\n"
+        "        from runtime_probe import logic, nested\n"
+        "        assert logic.value == nested.value == 'installed'\n"
+        "        sys.modules.pop('runtime_probe.nested')\n"
+        "    finally:\n"
+        "        sys.path.pop(0)\n",
+    )
+    report = check_worker(project, unrelated, "1 not observed")
+    assert str(site) in report["external_roots"]
+    assert "lib" not in report["import_roots"]
+    assert report["module_origins"]["runtime_probe.logic"] == str(site / "runtime_probe/logic.py")
+    assert report["earlier_origins"]["runtime_probe.nested"] == [
+        str(site / "runtime_probe/nested/__init__.py")
+    ]
+    assert report["module_origins"]["runtime_probe"] == str(site / "runtime_probe/__init__.py")
+    assert report["module_origins"]["runtime_flat"] == str(site / "runtime_flat.py")
+    for changed in (source, package, initializer, flat):
+        _verify_fresh_and_saved(project, report, [changed], "blocked", original_root=checkout)
+
+    # Do not confuse the package member with the separate top-level module.
+    for changed in (sibling, deeper):
+        _verify_fresh_and_saved(project, report, [changed], "1 not observed")
+    # Require the complete qualified name and its exact path under a recorded root.
+    origins = report["module_origins"]
+    for alternate in (
+        {"external_roots": [str(site.parent)]},
+        {"startup_only": [*report["startup_only"], "runtime_probe.logic"]},
+        {"module_origins": {**origins, "runtime_probe.logic": str(project / rival)}},
+        {"module_origins": {**origins, "runtime_probe.logic": str(site / "other/logic.py")}},
+    ):
+        _verify_fresh_and_saved(project, {**report, **alternate}, [source], "1 not observed")
+
+
+def test_import_origin_thread_pool_executor_and_missing_optional(import_project, tmp_path):
+    project = import_project
+    missing_data = (tmp_path / "missing_data.txt").resolve()
+    put(project, "json.py", "value = 42\n")
+    put(project, "src/unrelated.py", "value = 1\n")
+    put(project, "src/data_loader.py", f"open({str(missing_data)!r}).read()\n")
+    put(
+        project,
+        "tests/test_logic.py",
+        "from concurrent.futures import ThreadPoolExecutor\n"
+        "import importlib\n"
+        "def test_ok():\n"
+        "    try:\n"
+        "        import definitely_missing_optional_dep_xyz\n"
+        "    except ModuleNotFoundError:\n"
+        "        pass\n"
+        "    try:\n"
+        "        import data_loader\n"
+        "    except FileNotFoundError:\n"
+        "        pass\n"
+        "    with ThreadPoolExecutor(max_workers=1) as pool:\n"
+        "        mod = pool.submit(importlib.import_module, 'json').result()\n"
+        "    assert mod.loads('42') == 42\n",
+    )
+    report = check_worker(project, "json.py", "blocked")
+    assert "json" not in report["startup_only"]
+    assert "definitely_missing_optional_dep_xyz" not in report["earlier_origins"]
+    # A missing data file FileNotFoundError during import must record only the
+    # captured module itself, never the missing external data filename.
+    assert report["earlier_origins"]["data_loader"] == [
+        str((project / "src/data_loader.py").resolve())
+    ]
+    _verify_fresh_and_saved(project, report, ["src/data_loader.py"], "1 matched")
+    # The genuinely missing optional dependency must not false-block an unrelated changed file.
+    _verify_fresh_and_saved(project, report, ["src/unrelated.py"], "1 not observed")
+
+
+def test_import_origin_early_startup_external_root_before_addoption(import_project, tmp_path):
+    from attune_harness._pytest_imports import ImportObserver
+
+    project = import_project
+    checkout = (tmp_path / "checkout").resolve()
+    early_lib = checkout / "early_lib"
+    (early_lib / "origin_probe").mkdir(parents=True)
+    (early_lib / "origin_probe/logic.py").write_text("value = 1\n", encoding="utf-8")
+    put(project, "early_lib/origin_probe/logic.py", "value = 1\n")
+    put(project, "tests/test_logic.py", "def test_ok(): assert True\n")
+    installed_logic = (tmp_path / "site/origin_probe/logic.py").resolve()
+    installed_logic.parent.mkdir(parents=True)
+    installed_logic.write_text("value = 42\n", encoding="utf-8")
+
+    observer = ImportObserver(project, [])
+
+    def fake_worker():
+        # Simulate a captured module mutating and restoring sys.path before
+        # pytest_addoption runs.
+        sys.path.insert(0, str(early_lib))
+        try:
+            __import__("sys")
+        finally:
+            sys.path.pop(0)
+        observer.pytest_addoption(None)
+        observer.observe_roots()
+        return 0
+
+    assert observer.run(fake_worker) == 0
+    report = {
+        "collected": ["tests/test_logic.py::test_ok"],
+        "deselected": 0,
+        "calls": 1,
+        "passed": 1,
+        "failed": 0,
+        "skipped": 0,
+        "setup_errors": 0,
+        "collection_errors": 0,
+        "collect_only": False,
+        "session_started": True,
+        "pytest_version": pytest.__version__,
+        "python": sys.version,
+        "interpreter": str(sys.executable),
+        "exit_code": 0,
+        "module_origins": {"origin_probe.logic": str(installed_logic)},
+    }
+    observer.annotate(report)
+    assert str(early_lib.resolve()) in report["external_roots"]
+    _verify_fresh_and_saved(
+        project,
+        report,
+        ["early_lib/origin_probe/logic.py"],
+        "blocked",
+        original_root=checkout,
+    )
+
+
+def test_import_origin_caught_exceptions_and_dynamic_original_root(
+    import_project, tmp_path, origin_environment
+):
+    project = import_project
+    interpreter, packages = origin_environment
+    checkout = (tmp_path / "checkout").resolve()
+    (checkout / "lib/origin_probe").mkdir(parents=True)
+    (checkout / "lib/origin_probe/logic.py").write_text("value = 1\n", encoding="utf-8")
+
+    # Python loads editable .pth entries before the observer starts.
+    editable = "editable/origin_probe/installed.py"
+    put(checkout, editable, "value = 1\n")
+    put(project, editable, "value = 1\n")
+    put(packages, "editable.pth", str(checkout / "editable") + "\n")
+    put(packages, "origin_probe/installed.py", "value = 42\n")
+
+    put(packages, "origin_probe/__init__.py", "")
+    put(packages, "origin_probe/logic.py", "value = 42\n")
+    put(packages, "origin_probe/bad_syntax.py", "def broken(:\n")
+    put(packages, "origin_probe/first.py", "value = 42\n")
+    for child in ("view", "iterator"):
+        put(packages, f"origin_probe/{child}.py", "value = 42\n")
+        put(project, f"src/origin_probe/{child}.py", "value = 1\n")
+    put(packages, "origin_probe/sub/overlap.py", "def broken(:\n")
+    put(project, "src/origin_probe/overlap.py", "value = 1\n")
+    put(packages, "origin_probe/sub/__init__.py", "")
+    put(packages, "origin_probe/sub/bad_nested.py", "def broken(:\n")
+    put(project, "src/origin_probe/sub/bad_nested.py", "value = 1\n")
+    put(packages, "origin_probe/bad_lazy.py", "def broken(:\n")
+    put(project, "src/origin_probe/bad_lazy.py", "value = 1\n")
+    put(packages, "origin_probe/bad_star.py", "def broken(:\n")
+    put(project, "src/origin_probe/bad_star.py", "value = 1\n")
+    put(packages, "origin_probe/bad_view.py", "def broken(:\n")
+    put(project, "src/origin_probe/bad_view.py", "value = 1\n")
+    put(packages, "origin_probe/broken.py", "raise RuntimeError('second import failed')\n")
+    put(project, "src/origin_probe/first.py", "value = 1\n")
+    put(project, "lib/origin_probe/logic.py", "value = 1\n")
+    put(project, "src/origin_probe/bad_syntax.py", "value = 1\n")
+
+    put(packages, "importlib_probe/__init__.py", "")
+    put(packages, "importlib_probe/logic.py", "raise RuntimeError('importlib_probe exploded')\n")
+    put(project, "src/importlib_probe/logic.py", "value = 42\n")
+
+    put(
+        packages,
+        "origin_demo/direct_plugin.py",
+        "from functools import partial\n"
+        "import importlib\n"
+        "import pytest\n"
+        "callback = partial(importlib.import_module, 'json')\n"
+        "callback.__name__ = 'direct_json'\n"
+        "direct_json = pytest.fixture(callback)\n",
+    )
+    put(project, "json.py", "value = 1\n")
+
+    api_cases = (
+        ("stmt", "import origin_demo.stmt"),
+        ("bi", "__import__('origin_demo.bi')"),
+        ("il", "import importlib; importlib.__import__('origin_demo.il')"),
+        ("im", "import importlib; importlib.import_module('origin_demo.im')"),
+    )
+    for mod, _ in api_cases:
+        put(packages, f"origin_demo/{mod}.py", f"raise RuntimeError('{mod} exploded')\n")
+        put(project, f"src/origin_demo/{mod}.py", "value = 42\n")
+
+    lines = [
+        "import sys",
+        "def test_ok(direct_json):",
+        "    assert direct_json.loads('42') == 42",
+        f"    assert {str(checkout / 'editable')!r} in sys.path",
+        "    from origin_probe.installed import value",
+        "    assert value == 42",
+    ]
+    for _, stmt in api_cases:
+        lines.extend([
+            "    try:",
+            f"        {stmt}",
+            "    except RuntimeError:",
+            "        pass",
+        ])
+    lines.extend([
+        "    try:",
+        "        import importlib_probe.logic",
+        "    except RuntimeError:",
+        "        pass",
+        "    try:",
+        "        from origin_probe import first, broken",
+        "    except RuntimeError:",
+        "        assert sys.modules.pop('origin_probe.first').value == 42",
+        "    else:",
+        "        raise AssertionError('the second import should fail')",
+        "    try:",
+        "        from origin_probe import bad_syntax",
+        "    except SyntaxError:",
+        "        pass",
+        "    try:",
+        "        __import__('origin_probe', fromlist={'bad_view'})",
+        "    except SyntaxError:",
+        "        pass",
+        "    import origin_probe",
+        "    origin_probe.__all__ = {'bad_star': None}.keys()",
+        "    try:",
+        "        __import__('origin_probe', fromlist=iter(('*',)))",
+        "    except SyntaxError:",
+        "        pass",
+        "    finally:",
+        "        del origin_probe.__all__",
+        "    def lazy_exports(name):",
+        "        if name == '__all__':",
+        "            return [lazy_child]",
+        "        raise AttributeError(name)",
+        f"    origin_probe.__path__.append({str(packages / 'origin_probe/sub')!r})",
+        "    origin_probe.__getattr__ = lazy_exports",
+        "    try:",
+        "        for lazy_child in ('bad_lazy', 'sub.bad_nested', 'overlap'):",
+        "            try:",
+        "                __import__('origin_probe', fromlist=('*',))",
+        "            except SyntaxError:",
+        "                pass",
+        "            else:",
+        "                raise AssertionError('the syntax error should propagate')",
+        "    finally:",
+        "        del origin_probe.__getattr__",
+        "        origin_probe.__path__.pop()",
+        "    for name, names in [('view', {'view': None, 'broken': None}.keys()),",
+        "                        ('iterator', iter(('iterator', 'broken')))]:",
+        "        try:",
+        "            __import__('origin_probe', fromlist=names)",
+        "        except RuntimeError:",
+        "            assert sys.modules.pop('origin_probe.' + name).value == 42",
+        "        else:",
+        "            raise AssertionError('the second import should fail')",
+        f"    sys.path.insert(0, {str(checkout / 'lib')!r})",
+        "    try:",
+        "        from origin_probe.logic import value",
+        "        assert value == 42",
+        "    finally:",
+        "        sys.path.pop(0)",
+    ])
+    put(project, "tests/test_logic.py", "\n".join(lines) + "\n")
+
+    report = check_worker(
+        project,
+        "src/origin_demo/stmt.py",
+        "blocked",
+        interpreter=interpreter,
+        plugins=["origin_demo.direct_plugin"],
+    )
+    for mod, _ in api_cases:
+        full_name = f"origin_demo.{mod}"
+        source = f"src/origin_demo/{mod}.py"
+        assert full_name not in report["module_origins"]
+        assert report["earlier_origins"][full_name] == [
+            str((packages / f"origin_demo/{mod}.py").resolve())
+        ]
+        _verify_fresh_and_saved(
+            project, report, [source], "blocked", interpreter=interpreter, original_root=checkout
+        )
+
+    # User modules whose names start with "importlib" must not be skipped.
+    assert "importlib_probe.logic" not in report["module_origins"]
+    assert report["earlier_origins"]["importlib_probe.logic"] == [
+        str((packages / "importlib_probe/logic.py").resolve())
+    ]
+    _verify_fresh_and_saved(
+        project,
+        report,
+        ["src/importlib_probe/logic.py"],
+        "blocked",
+        interpreter=interpreter,
+        original_root=checkout,
+    )
+
+    # A later child failed, but the first already ran before cache cleanup.
+    for child in ("first", "view", "iterator", "bad_view", "bad_star", "bad_lazy", "sub/bad_nested", "overlap"):
+        _verify_fresh_and_saved(
+            project, report, [f"src/origin_probe/{child}.py"], "blocked",
+            interpreter=interpreter, original_root=checkout,
+        )
+
+    # Child-module SyntaxError from `from origin_probe import bad_syntax` must
+    # attribute to origin_probe.bad_syntax, not its parent package origin_probe.
+    bad_syntax_path = str((packages / "origin_probe/bad_syntax.py").resolve())
+    assert "origin_probe.bad_syntax" not in report["module_origins"]
+    assert report["earlier_origins"]["origin_probe.bad_syntax"] == [bad_syntax_path]
+    assert bad_syntax_path not in report["earlier_origins"].get("origin_probe", [])
+    _verify_fresh_and_saved(
+        project,
+        report,
+        ["src/origin_probe/bad_syntax.py"],
+        "blocked",
+        interpreter=interpreter,
+        original_root=checkout,
+    )
+
+    # Direct partial(importlib.import_module, 'json') fixture must attribute json.
+    assert "json" not in report["startup_only"]
+    _verify_fresh_and_saved(
+        project,
+        report,
+        ["json.py"],
+        "blocked",
+        interpreter=interpreter,
+        original_root=checkout,
+    )
+
+    assert report["module_origins"]["origin_probe.logic"] == str(
+        (packages / "origin_probe/logic.py").resolve()
+    )
+    assert report["module_origins"]["origin_probe.installed"] == str(
+        (packages / "origin_probe/installed.py").resolve()
+    )
+    assert str(checkout / "editable") in report["external_roots"]
+    _verify_fresh_and_saved(
+        project, report, [editable], "blocked", interpreter=interpreter, original_root=checkout
+    )
+    assert str((checkout / "lib").resolve()) in report["external_roots"]
+    _verify_fresh_and_saved(
+        project,
+        report,
+        ["lib/origin_probe/logic.py"],
+        "blocked",
+        interpreter=interpreter,
+        original_root=checkout,
+    )

@@ -50,6 +50,12 @@ check precedes completed-run replay. After a Verify upgrade from 0.6.0 to 0.6.1,
 inspect older records with **`inspect-review`**; use their original runtime for
 resume. Do not rewrite saved profiles to bypass the check.
 
+For assessment and repair tasks, use **`status`** to inspect saved evidence.
+After upgrading Attune RAG from 1.2.0 to 1.2.2, you can still inspect tasks
+that used RAG 1.2.0 with Verify 0.6.0 or 0.6.1 if the rest of the profile
+matches. Use the original runtime to resume, replay, cancel, transfer, or
+reconcile those tasks.
+
 Completed runs with a matching engine profile are returned without invoking any
 participants. Inspection and completed-run replay are historical evidence, not a
 fresh verification of external state.
