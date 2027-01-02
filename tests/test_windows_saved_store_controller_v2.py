@@ -14,7 +14,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 PLATFORM = ROOT / 'experiments/platform'
-CURRENT = PLATFORM / 'windows_saved_store_controller_v2'
+PREVIOUS = PLATFORM / 'windows_saved_store_controller_v2'
+CURRENT = PLATFORM / 'windows_saved_store_controller_v3'
 WORKFLOWS = (
     '.github/workflows/windows-saved-store-component-build-safe-preflight.yml',
     '.github/workflows/windows-saved-store-prefixture-join.yml',
@@ -56,6 +57,27 @@ def test_historical_scripts_and_manifest_are_unchanged():
     assert hashlib.sha256((ROOT / 'requirements-mcp.lock').read_bytes()).hexdigest() != historical['requirements-mcp.lock']
 
 
+def test_v2_controller_and_archive_remain_exact_historical_inputs():
+    # Signed predecessor of the 1.10.1 dependency repair: 80fb447c575992bfdde537450113df0419f6fc02.
+    prior = {'pre_fixture.ps1': 'a75883c31f1878dffa6db9b15d96ed2018046546774c06068de782f562ff0910', 'preflight.ps1': '46f813ed0d8ee081c73a52f9e81121df4d3066ffe91d4440b5a6ea8ccb39a43a', 'route.py': '08ed3364e7e01546d5a2ec3b9ca8599c84b0eb91df5f1a78c991a617e9e76797', 'inputs.json': '5712992b98221e8827cb3affb8e170797f80b74ece3f9ef59cee35a9cf61bb82', 'entry.py': '3177fde30e5c1285843c467212b208d27cecdbe21c755c2abdd84cf9f75c2bfe', '.gitattributes': '705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da'}
+    assert {p.name: hashlib.sha256(canonical_bytes(p)).hexdigest()
+            for p in PREVIOUS.iterdir() if p.is_file() and p.name in prior} == prior
+    assert hashlib.sha256(ARCHIVE.read_bytes()).hexdigest() == 'da481265cf79a5ba4c05f370bc861309b16fd51bb0145aab48ca2646cae94f07'
+    previous = json.loads((PREVIOUS / 'inputs.json').read_bytes())
+    current = json.loads((CURRENT / 'inputs.json').read_bytes())
+    assert current['supersedes_controller_route'] == {
+        'source': 'experiments/platform/windows_saved_store_controller_v2/route.py',
+        'sha256': prior['route.py'],
+    }
+    assert previous['fixed_component_manifest'] == current['fixed_component_manifest']
+    assert previous['account_fixture_authorized'] is current['account_fixture_authorized'] is False
+    assert previous['provider_calls_authorized'] is current['provider_calls_authorized'] is False
+    assert {k for k in previous['locks'] if previous['locks'][k] != current['locks'][k]} == {'requirements-voyage.lock'}
+    old = canonical_bytes(ROOT / 'requirements-voyage.lock').replace(b'pyarrow==26.0.1', b'pyarrow==25.0.1')
+    assert len(old) == previous['locks']['requirements-voyage.lock']['bytes']
+    assert hashlib.sha256(old).hexdigest() == previous['locks']['requirements-voyage.lock']['sha256']
+
+
 def test_successor_changes_controller_inputs_and_keeps_fixed_component():
     old = load(PLATFORM / 'windows_saved_store_component_route_v1.py')
     new = load(CURRENT / 'route.py')
@@ -74,7 +96,7 @@ def test_successor_changes_controller_inputs_and_keeps_fixed_component():
             assert new.PROTOCOL[name] == row
 
 
-@pytest.mark.parametrize('damage', [False, True])
+@pytest.mark.parametrize('damage', [None, 'other-lock', 'old-voyage-lock', 'controller-definition'])
 def test_actual_successor_protocol_admits_exact_inputs_or_refuses_before_output(tmp_path, damage):
     route = load(CURRENT / 'route.py')
     projector = load(PLATFORM / 'project_windows_saved_store_build_v2.py')
@@ -84,12 +106,37 @@ def test_actual_successor_protocol_admits_exact_inputs_or_refuses_before_output(
         path = repo / row['source']; path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(canonical_bytes(ROOT / row['source']))
     if damage:
-        (repo / 'requirements-mcp.lock').write_bytes(b'changed\n')
+        if damage == 'other-lock':
+            (repo / 'requirements-mcp.lock').write_bytes(b'changed\n')
+        elif damage == 'old-voyage-lock':
+            locked = repo / 'requirements-voyage.lock'
+            locked.write_bytes(locked.read_bytes().replace(b'pyarrow==26.0.1', b'pyarrow==25.0.1'))
+        else:
+            definition = repo / route.PROTOCOL['controller-inputs.json']['source']
+            definition.write_bytes(definition.read_bytes() + b' ')
         with pytest.raises(ValueError): route.stage_protocol(repo, target, projector)
         assert not target.exists()
     else:
         rows = route.stage_protocol(repo, target, projector)
         assert len(rows) == 12 and projector.verify(target, route.PROTOCOL) == rows
+
+
+@pytest.mark.parametrize('damage', [None, 'wrong-event-sha', 'wrong-parent', 'manual-event'])
+def test_successor_route_event_binding_does_not_transfer_claims(damage):
+    route = load(CURRENT / 'route.py')
+    event = {'name': 'pull_request', 'sha': 'a' * 40, 'base': 'b' * 40, 'head': 'c' * 40}
+    context = {'actual_checkout': event['sha'], 'parents': [event['base'], event['head']]}
+    if damage == 'wrong-event-sha':
+        context['actual_checkout'] = 'd' * 40
+    elif damage == 'wrong-parent':
+        context['parents'] = context['parents'][::-1]
+    elif damage == 'manual-event':
+        event['name'] = 'workflow_dispatch'
+    if damage:
+        with pytest.raises(ValueError):
+            route.event_binding(context, event)
+    else:
+        assert route.event_binding(context, event)['component_claim_transfer'] == 'requires_separate_impact_review'
 
 
 def test_preflight_keeps_capture_startup_and_refusal_contracts():
@@ -101,7 +148,7 @@ def test_preflight_keeps_capture_startup_and_refusal_contracts():
     pattern = r"Add-Type -TypeDefinition @'\n(.*?)\n'@"
     assert re.findall(pattern, old, re.S) == re.findall(pattern, new, re.S)
     assert new.index('$wheelLease = [IO.File]::Open(') < new.index("Run-Recorded 'startup-child'") < new.index('$wheelLease.Dispose()')
-    assert "windows_saved_store_controller_v2/route.py" in new
+    assert "windows_saved_store_controller_v3/route.py" in new
     protocol_count, = re.findall(r'\$report.component.protocol_rows.Count -ne (\d+)', new)
     assert int(protocol_count) == len(load(CURRENT / 'route.py').PROTOCOL)
     assert '-ExecuteApprovedFixture' not in new and '-ExecuteReviewedGuiLease' not in new
@@ -130,7 +177,7 @@ def test_new_caller_refuses_account_mode_and_closes_the_complete_pinned_set(tmp_
 
 
 @pytest.mark.parametrize('workflow', WORKFLOWS, ids=['build', 'pre-fixture'])
-@pytest.mark.parametrize('damage', [None, 'blob', 'event'], ids=['valid', 'wrong-blob', 'wrong-event'])
+@pytest.mark.parametrize('damage', [None, 'blob', 'old-voyage-lock', 'event'], ids=['valid', 'wrong-blob', 'old-voyage-lock', 'wrong-event'])
 def test_extracted_current_git_bootstrap_accepts_or_refuses_exact_inputs(tmp_path, workflow, damage):
     text = (ROOT / workflow).read_text()
     pins = expected(text)
@@ -144,6 +191,9 @@ def test_extracted_current_git_bootstrap_accepts_or_refuses_exact_inputs(tmp_pat
         path.write_bytes(raw)
     if damage == 'blob':
         (repo / 'requirements-mcp.lock').write_bytes(b'changed\n')
+    elif damage == 'old-voyage-lock':
+        locked = repo / 'requirements-voyage.lock'
+        locked.write_bytes(locked.read_bytes().replace(b'pyarrow==26.0.1', b'pyarrow==25.0.1'))
     environment = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM='1')
     def git(*args):
         result = subprocess.run(['git', *args], cwd=repo, env=environment,
@@ -169,7 +219,7 @@ def test_current_workflows_cover_successors_and_retain_account_gates():
         text = (ROOT / workflow).read_text()
         pins = expected(text)
         for name in ('inputs.json', 'route.py', 'entry.py', 'preflight.ps1', 'pre_fixture.ps1', '.gitattributes'):
-            relative = 'experiments/platform/windows_saved_store_controller_v2/' + name
+            relative = 'experiments/platform/windows_saved_store_controller_v3/' + name
             assert relative in pins and text.count("      - '" + relative + "'") == 2
         assert 'workflow_dispatch' not in text and 'branches: [main]' in text
         assert 'cancel-in-progress: false' in text and 'contents: read' in text

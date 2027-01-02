@@ -35,6 +35,9 @@ def test_all_current_routes_and_contents_links_work(
     for topic in manifest["topics"]:
         if topic["slug"] in {"get-started", "dependencies"}:
             topic["status"] = "preparation"  # Exercise unreleased topic labels too.
+        elif topic["slug"] in {"troubleshooting", "ai-tools-and-integrations"}:
+            topic.pop("status", None)
+            topic.pop("version", None)  # Exercise unchanged historical reference default.
     manifest_path.write_text(json.dumps(manifest))
     record = builder.build_site(tmp_path / "site", content)
     assert record["version"] == "1.5.1"
@@ -78,8 +81,8 @@ def test_all_current_routes_and_contents_links_work(
         elif page.parent.name == "get-started":
             assert "<h1>Get started with Harness</h1>" in text
         elif page.parent.name == "dependencies":
-            assert "Guidance target: <strong>Harness 1.10.0</strong> preparation" in text
-            assert "attune-harness[redis]==1.10.0" in text
+            assert "Guidance target: <strong>Harness 1.10.1</strong> preparation" in text
+            assert "attune-harness[redis]==1.10.1" in text
             assert "attune-harness[redis]==1.5.1" not in text
         else:
             assert (
@@ -146,16 +149,17 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     root = tmp_path / "site/harness/help"
     start = (root / "get-started/index.html").read_text()
     assert '<h1>Get started with Harness</h1>' in start
-    assert '<meta name="robots" content="index,follow">' in start
-    assert "Harness 1.10.0 is published on PyPI" in start
-    assert 'class="help-version-note"' not in start
+    assert '<meta name="robots" content="noindex,follow">' in start
+    assert "Guidance target: <strong>Harness 1.10.1</strong> preparation" in start
+    assert "Unpublished; use published 1.10.0 until release." in start
+    assert 'class="help-version-note"' in start
     for topic in ("get-started", "dependencies", "troubleshooting", "ai-tools-and-integrations"):
         current = (root / topic / "index.html").read_text()
         assert "/blob/v1.9.0/" not in current
         assert "/tree/v1.9.0" not in current
     dependencies = (root / "dependencies/index.html").read_text()
-    assert "published <strong>Harness 1.10.0</strong>" in dependencies
-    assert 'content="index,follow"' in dependencies
+    assert "Guidance target: <strong>Harness 1.10.1</strong> preparation" in dependencies
+    assert 'content="noindex,follow"' in dependencies
     assert "Current release: Harness <strong>1.10.0</strong>" in start
     assert '<details class="help-contents"><summary>On this page</summary>' in start
     install = start.index('<h2 id="install-harness">')
@@ -179,14 +183,18 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     assert "/releases/latest" not in landing
     guide = "/blob/c5dce60f1670efe21073fc6ef868401c3906710b/docs"
     assert f"{guide}/release-notes-1.10.0.md" in landing
-    assert f"{guide}/installation.md#install-1100-with-pipx-or-a-virtual-environment" in start
-    assert f"{guide}/installation.md#upgrade-and-keep-a-rollback-path" in start
+    assert "/blob/v1.10.1/docs/installation.md#install-1101-with-pipx-or-a-virtual-environment" in start
+    assert "/blob/v1.10.1/docs/installation.md#upgrade-and-keep-a-rollback-path" in start
     assert "https://pypi.org/project/attune-harness/1.10.0/#files" in landing
-    assert "/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#check-a-local-result" in start
+    assert "/blob/v1.10.1/docs/installation.md#check-a-local-result" in start
+    for name in ("troubleshooting", "ai-tools-and-integrations"):
+        page = (root / name / "index.html").read_text()
+        assert "Guidance target: <strong>Harness 1.10.1</strong> preparation" in page
+        assert 'content="noindex,follow"' in page
     windows = unescape(start[start.index('id="powershell-on-windows"'):start.index('id="macos-or-linux"')])
     assert r"Join-Path (uv tool dir) 'attune-harness\Scripts\python.exe'" in windows
     assert windows.index('& $harnessPython -c') < windows.index('& $harnessPython -m attune_harness')
-    assert "win-amd64" in windows and "1.10.0" in windows
+    assert "win-amd64" in windows and "1.10.1" in windows
     assert '<p class="help-course-action"><a class="help-featured-nav" ' + practice_link in landing
     assert 'href="/harness/help/1-7-0-preparation/"' not in landing
     assert 'href="/harness/help/1-7-0-preparation/"' in archive
@@ -195,7 +203,7 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     assert (root / "release-1.6.0.json").read_bytes() == (
         ROOT / "help/release-1.6.0.json"
     ).read_bytes()
-    assert "uv tool install --python 3.12 'attune-harness==1.10.0'\n" in unescape(start)
+    assert "uv tool install --python 3.12 'attune-harness==1.10.1'\n" in unescape(start)
     assert 'href="/harness/help/get-started/" aria-current="page"' in start
     assert '<p class="help-prompt-label">Example prompt</p>' in start
     assert '<p data-copy-prompt>Use Harness to help me plan an update' in start
@@ -237,6 +245,25 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     assert (root / "release-1.5.1.json").read_bytes() == (
         ROOT / "help/release-1.5.1.json"
     ).read_bytes()
+
+
+def test_improve_direct_entry_checks_version_and_preserves_platform_command(tmp_path):
+    builder.build_site(tmp_path / "site")
+    page = (tmp_path / "site/harness/help/get-started/index.html").read_text()
+    section = unescape(page[page.index('<h2 id="improve-a-workflow">'):
+                            page.index('<h2 id="set-up-the-practice-folder">')])
+    catalog = '& $harnessPython -m attune_harness --help-all'
+    fallback = '"$harness_executable" --help-all'
+    short = 'attune-harness --help-all'
+    link = '#review-a-measured-improvement'
+    # Opening this anchor directly must not skip the version/install check.
+    assert '1.10.1' in section
+    assert 'href="#check-a-local-result"' in section
+    assert 'href="#install-harness"' in section
+    assert section.index('stop') < section.index(catalog)
+    assert section.index(catalog) < section.index(fallback) < section.index(short, section.index(fallback))
+    assert section.index('If the list omits') < section.index(link)
+    assert 'in the same PowerShell session' in section
 
 
 def test_goal_projection_preserves_navigation_controls_and_historical_evidence(

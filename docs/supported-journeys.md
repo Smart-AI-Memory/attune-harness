@@ -1,6 +1,6 @@
 # Choose a Harness workflow
 
-Updated on December 23, 2026, for Harness 1.10.0 preparation.
+Updated on January 2, 2027, for Harness 1.10.1 preparation.
 
 Start a small feature idea with [Complete your first plan and build](cli-guide.md#complete-your-first-plan-and-build).
 Follow the goal through scope review, acceptance, separately authorized execution
@@ -8,15 +8,15 @@ and result inspection. If you need to install Harness first, use the
 [installation guide](installation.md). For other goals, choose a workflow below
 or use the [Help goals guide](https://smartaimemory.com/harness/help/goals/).
 
-To compare captured tests in Harness 1.10.0, run `--help-all` using
+To compare captured tests in Harness 1.10.1, run `--help-all` using
 the executable you verified at installation. If the catalog lists
 `improve`, [review a measured improvement](cli-guide.md#review-a-measured-improvement).
 Otherwise, stop here.
 
-Harness 1.10.0 requires Python 3.12 or later. Check its
-[publication status](release-readiness-1.10.0.md) and your installed command
+Harness 1.10.1 requires Python 3.12 or later. Check its
+[publication status](release-readiness-1.10.1.md) and your installed command
 help before following a procedure. The
-[1.10.0 release notes](release-notes-1.10.0.md) describe the candidate changes
+[1.10.1 release notes](release-notes-1.10.1.md) describe the candidate changes
 and verification limits. The Help Center rollout
 is separate from package publication. Use the version and runtime named in each
 historical guide, including the
@@ -54,7 +54,7 @@ for the current deprecation schedule and how to opt in to the finite environment
 
 ## Memory
 
-Harness 1.10.0 supports file-based memory and optional Redis-backed memory.
+Harness 1.10.1 supports file-based memory and optional Redis-backed memory.
 You can read memory files, save memories and keep local working notes without Redis.
 The Redis integration adds access to an existing Redis memory index and shared
 temporary working notes; it requires the `redis` extra and a configured service.
@@ -90,7 +90,7 @@ remain unfinished.
 
 | What you want to do | Where to start | What you need to know |
 | --- | --- | --- |
-| Use Harness from Claude Code or Codex | [Claude Code setup](../README.md#use-harness-with-codex-claude-or-other-models) or [Codex setup](codex-plugin.md) | Install the host integration and CLI separately. Confirm which runtime the integration uses. |
+| Use Harness from Claude Code or Codex | [Claude Code setup](installation.md#claude-code-marketplace) or [Codex setup](codex-plugin.md) | Install the host integration and CLI separately. Confirm which runtime the integration uses. |
 | Search code with Voyage embeddings | [Voyage retrieval](voyage-retrieval.md) | Install the Voyage extra, configure credentials and approve paid calls before building or updating an index. |
 | Serve scoped retrieval through MCP | [CLI guidance](cli-guide.md): `mcp-serve` | Uses local stdio. Remote authentication and automatic host setup are not provided. |
 | Run a signed Python extension | [Signed extension procedure](executable-plugin-run.md) | Inspect and accept the artifact and its grants. Installation does not authorize execution; extensions are not a security sandbox. |

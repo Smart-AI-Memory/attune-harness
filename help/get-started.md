@@ -9,27 +9,27 @@ Choose your starting point:
 ## Install Harness
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/) if needed.
-[Harness 1.10.0 is published on PyPI](https://pypi.org/project/attune-harness/1.10.0/)
-and requires Python 3.12 or later. Keep a working installation intact while
-[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/c5dce60f1670efe21073fc6ef868401c3906710b/docs/installation.md#upgrade-and-keep-a-rollback-path).
+[Harness 1.10.1 on PyPI (after publication)](https://pypi.org/project/attune-harness/1.10.1/)
+requires Python 3.12 or later. Keep a working installation intact while
+[checking an upgrade in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#upgrade-and-keep-a-rollback-path).
 
 Choose the commands for your terminal. On Windows, open **Windows PowerShell**
 or **PowerShell 7** as your normal user. This route selects x64 Python explicitly,
 including on an ARM64 Windows device where it runs under emulation.
 
 ```powershell
-uv tool install --python cpython-3.12-windows-x86_64-none 'attune-harness==1.10.0'
+uv tool install --python cpython-3.12-windows-x86_64-none 'attune-harness==1.10.1'
 ```
 
 [Check the installation in PowerShell](#powershell-on-windows).
 Native Windows ARM64 Python requires separately built dependency wheels. See the
 [current compatibility results](https://smartaimemory.com/harness/windows/) and
-[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/c5dce60f1670efe21073fc6ef868401c3906710b/docs/installation.md#install-1100-with-pipx-or-a-virtual-environment).
+[other installation options](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#install-1101-with-pipx-or-a-virtual-environment).
 
 On macOS or Linux, install with:
 
 ```sh
-uv tool install --python 3.12 'attune-harness==1.10.0'
+uv tool install --python 3.12 'attune-harness==1.10.1'
 ```
 
 ## Check a local result
@@ -45,7 +45,7 @@ $harnessPython = Join-Path (uv tool dir) 'attune-harness\Scripts\python.exe'
 & $harnessPython -c "import sys, sysconfig; from importlib.metadata import version; print(sys.executable, sys.version, sysconfig.get_platform(), version('attune-harness'))"
 ```
 
-Check for Python 3.12, `win-amd64` and Harness `1.10.0`. If the command
+Check for Python 3.12, `win-amd64` and Harness `1.10.1`. If the command
 fails or any value differs, [check the installation](#install-harness)
 before continuing.
 Run the demo with the same interpreter.
@@ -67,12 +67,12 @@ uv tool list --show-paths
 command -v attune-harness
 ```
 
-Find `attune-harness v1.10.0` in the list. If it's missing, check the install
+Find `attune-harness v1.10.1` in the list. If it's missing, check the install
 output before continuing. Compare the path on the `- attune-harness` line
 with the result of `command -v`. An older version can pass the same demo.
 
 If the paths differ or `command -v` prints nothing, use the full path on the
-`- attune-harness` line under `attune-harness v1.10.0`. Run this command:
+`- attune-harness` line under `attune-harness v1.10.1`. Run this command:
 
 ```sh
 IFS= read -r harness_executable
@@ -85,8 +85,8 @@ test -x "$harness_executable" && "$harness_executable"
 ```
 
 If the listed file is missing or isn't executable, check the install output.
-If uv still lists `attune-harness v1.10.0`, follow the README steps to
-[run the demo from the tool's own directory](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#check-a-local-result).
+If uv still lists `attune-harness v1.10.1`, follow the installation guide steps to
+[run the demo from the tool's own directory](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#check-a-local-result).
 Continue with that executable only after the demo reports `"status": "verified"`.
 
 If the paths match, use the short command instead.
@@ -103,12 +103,21 @@ correct your shell’s search path. If the command is missing, follow the
 
 ## Improve a workflow
 
-Harness 1.10.0 can compare a failing pytest check with the result after a
+Harness 1.10.1 can compare a failing pytest check with the result after a
 proposed change.
 
-Use the [executable you checked](#check-a-local-result) with `--help-all`.
-If the list omits `improve`, stop here. Otherwise, follow
-[Review a measured improvement](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/cli-guide.md#review-a-measured-improvement)
+First [check a local result](#check-a-local-result) with Harness 1.10.1.
+If you can't confirm version 1.10.1, stop and [check the installation](#install-harness).
+After the demo verifies, list the available commands using the same runtime:
+
+- **Windows:** in the same PowerShell session, run `& $harnessPython -m attune_harness --help-all`.
+- **macOS or Linux:** if you checked a full path, run `"$harness_executable" --help-all`.
+  If you checked the short command, run `attune-harness --help-all`.
+
+If the list omits `improve`, stop here. Otherwise, use the same invocation
+for the commands in the guide (on Windows, substitute
+`& $harnessPython -m attune_harness` for `attune-harness`) and follow
+[Review a measured improvement](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/cli-guide.md#review-a-measured-improvement)
 to choose the test and files or reopen a saved comparison. Recording a
 decision does not apply the change.
 
@@ -163,7 +172,7 @@ After uv reports that it created the environment, install the course packages:
 
 ```powershell
 $COURSE_PYTHON = Join-Path $COURSE_WORK '.venv\Scripts\python.exe'
-uv pip install --python $COURSE_PYTHON -r requirements-practice.txt 'attune-harness==1.10.0'
+uv pip install --python $COURSE_PYTHON -r requirements-practice.txt 'attune-harness==1.10.1'
 ```
 
 Check the selected environment:
@@ -172,7 +181,7 @@ Check the selected environment:
 & $COURSE_PYTHON -c "import sys, sysconfig; from importlib.metadata import version; print(sys.executable); print(sys.version); print(sysconfig.get_platform()); print('Harness', version('attune-harness')); print('pytest', version('pytest'))"
 ```
 
-Look for Python 3.12, `win-amd64`, Harness 1.10.0 and pytest 9.1.1. The executable
+Look for Python 3.12, `win-amd64`, Harness 1.10.1 and pytest 9.1.1. The executable
 must be inside this folder's `.venv`. No activation script or execution-policy
 change is needed: the course calls this Python executable directly.
 
@@ -182,7 +191,7 @@ change is needed: the course calls this Python executable directly.
 COURSE_WORK="$(pwd -P)" &&
 uv venv --python 3.12 .venv &&
 COURSE_PYTHON="$COURSE_WORK/.venv/bin/python" &&
-uv pip install --python "$COURSE_PYTHON" -r requirements-practice.txt 'attune-harness==1.10.0'
+uv pip install --python "$COURSE_PYTHON" -r requirements-practice.txt 'attune-harness==1.10.1'
 ```
 
 Then check the environment:
@@ -191,7 +200,7 @@ Then check the environment:
 "$COURSE_PYTHON" -c "import sys; from importlib.metadata import version; print(sys.executable); print(sys.version); print('Harness', version('attune-harness')); print('pytest', version('pytest'))"
 ```
 
-Look for Python 3.12, Harness 1.10.0 and pytest 9.1.1, with the executable inside
+Look for Python 3.12, Harness 1.10.1 and pytest 9.1.1, with the executable inside
 this folder's `.venv`. No activation is needed.
 
 If you already have a separate compatible environment, set `COURSE_WORK` to the
@@ -230,7 +239,7 @@ you are ready to work on your own project:
 
 ## Choose goal-driven development
 
-Read [How people and AI work together](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/cli-guide.md#how-people-and-ai-work-together)
+Read [How people and AI work together](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/cli-guide.md#how-people-and-ai-work-together)
 to understand your decisions and the AI's role in carrying out accepted work.
 
 Start with a small outcome in a project you know. Ask your assistant to help
@@ -259,21 +268,21 @@ wording; copying a prompt or preparing a draft does not dispatch a model,
 approve the spec or start implementation.
 
 A reviewed spec still needs a supported, accepted plan before a build can start.
-The [plan-and-build guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/cli-guide.md#plan-and-build)
+The [plan-and-build guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/cli-guide.md#plan-and-build)
 explains that procedure. If you already have a supported Markdown plan, follow
-the [plan import instructions](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/cli-guide.md#importing-a-plan-from-another-project)
+the [plan import instructions](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/cli-guide.md#importing-a-plan-from-another-project)
 and review the imported scope before acceptance.
 
 ## Keep a working setup
 
-- If you already use Harness, [check the update in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#upgrade-and-keep-a-rollback-path)
-  before switching. See the [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/migration.md)
+- If you already use Harness, [check the update in a separate environment](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#upgrade-and-keep-a-rollback-path)
+  before switching. See the [migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/migration.md)
   for saved tasks, memory, and host settings.
 - If your shell can't find the command, [add the uv tool directory to your path](https://docs.astral.sh/uv/concepts/tools/#tool-executables).
-  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/c5dce60f1670efe21073fc6ef868401c3906710b/docs/installation.md#install-1100-with-pipx-or-a-virtual-environment)
+  See the [installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#install-1101-with-pipx-or-a-virtual-environment)
   for pipx and virtual environments.
-- Check the [supported Windows configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/supported-journeys.md#windows-capabilities-and-reliability)
-  and [optional integrations](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/README.md#optional-integrations)
+- Check the [supported Windows configurations](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/supported-journeys.md#windows-capabilities-and-reliability)
+  and [optional integrations](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#choose-optional-integrations-when-needed)
   if you need them.
 
 ## Sources and verification
@@ -281,8 +290,8 @@ and review the imported scope before acceptance.
 Find the [archived practice setup](/harness/help/1-5-1/#prepare-the-151-practice-examples)
 and other historical walkthroughs in the [documentation archive](/harness/help/archive/).
 
-Read the [changelog](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/CHANGELOG.md)
+Read the [changelog](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/CHANGELOG.md)
 for changes and deprecation notices. If an upgrade requires action, see the
-[migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/migration.md).
-The [PyPI files page](https://pypi.org/project/attune-harness/1.10.0/#files) lists the 1.10.0 distributions and their hashes. Historical
+[migration guide](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/migration.md).
+After publication, the [PyPI files page](https://pypi.org/project/attune-harness/1.10.1/#files) will list the 1.10.1 distributions and their hashes. Historical
 walkthroughs keep their original versions and verification limits.
