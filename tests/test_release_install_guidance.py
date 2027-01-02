@@ -143,6 +143,22 @@ def test_post_index_pins_and_receipts_must_match_exactly():
 
 
 
+@pytest.mark.parametrize("file", ["README.md", "docs/installation.md"])
+def test_prepublication_readers_can_find_a_real_published_installation(file):
+    root = Path(__file__).resolve().parents[1]
+    body = (root / file).read_text()
+    current = "https://pypi.org/project/attune-harness/1.10.1/"
+    history = "[published versions](https://pypi.org/project/attune-harness/#history)"
+    fallback = (
+        "If 1.10.1 is unavailable, use the [1.10.0 installation guide]"
+        "(https://github.com/Smart-AI-Memory/attune-harness/blob/"
+        "dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/installation.md)."
+    )
+    # Version-specific URLs may not exist during the merge-to-release interval.
+    assert body.index(history) < body.index(fallback) < body.index(current)
+    assert "[Harness 1.10.1 on PyPI]" not in body
+
+
 def test_rendered_html_keeps_syntax_highlighted_and_nested_code():
     page = check.Page("<pre><span>pip install</span> <code>'attune-harness==7.8.9'</code></pre>")
     assert page.commands == ["pip install 'attune-harness==7.8.9'"]

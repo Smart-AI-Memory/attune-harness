@@ -2,9 +2,12 @@
 
 Updated January 2, 2027.
 
-[Harness 1.10.1 on PyPI](https://pypi.org/project/attune-harness/1.10.1/)
-requires Python 3.12 or later. See the [release notes](release-notes-1.10.1.md)
-for new workflows and upgrade limits.
+Harness 1.10.1 requires Python 3.12 or later.
+
+Check [published versions](https://pypi.org/project/attune-harness/#history). If 1.10.1 is unavailable, use the [1.10.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/installation.md).
+
+[PyPI package for 1.10.1](https://pypi.org/project/attune-harness/1.10.1/).
+See the [release notes](release-notes-1.10.1.md) for new workflows and upgrade limits.
 
 Choose your platform below to install with uv and [check a local result](#check-a-local-result). If you already use Harness,
 [keep a rollback path](#upgrade-and-keep-a-rollback-path).

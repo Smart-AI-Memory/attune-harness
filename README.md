@@ -13,6 +13,8 @@ Use Harness with Codex, Claude Code, Gemini via Google Antigravity, or the comma
 
 Attune Harness 1.10.1 requires Python 3.12 or later. Choose your installation guide below.
 
+Check [published versions](https://pypi.org/project/attune-harness/#history). If 1.10.1 is unavailable, use the [1.10.0 installation guide](https://github.com/Smart-AI-Memory/attune-harness/blob/dcc27a7403ba307a3d989b6a102734bb1a3059e5/docs/installation.md).
+
 [PyPI package](https://pypi.org/project/attune-harness/1.10.1/)
 
 [**What’s new in 1.10.1**](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/release-notes-1.10.1.md).
