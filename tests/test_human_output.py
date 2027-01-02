@@ -284,3 +284,30 @@ with open('CONIN$') as keyboard, os.fdopen(os.open('CONOUT$', os.O_RDWR), 'w') a
     assert result.returncode == 0, result.stderr
     record = json.loads((tmp_path / 'draft' / 'record.json').read_text(encoding='utf-8'))
     assert record['status'] == 'draft' and record['events'] == []
+
+
+def test_cancelled_assessment_exports_the_saved_reason_as_literal_prose():
+    from attune_harness.human_output import document
+    from test_assessment_view import page
+
+    reason = ('\n    Stop <here> & keep evidence  \n# Second line\n\n'
+              '\t**Keep** `this` [link](https://example.invalid)\\ \n'
+              '<img src=x onerror=alert(1)> &lt;Café 雪&gt;\n\n')
+    envelope = {
+        'task_profile': 'assessment-intake-v1',
+        'status': 'cancelled',
+        'execution': {'recovery': {'cancellation': {'reason': reason}}},
+    }
+    parsed = page(markdown(envelope), 'markdown')
+    assert 'Cancellation reason' in ''.join(parsed.text)
+    assert parsed.blocks.count(reason) == 1
+    assert not any(tag in ('code', 'pre', 'a', 'img') for tag, _ in parsed.tags)
+    report = document(envelope)
+    assert '</pre><h2>Cancellation reason</h2>' in report
+    assert f'<p class="cancellation-reason">{html.escape(reason)}</p>' in report
+    assert '.cancellation-reason{white-space:pre-wrap}' in report
+    assert page(report, 'html').blocks.count(reason) == 1
+    for export in (markdown, document):
+        assert 'Cancellation reason' not in export(dict(envelope, status='paused'))
+        assert 'Cancellation reason' not in export(dict(envelope, execution=None))
+        assert 'Cancellation reason' not in export(dict(envelope, execution={'recovery': None}))

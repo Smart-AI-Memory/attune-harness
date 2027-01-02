@@ -267,6 +267,7 @@ _CSS = """
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,sans-serif}
 main{max-width:1060px;margin:auto;padding:32px 24px}h1{font-size:32px;line-height:1.2;margin:12px 0}
 h2{font-size:21px;margin:0 0 10px}p{margin:8px 0}a{color:var(--accent);text-underline-offset:3px}
+.cancellation-reason{white-space:pre-wrap}
 header{margin:20px 0}.eyebrow,.label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
 .muted{font-size:13px;color:var(--muted)}.brief{background:var(--paper);border:1px solid var(--line);border-radius:10px;overflow:hidden}
 .brief>section,.destination{padding:22px 26px;border-bottom:1px solid var(--line)}.brief>section:last-child{border:0}
