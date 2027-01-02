@@ -247,6 +247,25 @@ def test_current_start_is_prominent_without_relabeling_older_guides(tmp_path):
     ).read_bytes()
 
 
+def test_improve_direct_entry_checks_version_and_preserves_platform_command(tmp_path):
+    builder.build_site(tmp_path / "site")
+    page = (tmp_path / "site/harness/help/get-started/index.html").read_text()
+    section = unescape(page[page.index('<h2 id="improve-a-workflow">'):
+                            page.index('<h2 id="set-up-the-practice-folder">')])
+    catalog = '& $harnessPython -m attune_harness --help-all'
+    fallback = '"$harness_executable" --help-all'
+    short = 'attune-harness --help-all'
+    link = '#review-a-measured-improvement'
+    # Opening this anchor directly must not skip the version/install check.
+    assert '1.10.1' in section
+    assert 'href="#check-a-local-result"' in section
+    assert 'href="#install-harness"' in section
+    assert section.index('stop') < section.index(catalog)
+    assert section.index(catalog) < section.index(fallback) < section.index(short, section.index(fallback))
+    assert section.index('If the list omits') < section.index(link)
+    assert 'in the same PowerShell session' in section
+
+
 def test_goal_projection_preserves_navigation_controls_and_historical_evidence(
     tmp_path,
 ):

@@ -29,7 +29,7 @@ Attune Harness 1.10.1 requires Python 3.12 or later. Choose your installation gu
 <a id="check-a-local-result"></a>
 
 - [Try the free local demo](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#check-a-local-result) — no API key or model calls.
-- [Help Center](https://smartaimemory.com/harness/help/get-started/) and [reporting tutorials](https://smartaimemory.com/harness/learn/).
+- [Help Center](https://smartaimemory.com/harness/help/get-started/) and [reporting tutorials](https://smartaimemory.com/harness/learn/reporting/).
 - [Connect your assistant](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/installation.md#connect-the-agent-and-open-a-first-task) · [Gemini consultation](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/model-consultation.md#direct-antigravity-seat).
 - [Complete your first workflow](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/cli-guide.md#complete-your-first-plan-and-build).
 

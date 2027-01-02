@@ -21,6 +21,11 @@ GET_STARTED = SITE + "/harness/help/get-started/"
 DEPENDENCIES = SITE + "/harness/help/dependencies/"
 LEARN = SITE + "/harness/learn/"
 LEARN_REDIRECT = GET_STARTED + "#set-up-the-practice-folder"
+REPORTING = SITE + "/harness/learn/reporting/"
+REPORTING_TUTORIALS = tuple(
+    REPORTING + lesson + "/"
+    for lesson in ("01-define", "02-build", "03-return", "04-review", "05-deliver", "06-improve")
+)
 FINAL = r"[0-9]+\.[0-9]+\.[0-9]+"
 PIN = re.compile(r"\battune-harness(?:\[([a-z0-9,-]+)\])?(?:==([^\s'\x22`<>&|)]+))?")
 LINK = re.compile(
@@ -132,7 +137,7 @@ def candidate(root, wheel, version):
     require(dict(DEPENDENCY_ROW.findall(dependencies)) == direct_attune_pins(message.get_all("Requires-Dist", [])),
             "Help Dependencies: direct Attune table does not match release wheel metadata")
     specs = [
-        ("README / wheel description", readme, (), (pypi, release, GET_STARTED, LEARN, *platform_links(version), *release_note_links(version))),
+        ("README / wheel description", readme, (), (pypi, release, GET_STARTED, REPORTING, *platform_links(version), *release_note_links(version))),
         ("Help Get Started", (root / "help/get-started.md").read_text(encoding="utf-8"), ("base",), (pypi,)),
         ("Help Dependencies", dependencies, ("redis",), (pypi,)),
     ]
@@ -231,10 +236,11 @@ def public_docs(version, *, historical=(), pypi_description=None, read=read_publ
     release = f"{REPO}/releases/tag/v{version}"
     pages = {}
     for url, profiles, wanted in (
-        (pypi, (), (release, GET_STARTED, LEARN, *platform_links(version), *release_note_links(version))),
+        (pypi, (), (release, GET_STARTED, REPORTING, *platform_links(version), *release_note_links(version))),
         (GET_STARTED, ("base",), (pypi,)),
         (DEPENDENCIES, ("redis",), (pypi,)),
-        (LEARN, ("base",), (GET_STARTED, SITE + "/harness/learn/reporting/")),
+        (LEARN, ("base",), (GET_STARTED, REPORTING)),
+        (REPORTING, (), REPORTING_TUTORIALS),
     ):
         if url == pypi and pypi_description is not None:
             # The authoritative public PyPI JSON description is compared to the

@@ -106,8 +106,17 @@ correct your shell’s search path. If the command is missing, follow the
 Harness 1.10.1 can compare a failing pytest check with the result after a
 proposed change.
 
-Use the [executable you checked](#check-a-local-result) with `--help-all`.
-If the list omits `improve`, stop here. Otherwise, follow
+First [check a local result](#check-a-local-result) with Harness 1.10.1.
+If you can't confirm version 1.10.1, stop and [check the installation](#install-harness).
+After the demo verifies, list the available commands using the same runtime:
+
+- **Windows:** in the same PowerShell session, run `& $harnessPython -m attune_harness --help-all`.
+- **macOS or Linux:** if you checked a full path, run `"$harness_executable" --help-all`.
+  If you checked the short command, run `attune-harness --help-all`.
+
+If the list omits `improve`, stop here. Otherwise, use the same invocation
+for the commands in the guide (on Windows, substitute
+`& $harnessPython -m attune_harness` for `attune-harness`) and follow
 [Review a measured improvement](https://github.com/Smart-AI-Memory/attune-harness/blob/v1.10.1/docs/cli-guide.md#review-a-measured-improvement)
 to choose the test and files or reopen a saved comparison. Recording a
 decision does not apply the change.
