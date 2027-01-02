@@ -1,4 +1,4 @@
-# Controller inputs v2; prior workflow bytes are retained in the v2 fixture archive.
+# Controller inputs v3; v2 source files and prior signed workflow bytes are preserved.
 name: Saved-store fixed-component build preflight
 
 # Fixed K/current C, zero accounts/GUI/storage. Green checks do not pass D3.
@@ -33,11 +33,17 @@ on:
       - 'experiments/platform/windows_saved_store_source_manifest_v4.json'
       - 'experiments/platform/windows_saved_store_standard_user_gui_proposal_v3b3.ps1'
       - 'experiments/platform/windows_saved_store_controller_v2/.gitattributes'
+      - 'experiments/platform/windows_saved_store_controller_v3/.gitattributes'
       - 'experiments/platform/windows_saved_store_controller_v2/inputs.json'
+      - 'experiments/platform/windows_saved_store_controller_v3/inputs.json'
       - 'experiments/platform/windows_saved_store_controller_v2/route.py'
+      - 'experiments/platform/windows_saved_store_controller_v3/route.py'
       - 'experiments/platform/windows_saved_store_controller_v2/entry.py'
+      - 'experiments/platform/windows_saved_store_controller_v3/entry.py'
       - 'experiments/platform/windows_saved_store_controller_v2/preflight.ps1'
+      - 'experiments/platform/windows_saved_store_controller_v3/preflight.ps1'
       - 'experiments/platform/windows_saved_store_controller_v2/pre_fixture.ps1'
+      - 'experiments/platform/windows_saved_store_controller_v3/pre_fixture.ps1'
       - 'tests/test_windows_saved_store_controller_v2.py'
       - 'tests/fixtures/windows_saved_store_controller_v2.zip'
       - 'experiments/platform/windows_saved_store_component_account_tail_v2.ps1'
@@ -91,11 +97,17 @@ on:
       - 'experiments/platform/windows_saved_store_source_manifest_v4.json'
       - 'experiments/platform/windows_saved_store_standard_user_gui_proposal_v3b3.ps1'
       - 'experiments/platform/windows_saved_store_controller_v2/.gitattributes'
+      - 'experiments/platform/windows_saved_store_controller_v3/.gitattributes'
       - 'experiments/platform/windows_saved_store_controller_v2/inputs.json'
+      - 'experiments/platform/windows_saved_store_controller_v3/inputs.json'
       - 'experiments/platform/windows_saved_store_controller_v2/route.py'
+      - 'experiments/platform/windows_saved_store_controller_v3/route.py'
       - 'experiments/platform/windows_saved_store_controller_v2/entry.py'
+      - 'experiments/platform/windows_saved_store_controller_v3/entry.py'
       - 'experiments/platform/windows_saved_store_controller_v2/preflight.ps1'
+      - 'experiments/platform/windows_saved_store_controller_v3/preflight.ps1'
       - 'experiments/platform/windows_saved_store_controller_v2/pre_fixture.ps1'
+      - 'experiments/platform/windows_saved_store_controller_v3/pre_fixture.ps1'
       - 'tests/test_windows_saved_store_controller_v2.py'
       - 'tests/fixtures/windows_saved_store_controller_v2.zip'
       - 'experiments/platform/windows_saved_store_component_account_tail_v2.ps1'
@@ -181,7 +193,7 @@ jobs:
             'requirements-mcp.lock' = '87071ba2a0d0c033a4059b44ee9b816076c6e8d87407b59b8f0a35f6fd871211'
             'requirements-redis.lock' = '84f43680576915e1e8716902d85acc6b2ae63a4451eb55f5eaddabbf9806c09c'
             'requirements-tokens.lock' = '6351570c2dabef01106388ab7291bab9f52866f6bdbec1eb36f036929b39472d'
-            'requirements-voyage.lock' = 'ec50266e00bb2bf673973b7d051da9bb962d0713904c6f7258c416a5b1dc63da'
+            'requirements-voyage.lock' = 'e132aa72dfd22dd8dce787d616b0b198c9bdf18a4aa434463ae312517cc833c7'
             'requirements-workflow.lock' = '88f64d96e19b20afb1755bda46535af1f4e53face94fb07627c27574649732bd'
             'tests/.gitattributes' = '69778c577642ecd3fe7b8c329dff6948d7ccb7fd8afde301711b12e63ccdbf8d'
             'tests/fixtures/windows_saved_store_component_v1/inputs-bde.zip' = 'c0c4ec0f8c274ec0782bc19844bf7a5cbdb600c4cb678ea70e3ad8773d703fe4'
@@ -197,13 +209,13 @@ jobs:
             'tests/test_windows_saved_store_component_route.py' = 'd1b29998038ab737290d6cff6dbe91904ca85c26afa6eecb68068d54f02b0481'
             'tests/test_windows_saved_store_profile_workflow.py' = '2cb8ed514264f95901b3f913cdb2f985e795db1bc19d22aa9826ba5e55f3c278'
             'tests/test_windows_saved_store_wheel_profiles.py' = '4dcbe314d4180b0c0e9832d433e828a90d39fbeec65818fb588d838c75876b1f'
-            'experiments/platform/windows_saved_store_controller_v2/.gitattributes' = '705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da'
-            'experiments/platform/windows_saved_store_controller_v2/inputs.json' = '5712992b98221e8827cb3affb8e170797f80b74ece3f9ef59cee35a9cf61bb82'
-            'experiments/platform/windows_saved_store_controller_v2/route.py' = '08ed3364e7e01546d5a2ec3b9ca8599c84b0eb91df5f1a78c991a617e9e76797'
-            'experiments/platform/windows_saved_store_controller_v2/entry.py' = '3177fde30e5c1285843c467212b208d27cecdbe21c755c2abdd84cf9f75c2bfe'
-            'experiments/platform/windows_saved_store_controller_v2/preflight.ps1' = '46f813ed0d8ee081c73a52f9e81121df4d3066ffe91d4440b5a6ea8ccb39a43a'
-            'experiments/platform/windows_saved_store_controller_v2/pre_fixture.ps1' = 'a75883c31f1878dffa6db9b15d96ed2018046546774c06068de782f562ff0910'
-            'tests/test_windows_saved_store_controller_v2.py' = 'a35ef8f9ff59f2f6214b005deb5eb6c03f80acdbacc3dbcda7e4af006fdeba3f'
+            'experiments/platform/windows_saved_store_controller_v3/.gitattributes' = '705fd4d6451a31d36b3df7de96f83f30ac976c9b4a6d1e51671d8e2f33e2d0da'
+            'experiments/platform/windows_saved_store_controller_v3/inputs.json' = 'e4b32c3c06ec3fe01f204b47672b5973e1d6f90687bf7f97c579d46ba2703d11'
+            'experiments/platform/windows_saved_store_controller_v3/route.py' = '41cc4d8117c6d3f3e25364be31b16858055ba1b96a0cd2abba67e458dbe0995d'
+            'experiments/platform/windows_saved_store_controller_v3/entry.py' = '40574e7a9fcffd994b15e7e81b25f779ac810319ee4e208ec3953c694c6e0a2c'
+            'experiments/platform/windows_saved_store_controller_v3/preflight.ps1' = '998a98a29a51f79fa2ca58d22f4dfdca66e90eb3c272f9201a522420034fd0bb'
+            'experiments/platform/windows_saved_store_controller_v3/pre_fixture.ps1' = 'be85d3362369d6160945eed7e4b919f99cc7e779d8cc087f058c685da8d06ce8'
+            'tests/test_windows_saved_store_controller_v2.py' = '4015b110666080b24a91e8f1c86c0e7b8a7be21ebd4b42c6a6139bda5e77b68c'
             'tests/fixtures/windows_saved_store_controller_v2.zip' = 'da481265cf79a5ba4c05f370bc861309b16fd51bb0145aab48ca2646cae94f07'
             'experiments/platform/windows_saved_store_component_account_tail_v2.ps1' = 'd6ca9401a6435acf93bf8996755b8873863e541d65d6b0d42099d1d9ec4d3a96'
           }
@@ -341,7 +353,7 @@ jobs:
           T2_EVENT_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $script = (Resolve-Path experiments/platform/windows_saved_store_controller_v2/preflight.ps1).Path
+          $script = (Resolve-Path experiments/platform/windows_saved_store_controller_v3/preflight.ps1).Path
           $repo = (Get-Location).Path
           $launch = [ordered]@{ status = 'launch_started'; exit_code = $null; failure_type = $null; failure_line = $null; accounts_or_credentials_created = $false; t2_d3_gate = 'unpassed'; production_port_allowed = $false }
           $launchPath = "$env:RUNNER_TEMP/saved-store-component-launch.json"

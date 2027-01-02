@@ -184,3 +184,16 @@ pass. Frozen campaigns, wheels and environments remain records.
 [Claude C1](claude-feasibility.md) remains unstarted. The shared funding contract
 does not share credentials, auth mechanisms or qualification between providers.
 No merge, release, settings change or new experiment is authorized here.
+
+## 1.10.1 controller dependency successor
+
+The account-free [v3 controller input set](../../../experiments/platform/windows_saved_store_controller_v3/inputs.json)
+rebinds only the Voyage constraint to PyArrow 26.0.1. The v2 controller files and
+control archive remain byte-identical; the preceding signed PR head
+`80fb447c575992bfdde537450113df0419f6fc02` preserves the earlier workflow and
+control-test bytes. The v3 route retains the original fixed component,
+12 protocol files, source116/wheel119/installed118 checks, 56 caller inputs,
+raw-byte and event-identity refusals, account-free-only gate, and closure
+requirements. Both active workflows use the new pinned caller set; prior
+observations do not qualify the new controller. Fresh CI must establish
+account-free results; neither account fixture nor provider execution is authorized.
