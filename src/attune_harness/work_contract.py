@@ -6,6 +6,7 @@ binding, not the authenticity of an arbitrary caller or a model's assertions.
 
 import copy
 import hashlib
+import math
 import re
 from pathlib import Path, PurePosixPath
 from uuid import UUID, uuid4, uuid5, NAMESPACE_URL
@@ -46,6 +47,19 @@ EDITABLE = (
     "legacy",
 )
 EXTENSIONS = ("review_handoff",)
+
+
+def validate_timing(metrics, profile: str) -> None:
+    """Require finite, nonnegative seconds without changing the stored numbers."""
+    fields(metrics, ("first_useful_seconds", "elapsed_seconds"))
+    for value in metrics.values():
+        try:
+            valid = type(value) in (int, float) and value >= 0 and math.isfinite(value)
+        except OverflowError:
+            # An integer can be valid JSON but too large for floating-point seconds.
+            valid = False
+        if not valid:
+            raise ValueError(f"Invalid {profile} timing")
 
 
 def _items(value, name, limit=64):

@@ -1,18 +1,22 @@
 """Host binding, real effects and versioned replay; no native dispatch."""
 
 import copy
+import io
 import json
+import sys
+from contextlib import redirect_stdout
 
 import pytest
 import test_work_build as builds
 import test_work_contract as contracts
 import test_work_planning as planning
 
-from attune_harness import work_build, work_runtime
+from attune_harness import cli, work_build, work_runtime
+from attune_harness.review_store import PersistenceError, RunStore, read_record
 from attune_harness.review_contract import canonical
 from attune_harness.recovery import RecoveryCursor
 from attune_harness.task_contract import read_task
-from attune_harness.work_contract import response_contract
+from attune_harness.work_contract import response_contract, revise_work
 
 work = contracts.work
 
@@ -353,3 +357,167 @@ def test_valid_shape_can_still_be_semantically_wrong(work):
     work_runtime.validate_reply(payload, request, "planner", contract_version=2)
     # Explicit semantic-review obligation, never a structural correctness claim.
     assert payload["goal"] == request["intent"]["goal"]
+
+
+TIMING_KEYS = ("first_useful_seconds", "elapsed_seconds")
+VALID_TIMES = (0, 0.0, -0.0, 1, 0.5, sys.float_info.max, 10**300)
+NONFINITE_TIMES = (float("nan"), float("inf"), -float("inf"))
+INVALID_TIMES = (-1, -0.5, True, False, "1", None, 10**400)
+
+
+@pytest.fixture(params=["planning", "build"])
+def timing_run(work, request):
+    directory = work[2]["directory"]
+    if request.param == "planning":
+        contracts.make(work)
+        record = work_runtime.plan_work(directory, exchange_factory=planning.Scripted)
+    else:
+        record = builds.execute(builds.prepare(work))
+    assert record[request.param]["status"] == "completed"
+    assert read_task(directory) == record
+    return directory, request.param, record
+
+
+def test_timing_contract(timing_run, subtests):
+    _, profile, record = timing_run
+    validate = (
+        work_runtime.validate_planning
+        if profile == "planning"
+        else work_build.validate_build
+    )
+    for key in TIMING_KEYS:
+        for value in VALID_TIMES:
+            with subtests.test(key=key, value=value):
+                run = copy.deepcopy(record[profile])
+                run["metrics"][key] = value
+                expected = canonical(run)
+                validate(run, record["request"])
+                assert canonical(run) == expected
+        for value in INVALID_TIMES + NONFINITE_TIMES:
+            with subtests.test(key=key, value=value):
+                run = copy.deepcopy(record[profile])
+                run["metrics"][key] = value
+                with pytest.raises(ValueError, match=f"^Invalid {profile} timing$"):
+                    validate(run, record["request"])
+    for metrics in (
+        None,
+        {TIMING_KEYS[0]: 1},
+        {**record[profile]["metrics"], "extra": 1},
+    ):
+        with subtests.test(metrics=metrics):
+            with pytest.raises(ValueError, match="^Expected fields:"):
+                validate({**record[profile], "metrics": metrics}, record["request"])
+
+
+def inspect_timing(directory):
+    path = directory / "record.json"
+    before = path.read_bytes()
+    calls = (len(planning.Scripted.seen), len(builds.Worker.seen))
+    with redirect_stdout(io.StringIO()) as output:
+        code = cli.main(["status", str(directory)])
+    assert path.read_bytes() == before
+    assert calls == (len(planning.Scripted.seen), len(builds.Worker.seen))
+    return code, json.loads(output.getvalue())
+
+
+def test_timing_save_read_and_status(timing_run, subtests):
+    directory, profile, record = timing_run
+    store = RunStore(directory, existing=True)
+    baseline = store.path.read_bytes()
+    original_status = inspect_timing(directory)
+    assert original_status[0] == 0
+    for key in TIMING_KEYS:
+        for value in NONFINITE_TIMES:
+            with subtests.test(key=key, value=value):
+                changed = copy.deepcopy(record)
+                changed[profile]["metrics"][key] = value
+                with store.lease(), pytest.raises(PersistenceError):
+                    store.save(changed)
+                assert store.path.read_bytes() == baseline
+
+    for key in TIMING_KEYS:
+        for value in VALID_TIMES + INVALID_TIMES:
+            valid = type(value) in (int, float) and 0 <= value <= sys.float_info.max
+            with subtests.test(key=key, value=value, boundary="read"):
+                changed = copy.deepcopy(record)
+                changed[profile]["metrics"][key] = value
+                with store.lease():
+                    store.save(changed)
+                assert read_record(directory) == changed
+                if valid:
+                    assert canonical(read_task(directory)) == canonical(changed)
+                else:
+                    with pytest.raises(ValueError, match=f"^Invalid {profile} timing$"):
+                        read_task(directory)
+            with subtests.test(key=key, value=value, boundary="status"):
+                code, status = inspect_timing(directory)
+                if valid:
+                    assert code == 0
+                    assert status["checkpoint_digest"] == changed["checkpoint_digest"]
+                else:
+                    assert code == 2 and status["status"] == "failed"
+                    assert status["error"] == {
+                        "type": "ValueError",
+                        "detail": f"Invalid {profile} timing",
+                    }
+    with store.lease():
+        store.save(copy.deepcopy(record))
+    assert store.path.read_bytes() == baseline
+    assert inspect_timing(directory) == original_status
+
+
+def test_timing_reader_refuses_invalid_json_numbers_and_bad_digest(timing_run):
+    directory, profile, record = timing_run
+    path = directory / "record.json"
+    original = path.read_bytes()
+    saved = json.loads(original)
+    saved[profile]["metrics"]["elapsed_seconds"] = "replace-me"
+    raw = json.dumps(saved).encode()
+    assert raw.count(b'"replace-me"') == 1
+    for token in (b"NaN", b"Infinity", b"1e999", b"-1"):
+        mutated = raw.replace(b'"replace-me"', token)
+        path.write_bytes(mutated)
+        with pytest.raises(ValueError) as error:
+            read_task(directory)
+        if token == b"-1":
+            assert "checkpoint digest" in str(error.value)
+        else:
+            assert str(error.value).startswith(
+                ("Non-finite JSON number", "Out of range float")
+            )
+        assert path.read_bytes() == mutated
+    path.write_bytes(original)
+
+
+@pytest.mark.parametrize("profile", ["planning", "build"])
+def test_timing_in_historical_run(work, profile, subtests):
+    directory = work[2]["directory"]
+    if profile == "planning":
+        contracts.make(work)
+        run = work_runtime.plan_work(directory, exchange_factory=planning.Scripted)
+        record = work_runtime.apply_planning_proposal(
+            directory, checkpoint=run["checkpoint_digest"]
+        )
+    else:
+        # Stop at the first verified task boundary, before the next worker.
+        run = builds.execute(builds.prepare(work), max_operations=8)
+        assert run["build"]["events"][-1]["operation_key"] == "probe:export"
+        tasks = copy.deepcopy(run["request"]["tasks"])
+        tasks[1]["objective"] = "Correct the pending integration"
+        record = revise_work(
+            directory,
+            checkpoint=run["checkpoint_digest"],
+            changes={"tasks": tasks},
+            preserve_completed=True,
+        )
+    assert read_task(directory)["history"][-1][profile] == run[profile]
+    store = RunStore(directory, existing=True)
+    for key in TIMING_KEYS:
+        with subtests.test(key=key):
+            changed = copy.deepcopy(record)
+            changed["history"][-1][profile]["metrics"][key] = 10**400
+            with store.lease():
+                store.save(changed)
+            assert read_record(directory) == changed
+            with pytest.raises(ValueError, match=f"^Invalid {profile} timing$"):
+                read_task(directory)

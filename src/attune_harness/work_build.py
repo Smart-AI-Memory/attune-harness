@@ -22,6 +22,7 @@ from .review_participants import ReviewExchange, protect_command_scope
 from .review_store import RunStore, PersistenceError
 from .task_contract import read_task, safe_storage
 from .task_runtime import dispatch_assignment, guarded_execution, perform_probe
+from .work_contract import validate_timing
 
 PROFILE = "feature-build-v1"
 PROTOCOL = (
@@ -359,14 +360,7 @@ def validate_build(run, request):
     fields(run["permissions"], ("external", "native"))
     if any(type(v) is not bool for v in run["permissions"].values()):
         raise ValueError("Invalid build permissions")
-    import math
-
-    fields(run["metrics"], ("first_useful_seconds", "elapsed_seconds"))
-    if any(
-        type(v) not in (int, float) or not math.isfinite(v) or v < 0
-        for v in run["metrics"].values()
-    ):
-        raise ValueError("Invalid build timing")
+    validate_timing(run["metrics"], "build")
     for key, outcome in run["participants"].items():
         fields(outcome, ("status", "participant_id", "attempt_id", "last_identity"))
         role, _, task_id = key.partition(":")
