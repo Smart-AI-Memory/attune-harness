@@ -30,6 +30,7 @@ from .work_contract import (
     missing_information,
     revise_work,
     response_contract,
+    validate_timing,
 )
 
 PLANNING_PROFILE = "feature-planning-v1"
@@ -653,9 +654,7 @@ def validate_planning(run: dict, request: dict) -> None:
             raise ValueError("Captured planning evidence differs from bound inputs")
     if run["questions"] != missing_information(request):
         raise ValueError("Planning questions must reflect only missing material intent")
-    fields(run["metrics"], ("first_useful_seconds", "elapsed_seconds"))
-    if any(type(v) not in (float, int) or v < 0 for v in run["metrics"].values()):
-        raise ValueError("Invalid planning timing")
+    validate_timing(run["metrics"], "planning")
     validate_events(run, kinds=("participant_turn",))
     if len(run["events"]) > request["budgets"]["max_operations"]:
         raise ValueError("Planning exceeds work budget")
