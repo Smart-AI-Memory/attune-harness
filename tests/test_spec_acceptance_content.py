@@ -92,3 +92,38 @@ def test_drop_then_readd_cannot_rebind_old_evidence(tmp_path, bound):
     else:
         save_state(SpecState(str(plan), completed=['1'], task_receipts=[receipt()]))
     assert load_state(str(plan)).task_content_digests == state.task_content_digests
+
+
+def test_summary_uses_current_bound_text_and_preserves_legacy_completion(tmp_path, capsys):
+    from attune_harness.cli import main
+
+    plan = tmp_path / 'plan.md'
+    plan.write_text(FULL + FULL.replace('id="1"', 'id="2"'))
+    save_state(SpecState(str(plan), completed=['1', '2'], task_receipts=[receipt()]))
+    original = plan.read_bytes()
+    changed = original.replace(b'Add user authentication', b'Change user authentication', 1)
+    assert changed != original
+    for content, marker, progress in [(changed, 'stale', '1/2'), (original, 'done', '2/2')]:
+        plan.write_bytes(content)
+        assert main(['spec', 'present', 'tasks', '--plan', str(plan)]) == 0
+        rows = capsys.readouterr().out
+        assert f'| {marker} | 1 |' in rows and '| done | 2 |' in rows
+        assert main(['spec', 'present', 'progress', '--plan', str(plan)]) == 0
+        assert progress in capsys.readouterr().out
+        assert plan.read_bytes() == content
+
+
+@pytest.mark.parametrize("bound", [False, True])
+def test_duplicate_completed_id_cannot_complete_two_rows(tmp_path, capsys, bound):
+    from attune_harness.cli import main
+
+    plan = tmp_path / "plan.md"
+    plan.write_text(FULL)
+    save_state(SpecState(str(plan), completed=["1"], task_receipts=[receipt()] if bound else []))
+    plan.write_text(FULL + plan.read_text())
+    before = plan.read_bytes()
+    assert main(["spec", "present", "progress", "--plan", str(plan)]) == 0
+    assert "0/2" in capsys.readouterr().out
+    assert main(["spec", "present", "tasks", "--plan", str(plan)]) == 0
+    assert capsys.readouterr().out.count("| stale | 1 |") == 2
+    assert plan.read_bytes() == before

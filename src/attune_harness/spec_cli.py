@@ -62,7 +62,7 @@ def execute(args):
                         # Markdown readers render numeric references as the original text.
                         encoding = sys.stdout.encoding
                         print(table.encode(encoding, 'xmlcharrefreplace').decode(encoding))
-                else: print(present.format_progress_bar(len(state.completed) if state else 0,len(tasks)))
+                else: print(present.format_progress_bar(present.task_statuses(tasks, state).count("done"),len(tasks)))
             else:
                 if not args.task: raise ValueError('--task is required for task/result')
                 matches = [t for t in tasks if t.task_id == args.task]
