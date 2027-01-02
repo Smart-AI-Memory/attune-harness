@@ -44,7 +44,7 @@ overrides==7.7.0
 packaging==26.3
 pillow==12.3.0
 propcache==0.5.2
-pyarrow==25.0.1
+pyarrow==26.0.1
 pydantic==2.13.5
 pydantic-core==2.46.5
 python-dateutil==2.9.0.post0

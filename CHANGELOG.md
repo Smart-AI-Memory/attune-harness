@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 1.10.1
+
+- Update the optional Voyage Arrow dependency to 26.0.1 to address
+  CVE-2026-111497. Base installation requirements remain unchanged.
+- Reject observed imports of a changed module from the wrong source copy during
+  pytest validation. Recheck retained import evidence on saved-result inspection
+  and resume; this guard does not sandbox hostile test code.
+- Inspect supported earlier Review profiles read-only and preserve Saved Tasks
+  link destinations when printing a scrolled worksheet.
+- Preserve qualification coverage through bounded Windows and macOS orchestration
+  improvements, without omitting selected tests or weakening per-operation guards.
 - Check the captured runs again when you reopen a review with **`improve show`**.
   A new `evidence` block names a run that is missing or has changed, lists files
   that the capture didn't record, and suggests the next step. In 1.10.0, `show`

@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "purpose": "account-free controller dependency inputs v3",
+  "supersedes_controller_route": {
+    "source": "experiments/platform/windows_saved_store_controller_v2/route.py",
+    "sha256": "08ed3364e7e01546d5a2ec3b9ca8599c84b0eb91df5f1a78c991a617e9e76797"
+  },
+  "fixed_component_manifest": {
+    "source": "experiments/platform/windows_saved_store_source_manifest_v4.json",
+    "sha256": "6b33976fcc9e7c1bcf276f82c9d4e0ad1d795008a74fb3c4343d86a7573c430a",
+    "bytes": 54462
+  },
+  "locks": {
+    "requirements-workflow.lock": {
+      "source": "requirements-workflow.lock",
+      "sha256": "88f64d96e19b20afb1755bda46535af1f4e53face94fb07627c27574649732bd",
+      "bytes": 451
+    },
+    "requirements-voyage.lock": {
+      "source": "requirements-voyage.lock",
+      "sha256": "e132aa72dfd22dd8dce787d616b0b198c9bdf18a4aa434463ae312517cc833c7",
+      "bytes": 1476
+    },
+    "requirements-mcp.lock": {
+      "source": "requirements-mcp.lock",
+      "sha256": "87071ba2a0d0c033a4059b44ee9b816076c6e8d87407b59b8f0a35f6fd871211",
+      "bytes": 705
+    },
+    "requirements-tokens.lock": {
+      "source": "requirements-tokens.lock",
+      "sha256": "6351570c2dabef01106388ab7291bab9f52866f6bdbec1eb36f036929b39472d",
+      "bytes": 255
+    },
+    "requirements-redis.lock": {
+      "source": "requirements-redis.lock",
+      "sha256": "84f43680576915e1e8716902d85acc6b2ae63a4451eb55f5eaddabbf9806c09c",
+      "bytes": 225
+    }
+  },
+  "account_fixture_authorized": false,
+  "provider_calls_authorized": false
+}

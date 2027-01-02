@@ -359,7 +359,7 @@ def build_site(output: Path, content: Path = CONTENT) -> dict:
                 version_label = " · " + html.escape(version) if slug else ""
                 page_intro += f'<p class="help-eyebrow">Attune Harness{version_label}</p>'
             page_intro += f'<h1>{escaped_title}</h1><p class="help-lead">{html.escape(goal)}</p>'
-            if slug != "get-started":
+            if slug != "get-started" or not published:
                 page_intro += f'<p class="help-version-note">{notice}</p>'
         contents = ""
         if slug == "get-started":

@@ -44,15 +44,17 @@
       "kind": "reference",
       "legacy_anchors": {
         "completed-assessment-evidence-in-151-preparation": "completed-assessment-evidence-in-151"
-      }
+      },
+      "version": "1.10.1",
+      "status": "preparation"
     },
     {
       "slug": "get-started",
       "title": "Get started with Harness",
       "goal": "Install Harness, check a local result and connect your assistant.",
       "kind": "task",
-      "version": "1.10.0",
-      "status": "published",
+      "version": "1.10.1",
+      "status": "preparation",
       "legacy_anchors": {
         "set-up-an-isolated-environment": "install-harness",
         "install-harness-160": "install-harness",
@@ -134,15 +136,17 @@
       "slug": "troubleshooting",
       "title": "Troubleshooting",
       "goal": "Recover a form or installation while preserving the saved task and its evidence.",
-      "kind": "troubleshooting"
+      "kind": "troubleshooting",
+      "version": "1.10.1",
+      "status": "preparation"
     },
     {
       "slug": "dependencies",
       "title": "Dependencies and reference",
       "goal": "Choose the required integration and find guidance for the version you use.",
       "kind": "reference",
-      "version": "1.10.0",
-      "status": "published",
+      "version": "1.10.1",
+      "status": "preparation",
       "legacy_anchors": {
         "what-a-normal-130-install-supplies": "what-the-inspected-base-install-supplies",
         "what-a-normal-150-install-supplies": "what-the-inspected-base-install-supplies"

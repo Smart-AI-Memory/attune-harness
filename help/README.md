@@ -117,7 +117,7 @@ after the replacement is available. A source PR does not deploy the Help Center.
 
 ## Maintain current onboarding and historical guidance
 
-Get Started and Dependencies describe the published 1.10.0 release.
+Get Started, Dependencies, Troubleshooting and AI Tools describe 1.10.1 preparation. 1.10.0 remains the latest published release until the new distribution is verified.
 PyPI records the source and SHA-256 for each distribution. The public
 site picks up these pages only after a separate website update. Keep the global manifest reference at 1.5.1 so
 unchanged guides and goal captures retain their original identities.
