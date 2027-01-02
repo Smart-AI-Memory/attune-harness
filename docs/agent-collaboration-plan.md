@@ -24,64 +24,83 @@ only intended, so nobody reads an aspiration as a rule.
   check its findings against the change. A successful reviewer job does not
   show that the findings were resolved or authorize a merge.
 
-## Planned option, not scheduled: separate identities and a required approval
+## Prioritized: separate identities and a required human approval
 
-Patrick wants this in time. It is an intention, not a commitment, and no agent
-should act on it or set anything up.
+**Status: plan for Patrick's review. Nothing here is in force.** On 2026-12-28,
+Patrick asked to prioritize planning and implementing this. Creating
+identities, entering credentials and changing branch protection remain
+Patrick's actions.
 
-Each agent vendor gets its own GitHub identity, a machine user or a GitHub App,
-and `main` then requires one approving review.
+### Outcome
 
-What it buys:
+- Each agent vendor works through its own GitHub App, so GitHub shows which
+  vendor opened a pull request.
+- No agent uses Patrick's login or holds administrator access.
+- A named code owner must approve a change to `main`. Either code owner can
+  satisfy this proposed rule. Patrick still authorizes each merge separately.
+  Keep the independent source review and the exact-head queue decision in
+  the handoff. Verify queue permissions before claiming GitHub enforces them.
 
-- "The author does not review" is enforced, not trusted.
-- Patrick becomes an eligible approver. Today he cannot approve any pull
-  request, since his account authors all of them.
-- Attribution comes from the identity that did the work, not from a trailer an
-  agent writes about itself.
-- The rule in AGENTS.md about which messages direct an agent becomes checkable,
-  because a comment's author is then a real account.
+### Recommended design
 
-What it costs. These are estimates and none has been tested here:
+| Decision | Recommendation | Why |
+| --- | --- | --- |
+| Identity | One GitHub App per vendor | [GitHub's terms](https://docs.github.com/en/site-policy/github-terms/github-terms-of-service) allow one person one free machine account, so machine users don't extend to several vendors. App tokens [expire after one hour](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app). |
+| Access | This repository only. Write: contents and pull requests. Read: actions and checks. | Agents can push branches and open pull requests. Administration, secrets and workflows stay out. A pull request that edits a workflow needs a separate decision. |
+| Approval | One approval, from a code owner. List Patrick and a second person who has write access. | [Code owners](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners) are people or teams, so one agent's approval can't stand in for a person's. The second person can review changes while Patrick is away. Patrick retains the merge decision. |
+| Model review | Keep it, recorded in the pull request as it is today | The approval records a person's decision. It doesn't replace a review by a different model. |
 
-| Route | Patrick's setup time |
-| --- | --- |
-| Machine user for one vendor | about 1 hour |
-| Machine users for two vendors | about 2 hours |
-| One GitHub App per vendor | 3 to 5 hours, including a helper that mints installation tokens, which expire hourly |
+### The step that makes it real
 
-After that, one approval per pull request. While only one vendor's agent is
-active, Patrick is the only possible approver, and because protection is
-enforced for admins, nothing merges while he is unreachable.
+An App is only a label while its agent can also use Patrick's login. Before a
+vendor counts as moved, its agent must run where that login and its
+credentials are unavailable, such as a separate operating system account or a
+cloud environment. Until then, the setup prevents mistakes, not misuse.
 
-Order of operations, which matters:
+### Order of work
 
-1. Create the identity, give it write access, and point that vendor's agent at
-   its credentials.
-2. Merge one pull request authored by the new identity.
-3. Only then set required approvals to 1.
+Start with one vendor. Finish each stage before starting the next.
 
-Doing step 3 first blocks every pull request from Patrick's account. It is the
-same trap as requiring a status check before the workflow reports it.
+| Stage | Who | Done when |
+| --- | --- | --- |
+| 1. Create and install one App with the access above. Store its private key outside the repository. | Patrick | The App's settings show this repository and only those permissions. |
+| 2. Add a small helper that exchanges the key for a one-hour token without printing it. | Agent, by pull request | Its tests pass, and it refuses a token with more access than the table allows. |
+| 3. Run that vendor's agent without Patrick's login. | Patrick, with an agent's checklist | The agent can open a pull request, and can't read or change branch protection. |
+| 4. Open a test pull request to check signatures and record the initial permissions. | Agent | Record the results with links. Defer checks that need the code owner rule to stage 7. |
+| 5. Merge one real pull request written by the App. | Patrick approves | The merge commit is on `main`, and the author is the App. |
+| 6. Add `CODEOWNERS` and the second person's access. | Agent drafts, Patrick merges and grants access | GitHub reports no `CODEOWNERS` errors. |
+| 7. Require one code owner approval and perform the stage 7 checks below. | Patrick | Record who can approve and who can enqueue. Verify that an App approval alone cannot satisfy the rule. |
+| 8. Repeat stages 1, 3 and 5 for the next vendor. | Both | Every active vendor has moved. |
 
-Settle these first, with a throwaway pull request:
+Don't do stage 7 early. GitHub doesn't let authors approve their own pull
+requests, so it would block every pull request opened from Patrick's account
+until the second person approves it. To undo stage 7, Patrick sets required
+approvals back to zero.
 
-- `main` requires signed commits. GitHub signs the squash commit, but every
-  branch commit merged so far was already signed, so whether a pull request
-  with unsigned branch commits merges is untested. The new identity may need
-  its own signing key.
-- Whether an approval from a GitHub App counts toward required reviews. This
-  matters only for the App route.
+The earlier estimate for Patrick's setup was 3 to 5 hours with one App per
+vendor. It hasn't been tested.
 
-Who does what: creating accounts, entering credentials and tokens, and changing
-branch protection are Patrick's actions. An agent can write the checklist and
-verify each step afterwards.
+### Check signatures at stage 4
 
-Smallest first step: a machine user for one vendor. That alone gives
-enforcement, because Patrick can then approve.
+- **Signatures.** `main` requires signed commits. GitHub can
+  [verify an App's commits](https://docs.github.com/en/authentication/managing-commit-signature-verification/about-commit-signature-verification)
+  made through its API without custom author details. Confirm that, and find out
+  what happens to commits pushed with `git push`.
 
-Revisit when a second vendor's agent returns to regular work here. That is the
-moment two agents' work actually meets.
+### Verify enforcement at stage 7
+
+Use an isolated test repository with equivalent rules and identities. Record
+the rules, roles and results. Keep production queue entries out of this test.
+
+- **Human approval.** Verify that a pull request with only an App approval
+  remains blocked. Verify that each eligible human code owner can satisfy the
+  approval rule on a change they didn't author.
+- **Queue access.** With every other gate satisfied, verify that each agent
+  identity and the second code owner cannot enqueue a change without Patrick's
+  decision. Verify that the designated operator can enqueue an approved test
+  change. If another identity can enqueue, document the gap and retain the
+  manual authorization check. An approval count alone cannot establish
+  exclusive control of the queue.
 
 ## Aspirational goal, not scheduled: reproducible source distributions
 
