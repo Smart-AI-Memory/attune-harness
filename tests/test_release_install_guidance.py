@@ -11,12 +11,22 @@ from scripts import check_release_install_guidance as check
 VERSION = "7.8.9"
 PYPI = f"https://pypi.org/project/attune-harness/{VERSION}/"
 RELEASE = f"{check.REPO}/releases/tag/v{VERSION}"
+NOTE_LINKS = check.release_note_links(VERSION)
+GUIDE = check.platform_links(VERSION)[0].split("#", 1)[0]
+RAW_GUIDE = f"https://raw.githubusercontent.com/Smart-AI-Memory/attune-harness/v{VERSION}/docs/installation.md"
+def guide_fixture():
+    source = (Path(__file__).resolve().parents[1] / "docs/installation.md").read_text()
+    current = re.search(r"pypi.org/project/attune-harness/([.0-9]+)/", source)[1]
+    return source.replace(current, VERSION).replace(current.replace(".", ""), VERSION.replace(".", ""))
+
 PINS = ["attune-forms==0.17.0", "attune-rag==1.2.0", "attune-verify==0.6.0"]
 
 
 @pytest.mark.parametrize(("broken", "expected"), [
     ("", None), ("source", "expected"), ("missing", "missing install"), ("link", "stale release"),
     ("description", "Wheel README differs"), ("dependency", "table does not match"),
+    ("missing_platform", "missing expected links"), ("stale_platform", "stale release"),
+    ("missing_anchor", "platform anchor"), ("stale_guide", "expected"), ("missing_guide", "missing install"),
 ])
 def test_current_source_and_actual_wheel_readme(tmp_path, broken, expected):
     root = Path(__file__).resolve().parents[1]
@@ -31,6 +41,18 @@ def test_current_source_and_actual_wheel_readme(tmp_path, broken, expected):
                 body = body.replace("pip install", "setup").replace("tool install", "setup")
         if file == "README.md" and broken == "link":
             body = body.replace(f"/releases/tag/v{version}", "/releases/tag/v0.0.1")
+        if file == "README.md" and broken == "missing_platform":
+            body = body.replace("#windows-installation", "#unrelated")
+        if file == "README.md" and broken == "stale_platform":
+            body = body.replace(f"/blob/v{version}/docs/installation.md#windows-installation",
+                                "/blob/v0.0.1/docs/installation.md#windows-installation")
+        if file == "docs/installation.md":
+            if broken == "missing_anchor":
+                body = body.replace('id="windows-installation"', 'id="unrelated"')
+            if broken == "stale_guide":
+                body = body.replace(f"attune-harness=={version}", "attune-harness==0.0.1", 1)
+            if broken == "missing_guide":
+                body = body.replace("tool install", "setup").replace("pip install", "setup")
         if file == "help/dependencies.md" and broken == "dependency":
             body = re.sub(r"(\| `attune-rag` \| )`[^ `]+`", r"\g<1>`0.0.1`", body)
         target = tmp_path / file
@@ -51,21 +73,23 @@ def test_current_source_and_actual_wheel_readme(tmp_path, broken, expected):
         assert "attune-harness==1.7.0" in (tmp_path / "docs/installation.md").read_text()
 
 
-@pytest.mark.parametrize("broken", ["", "stale", "unchecked", "wrong_link", "unreachable"])
+@pytest.mark.parametrize("broken", ["", "stale", "unchecked", "wrong_link", "unreachable", "missing_platform", "missing_anchor", "stale_guide", "guide_unreachable"])
 def test_public_completion_requires_current_pages_and_reachable_release(broken):
     def page(extra, *links):
         return (f"<code>pip install &#x27;attune-harness{extra}=={VERSION}&#x27;</code>"
                 + "".join(f'<a href="{href}">next</a>' for href in links))
 
     pages = {
-        PYPI: page("", RELEASE, check.GET_STARTED, check.LEARN) + page("[redis]"),
+        PYPI: page("", RELEASE, check.GET_STARTED, check.LEARN, *check.platform_links(VERSION), *NOTE_LINKS),
         check.GET_STARTED: page("", PYPI),
         check.DEPENDENCIES: page("[redis]", PYPI),
         check.LEARN: page("", check.GET_STARTED, "/harness/learn/reporting/"),
         RELEASE: "release",
+        GUIDE: "rendered guide", RAW_GUIDE: guide_fixture(),
+        **{link: "release note or qualification" for link in NOTE_LINKS},
     }
     if not broken:
-        assert set(check.public_docs(VERSION, read=pages.__getitem__)) == set(pages) - {RELEASE}
+        assert set(check.public_docs(VERSION, read=pages.__getitem__)) == set(pages) - {RELEASE, GUIDE, RAW_GUIDE, *NOTE_LINKS}
         return
     if broken == "stale":
         pages[check.DEPENDENCIES] = pages[check.DEPENDENCIES].replace(f"=={VERSION}", "==1.5.1")
@@ -73,6 +97,14 @@ def test_public_completion_requires_current_pages_and_reachable_release(broken):
         pages[check.LEARN] = pages[check.LEARN].replace("pip install", "nothing")
     elif broken == "wrong_link":
         pages[check.GET_STARTED] += f'<a href="{check.REPO}/blob/v0.0.1/docs/install.md">wrong</a>'
+    elif broken == "missing_platform":
+        pages[PYPI] = pages[PYPI].replace("#windows-installation", "#unrelated")
+    elif broken == "missing_anchor":
+        pages[RAW_GUIDE] = pages[RAW_GUIDE].replace('id="windows-installation"', 'id="unrelated"')
+    elif broken == "stale_guide":
+        pages[RAW_GUIDE] = pages[RAW_GUIDE].replace(f"attune-harness=={VERSION}", "attune-harness==0.0.1", 1)
+    elif broken == "guide_unreachable":
+        del pages[GUIDE]
     else:
         del pages[RELEASE]
     with pytest.raises((ValueError, KeyError)):
@@ -116,6 +148,7 @@ def test_website_cli_is_fail_closed(tmp_path, monkeypatch, broken):
         f"uv tool install 'attune-harness=={VERSION}'\n"
         f"pip install 'attune-harness[redis]=={VERSION}'\n"
         f"[release]({RELEASE}) [help]({check.GET_STARTED}) [learn]({check.LEARN})\n"
+        + " ".join(f"[platform]({link})" for link in (*check.platform_links(VERSION), *NOTE_LINKS))
     )
     wheel = tmp_path / f"attune_harness-{VERSION}-py3-none-any.whl"
     with ZipFile(wheel, "w") as archive:
@@ -147,6 +180,8 @@ def test_website_cli_is_fail_closed(tmp_path, monkeypatch, broken):
         check.LEARN: f'<pre><span>uv pip install</span> <code>attune-harness=={command_version}</code></pre>'
                      f'<a href="{check.GET_STARTED}">Help</a><a href="{course}">Course</a>',
         RELEASE: "release",
+        GUIDE: "rendered guide", RAW_GUIDE: guide_fixture(),
+        **{link: "release note or qualification" for link in NOTE_LINKS},
     }
     monkeypatch.setattr(check, "read_public", pages.__getitem__)
     report = tmp_path / "website.json"

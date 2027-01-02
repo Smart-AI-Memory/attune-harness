@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "attune-harness"
-version = "1.10.0"
+version = "1.10.1"
 description = "Portable execution contracts for multi-model agent work"
 requires-python = ">=3.12"
 readme = "README.md"
@@ -55,7 +55,7 @@ plan-oauth = ["Authlib==1.9.3", "joserfc==1.8.0"]
 # README had promised for 1.0 (D27.6).
 # The signed Voyage plugin's import closure also reaches httpx2. Keep its
 # install pin aligned with memory-native so an unconstrained install works.
-voyage = ["voyageai==0.5.0", "lancedb==0.38.0", "pyarrow==25.0.1", "jsonschema==4.26.0", "httpx2==2.13.0"]
+voyage = ["voyageai==0.5.0", "lancedb==0.38.0", "pyarrow==26.0.1", "jsonschema==4.26.0", "httpx2==2.13.0"]
 memory-native = ["anthropic==1.6.0", "httpx2==2.13.0"]
 redis = ["redis==5.3.1"]
 # Every qualified extra in one word. Self-referential, so the pins live in one

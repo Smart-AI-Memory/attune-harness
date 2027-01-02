@@ -456,11 +456,11 @@ def test_fix_with_only_a_goal_returns_an_envelope(home):
     assert envelope['status'] == 'failed' and envelope.get('next_action'), output
 
 
-# First-run journey T7: the README's five minutes and the guide's init, as written.
+# First-run journey T7: the CLI guide's five minutes and init, as written.
 
 @POSIX_ONLY
 def test_documented_first_run(home):
-    """The README's first five minutes: init, a test preview in Markdown, and the review intake."""
+    """The CLI guide's first five minutes: init, a test preview in Markdown, and the review intake."""
     repo = git_repository(home / 'your-project')
     change, init, test, review = doc_journeys.commands(doc_journeys.journeys()['first-run'])
     assert change == 'cd your-project'

@@ -82,6 +82,45 @@ def archive_links(readme, version):
     }
 
 
+def release_note_links(version):
+    docs = f"{REPO}/blob/v{version}/docs"
+    return f"{docs}/release-notes-{version}.md", f"{docs}/qualification.md"
+
+
+def platform_links(version):
+    guide = f"{REPO}/blob/v{version}/docs/installation.md"
+    return tuple(f"{guide}#{platform}-installation" for platform in ("windows", "macos", "linux"))
+
+
+def current_installation(installation):
+    # Archived installation commands belong to their original release.
+    before, old, after = installation.partition("\n## Install the 1.7.0 runtime\n")
+    _old_body, current_heading, after = after.partition("\n## Build your first report offline\n")
+    current, historical, _ = after.partition("\n## Reproduce the pre-release setup\n")
+    require(old and current_heading and historical,
+            "Installation guidance: current/archive boundaries changed; review this gate")
+    return "\n".join(line for line in (before + current).splitlines() if not
+                     line.startswith(("[1.8.0 installation guide]", "The [1.8.0 release]")))
+
+
+def check_platform_guide(installation, version):
+    current = current_installation(installation)
+    for platform in ("windows", "macos", "linux"):
+        anchor = f'<a id="{platform}-installation"></a>'
+        require(current.count(anchor) == 1, f"Installation guide: missing or duplicate {platform} platform anchor")
+        # A named destination must contain its own current install command, not
+        # merely jump to an empty anchor or depend on a different platform.
+        section = current.split(anchor, 1)[1].split("\n<a id=", 1)[0]
+        section = section.split("\n## ", 1)[0]
+        check_surface(f"Installation guide ({platform})", section.splitlines(), markdown_links(section),
+                      version, profiles=("base",))
+    pypi = f"https://pypi.org/project/attune-harness/{version}/"
+    release = f"{REPO}/releases/tag/v{version}"
+    return check_surface("Installation guide", current.splitlines(), markdown_links(current),
+                         version, profiles=("base", "redis", "voyage", "all"),
+                         expected_links=(pypi, release))
+
+
 def candidate(root, wheel, version):
     pypi = f"https://pypi.org/project/attune-harness/{version}/"
     release = f"{REPO}/releases/tag/v{version}"
@@ -93,19 +132,11 @@ def candidate(root, wheel, version):
     require(dict(DEPENDENCY_ROW.findall(dependencies)) == direct_attune_pins(message.get_all("Requires-Dist", [])),
             "Help Dependencies: direct Attune table does not match release wheel metadata")
     specs = [
-        ("README / wheel description", readme, ("base", "redis"), (pypi, release, GET_STARTED, LEARN)),
+        ("README / wheel description", readme, (), (pypi, release, GET_STARTED, LEARN, *platform_links(version), *release_note_links(version))),
         ("Help Get Started", (root / "help/get-started.md").read_text(encoding="utf-8"), ("base",), (pypi,)),
         ("Help Dependencies", dependencies, ("redis",), (pypi,)),
     ]
     installation = (root / "docs/installation.md").read_text(encoding="utf-8")
-    # Explicit section boundaries keep archived releases, including their pinned installs, intact.
-    before, old, after = installation.partition("\n## Install the 1.7.0 runtime\n")
-    _old_body, current_heading, after = after.partition("\n## Build your first report offline\n")
-    current, historical, _ = after.partition("\n## Reproduce the pre-release setup\n")
-    require(old and current_heading and historical, "Installation guidance: current/archive boundaries changed; review this gate")
-    specs.append(("Installation guide", before + current, ("base", "redis", "voyage", "all"), (pypi, release)))
-    # Current installation links can be pinned to either the new tag or a reviewed older tree
-    # only if they do not advertise an older release as current. Leave explicitly historical lines alone.
     exempt = archive_links(readme, version)
     result = {}
     for label, body, profiles, links in specs:
@@ -117,6 +148,7 @@ def candidate(root, wheel, version):
             urls = [url for url in urls if url not in exempt]
         result[label] = check_surface(label, lines, urls, version,
                                       profiles=profiles, expected_links=links)
+    result["Installation guide"] = check_platform_guide(installation, version)
     return result
 
 
@@ -199,7 +231,7 @@ def public_docs(version, *, historical=(), pypi_description=None, read=read_publ
     release = f"{REPO}/releases/tag/v{version}"
     pages = {}
     for url, profiles, wanted in (
-        (pypi, ("base", "redis"), (release, GET_STARTED, LEARN)),
+        (pypi, (), (release, GET_STARTED, LEARN, *platform_links(version), *release_note_links(version))),
         (GET_STARTED, ("base",), (pypi,)),
         (DEPENDENCIES, ("redis",), (pypi,)),
         (LEARN, ("base",), (GET_STARTED, SITE + "/harness/learn/reporting/")),
@@ -223,6 +255,10 @@ def public_docs(version, *, historical=(), pypi_description=None, read=read_publ
         destinations.update(url.split("#", 1)[0] for url in page["release_links"] if url.startswith(REPO + "/"))
     for url in sorted(destinations):
         read(url)
+    # Independently read the exact versioned canonical guide, rather than
+    # accepting a working front-page link with stale or absent instructions.
+    raw_guide = f"https://raw.githubusercontent.com/Smart-AI-Memory/attune-harness/v{version}/docs/installation.md"
+    check_platform_guide(read(raw_guide), version)
     return pages
 
 

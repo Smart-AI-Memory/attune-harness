@@ -213,6 +213,33 @@ refusal's `next_action` names `init`.
 
 ## Plan and build
 
+### Preview a task from the command line
+
+
+In a POSIX shell, start from the parent of a Git project named `your-project`.
+The project must have an existing commit, no `participants.json`, and an
+uncommitted change in `src/example.py`. Its `.venv/bin/python` interpreter must
+have pytest installed, and `attune-harness` must be available on your path.
+The sibling directory `../test-task` must not already exist. The commands run
+from the repository root after `cd`.
+
+<!-- journey: first-run -->
+```sh
+cd your-project
+attune-harness init
+attune-harness test --project . --scope src/example.py --interpreter .venv/bin/python --task-dir ../test-task --format markdown
+attune-harness review --goal "Check README.md against project evidence" --intake-only
+```
+
+**Expected result:** **`init`** writes starter participant configuration.
+**`test`** previews the selected tests and saves the plan for your review;
+**`review --intake-only`** prepares the review intake. These commands do not
+run a model. Preview and intake-only draft commands can return exit status `1`
+with their expected draft result. This example's executable journey is checked
+on POSIX; it does not establish that the interpreter path works unchanged on
+Windows.
+
+
 Start with [your first plan and build](#complete-your-first-plan-and-build)
 below. For historical observations, the
 [preparation walkthroughs](tutorials-1.5.0-candidate.md#choose-a-walkthrough)
